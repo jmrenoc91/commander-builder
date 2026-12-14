@@ -21,6 +21,19 @@ export const CONFIG = {
   DECK_SIZE: 100,
   // Quante carte per categoria mostrare nei suggerimenti EDHREC (Scryfall ne dà 75 per richiesta)
   EDHREC_PER_LIST: 60,
+  // Categorie di funzione: etichette Tagger di Scryfall (otag:) e quante ne servono di solito in un mazzo Commander.
+  // range = [minimo, massimo] consigliato, null = nessun obiettivo. Più etichette = basta una delle due.
+  CATEGORIES: [
+    { key: 'ramp', label: 'Ramp', tags: ['ramp'], range: [10, 12] },
+    { key: 'draw', label: 'Pescate', tags: ['draw', 'card-advantage'], range: [10, 12] },
+    { key: 'removal', label: 'Rimozioni', tags: ['removal'], range: [8, 10] },
+    { key: 'wipe', label: 'Board wipe', tags: ['boardwipe', 'sweeper'], range: [2, 4] },
+    { key: 'tutor', label: 'Tutor', tags: ['tutor'], range: null },
+    { key: 'counter', label: 'Counter', tags: ['counterspell'], range: null },
+  ],
+  // Quante carte per richiesta quando chiedo le etichette (query più lunghe = meno richieste)
+  TAG_GROUP: 40,
+
   // Mano iniziale della mano di prova
   HAND_SIZE: 7,
 };

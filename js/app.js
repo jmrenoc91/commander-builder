@@ -4,7 +4,7 @@ import * as api from './api.js';
 import * as store from './store.js';
 import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
-  isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom,
+  isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 
@@ -296,6 +296,7 @@ function renderDeck(deck, tab) {
   else renderList(el, deck);
 
   maybeRefreshPrices(deck);
+  ensureTags(deck);
 }
 
 // Ridisegna il mazzo mantenendo la posizione di scorrimento.
@@ -483,12 +484,49 @@ async function ensureItalianNames(deck) {
   }
 }
 
+// Categorie di una carta: quelle scelte a mano, altrimenti quelle di Scryfall (null = non ancora note).
+const catsOf = (c) => (Array.isArray(c.catsManual) ? c.catsManual : store.getTags(c.oracle_id) ?? null);
+const CAT_LABEL = Object.fromEntries(CONFIG.CATEGORIES.map((c) => [c.key, c.label]));
+
+let tagsLoading = false;
+async function ensureTags(deck) {
+  if (tagsLoading) return;
+  const ids = [...new Set([...deck.cards, ...deck.maybe].map((c) => c.oracle_id))]
+    .filter((id) => id && store.getTags(id) === undefined);
+  if (!ids.length) return;
+  tagsLoading = true;
+  try {
+    store.setTags(await api.functionTags(ids, CONFIG.CATEGORIES));
+    const tab = location.hash.match(/^#\/deck\/[\w]+\/?(\w+)?/)?.[1] || 'list';
+    if (location.hash.includes(deck.id) && ['list', 'stats', 'checks'].includes(tab)) refreshDeck(deck);
+  } catch {
+    // Riprovo alla prossima apertura.
+  } finally {
+    tagsLoading = false;
+  }
+}
+
 function renderList(el, deck) {
   const view = store.getSetting('view');
   const lang = store.getSetting('lang');
+  const byFunc = store.getSetting('group') === 'func';
+  // Raggruppamento per tipo (Creature, Artefatti...) o per funzione (Ramp, Pescate...).
   const groups = {};
-  deck.cards.forEach((c) => { (groups[mainType(c)] ||= []).push(c); });
-  const order = [...TYPE_ORDER.filter((t) => t !== 'Land'), 'Other', 'Land'];
+  let order;
+  let titles;
+  if (byFunc) {
+    deck.cards.forEach((c) => {
+      const cats = catsOf(c) || [];
+      if (cats.length) cats.forEach((k) => (groups[k] ||= []).push(c));
+      else (groups[mainType(c) === 'Land' ? 'land' : 'other'] ||= []).push(c);
+    });
+    order = [...CONFIG.CATEGORIES.map((c) => c.key), 'other', 'land'];
+    titles = { ...CAT_LABEL, other: 'Altre', land: 'Terre' };
+  } else {
+    deck.cards.forEach((c) => { (groups[mainType(c)] ||= []).push(c); });
+    order = [...TYPE_ORDER.filter((t) => t !== 'Land'), 'Other', 'Land'];
+    titles = TYPE_NAMES;
+  }
   const byName = (a, b) => a.cmc - b.cmc || displayName(a).localeCompare(displayName(b));
 
   const row = (c, kind) => view === 'grid'
@@ -521,15 +559,22 @@ function renderList(el, deck) {
         <button data-view="list" class="${view !== 'grid' ? 'active' : ''}">Lista</button>
         <button data-view="grid" class="${view === 'grid' ? 'active' : ''}">Immagini</button>
       </div>
+      <div class="seg">
+        <button data-group="type" class="${!byFunc ? 'active' : ''}">Per tipo</button>
+        <button data-group="func" class="${byFunc ? 'active' : ''}">Per funzione</button>
+      </div>
     </div>
+    ${byFunc ? '<p class="muted small">Una carta può stare in più gruppi. Le categorie arrivano da Scryfall e puoi correggerle dalla scheda della carta.</p>' : ''}
     ${deck.commanders.length ? section(deck.commanders.length > 1 ? 'Comandanti' : 'Comandante', deck.commanders, 'cmd')
       : `<p class="empty">Nessun comandante. <a href="#/deck/${deck.id}/search">Cercane uno</a>.</p>`}
-    ${order.filter((t) => groups[t]).map((t) => section(TYPE_NAMES[t], groups[t].sort(byName), 'card')).join('')}
+    ${order.filter((t) => groups[t]).map((t) => section(titles[t], groups[t].sort(byName), 'card')).join('')}
     ${deck.maybe.length ? section('Forse', [...deck.maybe].sort(byName), 'maybe', ' <span class="muted small">· fuori dalle 100</span>') : ''}`;
 
   el.onclick = (e) => {
     const v = e.target.closest('[data-view]')?.dataset.view;
     if (v) { store.setSetting('view', v); refreshDeck(deck); return; }
+    const g = e.target.closest('[data-group]')?.dataset.group;
+    if (g) { store.setSetting('group', g); refreshDeck(deck); return; }
     const l = e.target.closest('[data-lang]')?.dataset.lang;
     if (l) { store.setSetting('lang', l); refreshDeck(deck); return; }
     if (e.target.closest('[data-a="test"]')) { playtest(deck); return; }
@@ -780,11 +825,26 @@ function openCard(card, ctx = {}) {
       <p class="muted small">${esc(sh.set_name)} (${esc((sh.set || '').toUpperCase())}) #${esc(sh.cn)} · ${esc(sh.rarity || '')} ·
         <span class="${legal ? 'ok-text' : 'danger-text'}">${legal ? 'Legale in Commander' : 'Non legale in Commander'}</span></p>
       <div class="actions">${actions}</div>
+      ${catsHtml()}
       <h3 class="group">Stampe e artwork</h3>
       <div id="prints">${printsHtml()}</div>`, keep);
 
     body.onclick = onAction;
     body.onchange = onAction;
+  };
+
+  // Categorie della carta nel mazzo: tocco per aggiungere/togliere, da quel momento valgono le mie.
+  const catsHtml = () => {
+    const entry = inDeck() || inMaybe();
+    if (!entry) return '';
+    const cats = catsOf(entry);
+    const manual = Array.isArray(entry.catsManual);
+    return `
+      <h3 class="group">Funzione nel mazzo <span class="muted small">${manual ? '(scelta da te)' : cats ? '(da Scryfall)' : '(in arrivo da Scryfall)'}</span></h3>
+      <div class="chips">
+        ${CONFIG.CATEGORIES.map((c) => `<button class="chip ${(cats || []).includes(c.key) ? 'on' : ''}" data-cat="${c.key}">${esc(c.label)}</button>`).join('')}
+      </div>
+      ${manual ? '<button class="btn small" data-a="cats-auto">Torna alle categorie di Scryfall</button>' : ''}`;
   };
 
   const printsHtml = () => {
@@ -810,6 +870,16 @@ function openCard(card, ctx = {}) {
         else if (ci >= 0) { deck.commanders[ci] = print; store.touch(deck); toast('Stampa aggiornata'); }
       }
       render();
+      return;
+    }
+    const cat = e.target.closest('[data-cat]')?.dataset.cat;
+    if (cat && e.type === 'click') {
+      const entry = inDeck() || inMaybe();
+      const cur = new Set(catsOf(entry) || []);
+      if (cur.has(cat)) cur.delete(cat); else cur.add(cat);
+      entry.catsManual = CONFIG.CATEGORIES.map((c) => c.key).filter((k) => cur.has(k));
+      store.touch(deck);
+      render(); afterChange();
       return;
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -840,6 +910,7 @@ function openCard(card, ctx = {}) {
         break;
       case 'uncmd': removeCommander(deck, card.name); closeSheet(); refreshDeck(deck); break;
       case 'pick': pickDeck(s.shown); break;
+      case 'cats-auto': delete (inDeck() || inMaybe()).catsManual; store.touch(deck); render(); afterChange(); break;
       case 'maybe': addMaybe(deck, inDeck() || s.shown); render(); afterChange(); break;
       case 'unmaybe': removeMaybe(deck, card.name); closeSheet(); refreshDeck(deck); break;
       default: break;
@@ -905,6 +976,7 @@ function renderStats(el, deck) {
       <div class="tile"><span class="muted small">Valore medio di mana</span><strong>${s.avgMv.toFixed(2)}</strong></div>
       <div class="tile"><span class="muted small">Valore</span><strong>${euro(s.value)}</strong></div>
     </div>
+    ${functionsHtml(deck)}
     <h3 class="group">Curva di mana <span class="muted small">(terre escluse)</span></h3>
     <div class="curve">
       ${s.curve.map((n, i) => `
@@ -925,6 +997,31 @@ function renderStats(el, deck) {
     </div>
     ${s.missingPrices ? `<p class="muted small">${s.missingPrices} carte senza prezzo Cardmarket non sono nel totale.</p>` : ''}
     <p class="muted small">Prezzi aggiornati: ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT')}</p>`;
+}
+
+function functionsHtml(deck) {
+  const { categories, unknown } = functionCounts(deck, catsOf);
+  if (!deck.cards.length) return '';
+  const maxN = Math.max(12, ...categories.map((c) => c.count));
+  const label = { low: 'pochi', high: 'tanti', ok: 'ok', none: '' };
+  return `
+    <h3 class="group">Funzioni <span class="muted small">(obiettivo tipico in grigio)</span></h3>
+    ${unknown ? `<p class="muted small">Recupero le categorie di ${unknown} carte da Scryfall…</p>` : ''}
+    <div class="funcs">
+      ${categories.map((c) => `
+        <details class="func ${c.status}">
+          <summary>
+            <span class="func-label">${esc(c.label)}</span>
+            <span class="hbar-track">
+              ${c.range ? `<span class="func-target" style="left:${(c.range[0] / maxN) * 100}%;width:${((c.range[1] - c.range[0]) / maxN) * 100}%"></span>` : ''}
+              <span class="hbar-fill" style="width:${(c.count / maxN) * 100}%"></span>
+            </span>
+            <span class="func-n">${c.count}${c.range ? `<span class="muted small">/${c.range[0]}-${c.range[1]}</span>` : ''}</span>
+            ${label[c.status] && c.status !== 'ok' ? `<span class="func-st">${label[c.status]}</span>` : ''}
+          </summary>
+          <div class="small muted">${c.cards.length ? c.cards.map((x) => esc(displayName(x))).join(' · ') : 'Nessuna carta.'}</div>
+        </details>`).join('')}
+    </div>`;
 }
 
 function manaBaseHtml(deck) {
@@ -1113,7 +1210,15 @@ function playtest(deck) {
 // ---------- controlli ----------
 function renderChecks(el, deck) {
   const icon = { ok: '✓', warn: '!', error: '✕' };
-  el.innerHTML = `<div class="checks">${validate(deck).map((c) => `
+  const list = validate(deck);
+  // Avvisi sulle funzioni solo a mazzo quasi completo e con le categorie già note.
+  const fc = functionCounts(deck, catsOf);
+  if (deckCount(deck) >= 90 && !fc.unknown) {
+    fc.categories.filter((c) => c.status === 'low').forEach((c) => list.push({
+      level: 'warn', msg: `${c.label}: ${c.count}, di solito se ne giocano ${c.range[0]}-${c.range[1]}.`,
+    }));
+  }
+  el.innerHTML = `<div class="checks">${list.map((c) => `
     <div class="check-item ${c.level}">
       <span class="ic">${icon[c.level]}</span>
       <div>

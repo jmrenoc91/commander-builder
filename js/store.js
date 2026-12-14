@@ -1,7 +1,7 @@
 // Salvataggio locale (localStorage) di mazzi, impostazioni e traduzioni italiane.
 import { CONFIG } from './config.js';
 
-const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn' };
+const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', tags: 'cb.tags' };
 
 function load(key, fallback) {
   try {
@@ -27,6 +27,7 @@ let decks = load(KEYS.decks, []).map(normalize);
 let settings = { lang: 'en', view: 'list', ...load(KEYS.settings, {}) };
 let itCache = load(KEYS.it, {});
 let itNames = load(KEYS.itn, {});
+let tags = load(KEYS.tags, {});
 
 export const getDecks = () => decks;
 export const getDeck = (id) => decks.find((d) => d.id === id) || null;
@@ -111,4 +112,14 @@ export function restoreBackup(text) {
   decks.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   saveDecks();
   return { added, updated };
+}
+
+// Categorie automatiche da Scryfall: undefined = non ancora chieste.
+export const getTags = (oracleId) => tags[oracleId];
+export function setTags(map) {
+  Object.assign(tags, map);
+  const keys = Object.keys(tags);
+  const max = CONFIG.IT_CACHE_MAX * 4;
+  if (keys.length > max) keys.slice(0, keys.length - max).forEach((k) => delete tags[k]);
+  save(KEYS.tags, tags);
 }

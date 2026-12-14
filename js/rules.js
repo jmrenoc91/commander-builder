@@ -235,3 +235,19 @@ export function buildLibrary(deck, rnd = Math.random) {
 
 // Mulligan di Commander: il primo in multiplayer è gratis, poi una carta in fondo per ogni mulligan.
 export const mulliganBottom = (mulligans) => Math.max(0, mulligans - 1);
+
+// Conteggio per funzione. catsOf(carta) -> ['ramp', ...] oppure null se non ancora note.
+// status: 'low' sotto il minimo consigliato, 'high' sopra il massimo, 'ok', 'none' senza obiettivo.
+export function functionCounts(deck, catsOf, categories = CONFIG.CATEGORIES) {
+  const res = categories.map((cat) => ({ ...cat, count: 0, cards: [] }));
+  let unknown = 0;
+  deck.cards.forEach((c) => {
+    const cats = catsOf(c);
+    if (cats == null) { unknown += 1; return; }
+    res.forEach((r) => { if (cats.includes(r.key)) { r.count += c.qty; r.cards.push(c); } });
+  });
+  res.forEach((r) => {
+    r.status = !r.range ? 'none' : r.count < r.range[0] ? 'low' : r.count > r.range[1] ? 'high' : 'ok';
+  });
+  return { categories: res, unknown };
+}

@@ -134,6 +134,27 @@ export async function italianNames(oracleIds, groupSize = 15) {
   return out;
 }
 
+// Categorie di funzione (ramp, pescate...) per molte carte: { oracle_id: ['ramp', 'draw'] }.
+// Un'etichetta sconosciuta a Scryfall dà errore: la salto, così le altre categorie funzionano lo stesso.
+export async function functionTags(oracleIds, categories, groupSize = CONFIG.TAG_GROUP) {
+  const out = {};
+  oracleIds.forEach((id) => { out[id] = []; });
+  for (let i = 0; i < oracleIds.length; i += groupSize) {
+    const ids = `(${oracleIds.slice(i, i + groupSize).map((id) => `oracleid:${id}`).join(' or ')})`;
+    for (const cat of categories) {
+      for (const tag of cat.tags) {
+        let found = [];
+        try { found = await searchAll(`${ids} otag:${tag}`, { unique: 'cards' }); } catch { found = []; }
+        found.forEach((c) => {
+          const list = out[c.oracle_id];
+          if (list && !list.includes(cat.key)) list.push(cat.key);
+        });
+      }
+    }
+  }
+  return out;
+}
+
 // Indirizzo EDHREC: "Atraxa, Praetors' Voice" -> "atraxa-praetors-voice". Due comandanti: in ordine alfabetico.
 export function edhrecSlug(names) {
   return names

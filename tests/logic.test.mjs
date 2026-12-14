@@ -1,9 +1,10 @@
 // Test delle funzioni pure: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slim, edhrecSlug } from '../js/api.js';
+import { slim, edhrecSlug, functionTags } from '../js/api.js';
+import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -230,4 +231,39 @@ test('backup e ripristino', () => {
   const old = JSON.stringify({ app: 'commander-builder', decks: [{ id: 'old1', name: 'Vecchio', commanders: [], cards: [] }] });
   store.restoreBackup(old);
   assert.deepEqual(store.getDeck('old1').maybe, []);
+});
+
+test('conteggio per funzione', () => {
+  const tags = { a: ['ramp'], b: ['ramp', 'draw'], c: [], d: undefined };
+  const deck = { commanders: [], cards: [
+    card({ name: 'A', oracle_id: 'a', qty: 1 }), card({ name: 'B', oracle_id: 'b' }),
+    card({ name: 'C', oracle_id: 'c' }), card({ name: 'D', oracle_id: 'd' }),
+    card({ name: 'E', oracle_id: 'e', catsManual: ['wipe'] }),
+  ] };
+  const { categories, unknown } = functionCounts(deck, (c) => (Array.isArray(c.catsManual) ? c.catsManual : tags[c.oracle_id] ?? null));
+  const by = Object.fromEntries(categories.map((c) => [c.key, c]));
+  assert.equal(unknown, 1);
+  assert.equal(by.ramp.count, 2);
+  assert.equal(by.ramp.status, 'low');
+  assert.equal(by.draw.count, 1);
+  assert.equal(by.wipe.count, 1);
+  assert.equal(by.tutor.status, 'none');
+});
+
+test('etichette Scryfall: una per categoria, errori saltati', async () => {
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    const q = new URL(url).searchParams.get('q');
+    seen.push(q);
+    const ok = (data) => ({ ok: true, status: 200, json: async () => ({ object: 'list', has_more: false, data }) });
+    if (q.includes('otag:sweeper')) return { ok: false, status: 400, json: async () => ({ details: 'unknown tag' }) };
+    if (q.includes('otag:ramp')) return ok([{ id: '1', oracle_id: 'o1', name: 'Sol Ring' }]);
+    if (q.includes('otag:card-advantage')) return ok([{ id: '1', oracle_id: 'o1', name: 'Sol Ring' }, { id: '2', oracle_id: 'o2', name: 'Rhystic Study' }]);
+    if (q.includes('otag:boardwipe')) return ok([{ id: '3', oracle_id: 'o3', name: 'Wrath' }]);
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  const r = await functionTags(['o1', 'o2', 'o3', 'o4'], CONFIG.CATEGORIES, 2);
+  assert.deepEqual(r, { o1: ['ramp', 'draw'], o2: ['draw'], o3: ['wipe'], o4: [] });
+  assert.ok(seen[0].startsWith('(oracleid:o1 or oracleid:o2) otag:'));
+  assert.equal(seen.length, 2 * CONFIG.CATEGORIES.reduce((n, c) => n + c.tags.length, 0));
 });
