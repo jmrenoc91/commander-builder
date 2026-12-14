@@ -7,6 +7,9 @@ import {
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
+import {
+  pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
+} from './edhrec.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const app = $('#app');
@@ -806,6 +809,7 @@ function openCard(card, ctx = {}) {
         <div class="type">${esc(type)}</div>
         <p>${textHtml(text)}</p>
       </div>
+      ${edhLine(deck, sh)}
       <div class="price-box">
         <div><span class="muted small">Cardmarket</span><strong>${euro(sh.eur)}</strong></div>
         <div><span class="muted small">Foil</span><strong>${euro(sh.eur_foil)}</strong></div>
@@ -986,6 +990,8 @@ function renderStats(el, deck) {
     </div>
     ${s.missingPrices ? `<p class="muted small">${s.missingPrices} carte senza prezzo Cardmarket non sono nel totale.</p>` : ''}
     <p class="muted small">Prezzi aggiornati: ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT')}</p>`;
+  // Il link ai consigli apre la scheda Idee direttamente sulla vista "Consigli".
+  el.onclick = (e) => { if (e.target.closest('[data-a="smart"]')) nextIdeasView = 'smart'; };
 }
 
 function functionsHtml(deck) {
@@ -1009,7 +1015,9 @@ function functionsHtml(deck) {
           </summary>
           <div class="small muted">${c.cards.length ? c.cards.map((x) => esc(displayName(x))).join(' · ') : 'Nessuna carta.'}</div>
         </details>`).join('')}
-    </div>`;
+    </div>
+    ${deck.commanders.length && categories.some((c) => c.status === 'low')
+    ? `<a class="btn small" href="#/deck/${deck.id}/ideas" data-a="smart">Cosa aggiungere? Consigli da EDHREC →</a>` : ''}`;
 }
 
 function manaBaseHtml(deck) {
@@ -1040,6 +1048,59 @@ function manaBaseHtml(deck) {
 
 // ---------- idee da EDHREC ----------
 const ideasState = new Map();
+// Vista da aprire alla prossima visita della scheda Idee (es. dal link in Stats).
+let nextIdeasView = null;
+// Carte Scryfall già scaricate per i nomi che arrivano da EDHREC (nome completo e fronte).
+const edhCards = new Map();
+
+const cmdNames = (deck) => deck.commanders.map((c) => c.name);
+
+// Pagina EDHREC del comandante (sub = '' / 'budget' / 'expensive' / tema), dalla cache se fresca.
+async function edhPage(deck, sub = '') {
+  const key = api.edhrecSlug(cmdNames(deck)) + (sub ? `/${sub}` : '');
+  let page = store.getEdhrec(key);
+  if (!page) {
+    page = await api.edhrecPage(cmdNames(deck), sub);
+    store.setEdhrec(key, page);
+  }
+  return page;
+}
+
+async function edhAverage(deck) {
+  const key = `avg:${api.edhrecSlug(cmdNames(deck))}`;
+  let list = store.getEdhrec(key);
+  if (!list) {
+    list = await api.edhrecAverage(cmdNames(deck));
+    store.setEdhrec(key, list);
+  }
+  return list;
+}
+
+// Carte Scryfall per una lista di nomi EDHREC, scaricando solo quelle che mancano.
+async function edhFetchCards(names) {
+  const missing = [...new Set(names)].filter((n) => !edhCards.has(n));
+  if (missing.length) {
+    const { found } = await api.collection(missing.map((name) => ({ name })));
+    found.forEach((c) => { edhCards.set(c.name, c); edhCards.set(c.name.split(' // ')[0], c); });
+  }
+  return names.map((n) => edhCards.get(n)).filter(Boolean);
+}
+
+const edhError = (e) => (e.message === 'Failed to fetch' ? 'EDHREC non è raggiungibile ora.' : e.message);
+
+// Riga "EDHREC" della scheda carta: solo se la pagina del comandante è già in cache.
+function edhLine(deck, card) {
+  if (!deck?.commanders.length || deck.commanders.some((c) => c.name === card.name)) return '';
+  const page = store.getEdhrec(api.edhrecSlug(cmdNames(deck)));
+  if (!page) return '';
+  const m = lookup(pageIndex(page), card.name);
+  if (!m) return '<p class="muted small">EDHREC: non tra le carte consigliate per questo comandante.</p>';
+  return `<p class="small">EDHREC: in <strong>${m.inclusion ?? '?'}%</strong> dei mazzi con questo comandante${
+    m.synergy != null ? ` · sinergia <strong>${m.synergy > 0 ? '+' : ''}${m.synergy}%</strong>` : ''}</p>`;
+}
+
+const SORTS = [['inclusion', 'Più giocate'], ['synergy', 'Sinergia'], ['price', 'Prezzo']];
+const VIEWS = [['cards', 'Carte'], ['smart', 'Consigli'], ['avg', 'Mazzo medio']];
 
 function renderIdeas(el, deck) {
   if (!deck.commanders.length) {
@@ -1048,101 +1109,237 @@ function renderIdeas(el, deck) {
   }
   let st = ideasState.get(deck.id);
   if (!st) {
-    st = { lists: null, error: null, active: 0, cards: {}, hideOwned: true, loading: false };
+    st = {
+      view: 'cards', sub: '', pages: {}, active: 0, sort: 'inclusion', hideOwned: true,
+      cards: {}, loading: false, error: null, pool: null, avg: null,
+    };
     ideasState.set(deck.id, st);
   }
+  if (nextIdeasView) { st.view = nextIdeasView; nextIdeasView = null; }
   const owned = (name) => deck.cards.some((c) => c.name === name) || deck.commanders.some((c) => c.name === name);
   const maybeHas = (name) => deck.maybe.some((c) => c.name === name);
+  const isHere = () => location.hash === `#/deck/${deck.id}/ideas`;
+  const main = () => st.pages[''];
+
+  const pct = (m) => (m?.inclusion != null ? `${m.inclusion}%` : '');
+  const tile = (c, m) => {
+    const has = owned(c.name);
+    return `<div class="grid-card ${has ? 'dim' : ''}">
+      <button class="img-btn" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}"></button>
+      ${m?.inclusion != null ? `<span class="qty-badge" title="Mazzi che la giocano">${m.inclusion}%</span>` : ''}
+      ${m?.synergy ? `<span class="syn-tag ${m.synergy > 0 ? 'pos' : 'neg'}" title="Sinergia">${m.synergy > 0 ? '+' : ''}${m.synergy}</span>` : ''}
+      <span class="price-tag">${euro(c.eur)}</span>
+      ${has ? '<span class="add-btn done">✓</span>' : `<button class="add-btn" data-add="${esc(c.name)}" aria-label="Aggiungi">+</button>`}
+      ${maybeHas(c.name) ? '<span class="set-tag maybe-tag">forse</span>' : ''}
+    </div>`;
+  };
+
+  const head = () => `
+    <div class="seg full-seg">
+      ${VIEWS.map(([k, l]) => `<button data-v="${k}" class="${st.view === k ? 'active' : ''}">${l}</button>`).join('')}
+    </div>`;
+
+  // ----- vista "Carte": liste EDHREC per categoria, con temi e versioni budget -----
+  const drawCards = () => {
+    const page = st.pages[st.sub];
+    if (!page) return '<p class="empty">Carico i suggerimenti da EDHREC…</p>';
+    const themes = main()?.themes || [];
+    const list = page.lists[st.active] || page.lists[0];
+    const key = `${st.sub}|${st.active}`;
+    const cards = st.cards[key];
+    const listIdx = new Map(list.cards.map((x) => [x.name, x]));
+    const meta = (c) => lookup(listIdx, c.name);
+    const shown = cards ? sortIdeas(cards.filter((c) => !(st.hideOwned && owned(c.name))), st.sort, meta) : [];
+    return `
+      <select class="select" data-a="sub">
+        <option value="" ${st.sub === '' ? 'selected' : ''}>Tutti i mazzi${main()?.numDecks ? ` (${main().numDecks})` : ''}</option>
+        <option value="budget" ${st.sub === 'budget' ? 'selected' : ''}>Versione budget</option>
+        <option value="expensive" ${st.sub === 'expensive' ? 'selected' : ''}>Versione senza limiti di spesa</option>
+        ${themes.length ? `<optgroup label="Temi">${themes.map((t) => `<option value="${esc(t.slug)}" ${st.sub === t.slug ? 'selected' : ''}>${esc(t.name)} (${t.count})</option>`).join('')}</optgroup>` : ''}
+      </select>
+      <div class="chips scroll-x">
+        ${page.lists.map((l, i) => `<button class="chip ${i === st.active ? 'on' : ''}" data-l="${i}">${esc(l.title)}</button>`).join('')}
+      </div>
+      <div class="row gap wrap small">
+        <span class="muted">Ordina:</span>
+        ${SORTS.map(([k, l]) => `<button class="chip ${st.sort === k ? 'on' : ''}" data-sort="${k}">${l}</button>`).join('')}
+      </div>
+      <label class="check small"><input type="checkbox" data-a="hide" ${st.hideOwned ? 'checked' : ''}> Nascondi quelle già nel mazzo</label>
+      ${!cards ? '<p class="empty">Carico le carte…</p>' : !shown.length ? '<p class="empty">Hai già tutte queste carte.</p>'
+        : `<div class="grid">${shown.map((c) => tile(c, meta(c))).join('')}</div>`}
+      <p class="muted small">Percentuale = mazzi su EDHREC con questo comandante che giocano la carta. Sinergia = quanto è più giocata con lui rispetto agli altri mazzi dei suoi colori.</p>`;
+  };
+
+  // ----- vista "Consigli": funzioni scarse, confronto con la media, possibili tagli -----
+  const drawSmart = () => {
+    const page = main();
+    if (!page || !st.pool) return '<p class="empty">Analizzo il mazzo con i dati EDHREC…</p>';
+    const idx = pageIndex(page);
+    const gaps = gapSuggestions(deck, catsOf, st.pool, idx, functionsOf);
+    const types = typeComparison(deck, page.types);
+    const cuts = deck.cards.length >= 20 ? cutCandidates(deck, idx) : [];
+    const few = deck.cards.length < 30;
+    return `
+      ${page.numDecks ? `<p class="muted small">Basato su ${page.numDecks} mazzi EDHREC con questo comandante.</p>` : ''}
+      <h3 class="group">Funzioni da rinforzare</h3>
+      ${few ? '<p class="muted small">Il mazzo è ancora piccolo: i conteggi diventano utili verso le 60-70 carte.</p>' : ''}
+      ${gaps.length ? gaps.map((g) => `
+        <div class="gap-box">
+          <div class="row space"><strong>${esc(g.label)}</strong>
+            <span class="small"><span class="danger-text">${g.count}</span><span class="muted">/${g.range[0]}-${g.range[1]} · ne mancano ${g.need}</span></span></div>
+          ${g.cards.length ? `<div class="strip">${g.cards.map((c) => tile(c, lookup(idx, c.name))).join('')}</div>`
+            : '<p class="muted small">Nessuna carta adatta tra quelle più giocate su EDHREC: prova la scheda Cerca.</p>'}
+        </div>`).join('') : '<p class="ok-text small">✓ Ramp, pescate, rimozioni e wipe sono nella fascia tipica.</p>'}
+      ${types.length ? `
+        <h3 class="group">Tipi rispetto alla media EDHREC</h3>
+        <div class="rows">
+          <div class="card-row static head"><span class="name">Tipo</span><span class="num">Tu</span><span class="num">Media</span></div>
+          ${types.map((t) => {
+            const d = t.mine - t.avg;
+            const flag = Math.abs(d) >= (t.type === 'Land' ? 3 : 5);
+            return `<div class="card-row static"><span class="name">${esc(TYPE_NAMES[t.type] || t.type)}</span>
+              <span class="num ${flag ? 'warn-text' : ''}">${t.mine}</span><span class="num muted">${t.avg}</span></div>`;
+          }).join('')}
+        </div>` : ''}
+      ${cuts.length ? `
+        <h3 class="group">Possibili tagli <span class="muted small">(le meno giocate con questo comandante)</span></h3>
+        <div class="rows">
+          ${cuts.map((x) => `<button class="card-row" data-cut="${esc(x.card.name)}">
+            <span class="name ellipsis">${esc(displayName(x.card))}</span>
+            <span class="small ${x.missing ? 'warn-text' : 'muted'}">${x.missing ? 'non su EDHREC' : `${x.inclusion}%`}</span>
+          </button>`).join('')}
+        </div>
+        <p class="muted small">Non per forza sono da togliere: le scelte personali sono il bello del Commander. Sono solo le meno comuni.</p>` : ''}`;
+  };
+
+  // ----- vista "Mazzo medio": la lista media EDHREC contro la tua -----
+  const drawAvg = () => {
+    if (!st.avg) return '<p class="empty">Carico il mazzo medio da EDHREC…</p>';
+    const diff = averageDiff(deck, st.avg.list);
+    const missingCards = diff.missing.map((m) => ({ m, c: edhCards.get(m.name) })).filter((x) => x.c);
+    const room = CONFIG.DECK_SIZE - deckCount(deck);
+    const idx = main() ? pageIndex(main()) : new Map();
+    return `
+      <p class="muted small">La lista "media" che EDHREC costruisce con le carte più giocate da questo comandante.</p>
+      <h3 class="group">Ti mancano <span class="muted">${diff.missing.reduce((n, m) => n + m.qty, 0)}</span></h3>
+      ${missingCards.length ? `
+        ${room > 0 ? `<button class="btn primary full" data-a="fill">Completa il mazzo con queste (fino a ${CONFIG.DECK_SIZE})</button>` : ''}
+        <div class="grid mt">${missingCards.map(({ m, c }) => `<div class="avg-wrap">${tile(c, lookup(idx, c.name))}${m.qty > 1 ? `<span class="avg-qty">×${m.qty}</span>` : ''}</div>`).join('')}</div>`
+        : '<p class="ok-text small">✓ Hai già tutte le carte della lista media.</p>'}
+      <h3 class="group">Tue scelte fuori dalla lista media <span class="muted">${diff.extra.length}</span></h3>
+      <div class="rows">${diff.extra.map((c) => `<button class="card-row" data-cut="${esc(c.name)}"><span class="name ellipsis">${esc(displayName(c))}</span>
+        <span class="small muted">${pct(lookup(idx, c.name)) || '—'}</span></button>`).join('') || '<p class="empty">—</p>'}</div>`;
+  };
 
   const draw = () => {
+    if (!isHere()) return;
     if (st.error) {
-      el.innerHTML = `<p class="empty">${esc(st.error)}<br><br>
+      el.innerHTML = `${head()}<p class="empty">${esc(st.error)}<br><br>
         <a href="#/deck/${deck.id}/search">Vedi le carte più giocate nei tuoi colori</a></p>
         <button class="btn full" data-a="retry">Riprova</button>`;
       return;
     }
-    if (!st.lists) { el.innerHTML = '<p class="empty">Carico i suggerimenti da EDHREC…</p>'; return; }
-    const list = st.lists[st.active];
-    const cards = st.cards[st.active];
-    const meta = new Map(list.cards.map((c) => [c.name, c]));
-    const shown = cards ? cards.filter((c) => !(st.hideOwned && owned(c.name))) : [];
-    el.innerHTML = `
-      <div class="chips scroll-x">
-        ${st.lists.map((l, i) => `<button class="chip ${i === st.active ? 'on' : ''}" data-l="${i}">${esc(l.title)}</button>`).join('')}
-      </div>
-      <label class="check small"><input type="checkbox" data-a="hide" ${st.hideOwned ? 'checked' : ''}> Nascondi quelle già nel mazzo</label>
-      ${!cards ? '<p class="empty">Carico le carte…</p>' : !shown.length ? '<p class="empty">Hai già tutte queste carte.</p>' : `
-      <div class="grid">
-        ${shown.map((c) => {
-          const m = meta.get(c.name) || meta.get(c.name.split(' // ')[0]) || {};
-          const has = owned(c.name);
-          return `<div class="grid-card ${has ? 'dim' : ''}">
-            <button class="img-btn" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}"></button>
-            ${m.inclusion != null ? `<span class="qty-badge" title="Mazzi che la giocano">${m.inclusion}%</span>` : ''}
-            <span class="price-tag">${euro(c.eur)}</span>
-            ${has ? '<span class="add-btn done">✓</span>' : `<button class="add-btn" data-add="${esc(c.name)}" aria-label="Aggiungi">+</button>`}
-            ${maybeHas(c.name) ? '<span class="set-tag maybe-tag">forse</span>' : ''}
-          </div>`;
-        }).join('')}
-      </div>`}
-      <p class="muted small">Percentuale = mazzi su EDHREC con questo comandante che giocano la carta.</p>`;
+    el.innerHTML = head() + (st.view === 'smart' ? drawSmart() : st.view === 'avg' ? drawAvg() : drawCards());
   };
 
-  const loadCards = async (i) => {
-    if (st.cards[i]) return;
-    const names = st.lists[i].cards.slice(0, CONFIG.EDHREC_PER_LIST).map((c) => ({ name: c.name }));
-    try {
-      const { found } = await api.collection(names);
-      st.cards[i] = found;
-    } catch (e) {
-      st.error = `Scryfall non risponde: ${e.message}`;
-    }
-  };
-
-  const load = async () => {
+  // Scarica ciò che serve alla vista corrente, poi ridisegna.
+  const ensure = async () => {
     if (st.loading) return;
     st.loading = true; st.error = null; draw();
     try {
-      const names = deck.commanders.map((c) => c.name);
-      const slug = api.edhrecSlug(names);
-      st.lists = store.getEdhrec(slug);
-      if (!st.lists) {
-        st.lists = await api.edhrec(names);
-        store.setEdhrec(slug, st.lists);
+      if (!main()) st.pages[''] = await edhPage(deck);
+      if (!main().lists.length) throw new Error('EDHREC non ha dati per questo comandante');
+      if (st.view === 'cards') {
+        if (!st.pages[st.sub]) {
+          st.pages[st.sub] = await edhPage(deck, st.sub);
+          st.active = 0;
+        }
+        const page = st.pages[st.sub];
+        if (!page.lists.length) throw new Error('EDHREC non ha dati per questa versione');
+        if (st.active >= page.lists.length) st.active = 0;
+        const key = `${st.sub}|${st.active}`;
+        if (!st.cards[key]) {
+          const names = page.lists[st.active].cards.slice(0, CONFIG.EDHREC_PER_LIST).map((c) => c.name);
+          st.cards[key] = await edhFetchCards(names);
+        }
+      } else if (st.view === 'smart' && !st.pool) {
+        const names = [...pageIndex(main()).values()]
+          .sort((a, b) => (b.inclusion ?? 0) - (a.inclusion ?? 0))
+          .slice(0, CONFIG.EDHREC_SMART_POOL)
+          .map((c) => c.name);
+        st.pool = await edhFetchCards(names);
+      } else if (st.view === 'avg' && !st.avg) {
+        const list = await edhAverage(deck);
+        if (!list.length) throw new Error('EDHREC non ha un mazzo medio per questo comandante');
+        await edhFetchCards(list.map((m) => m.name));
+        st.avg = { list };
       }
-      if (!st.lists.length) throw new Error('EDHREC non ha dati per questo comandante');
-      await loadCards(st.active);
     } catch (e) {
-      st.error = e.message === 'Failed to fetch' ? 'EDHREC non è raggiungibile ora.' : e.message;
+      st.error = edhError(e);
     }
     st.loading = false;
-    if (location.hash.endsWith('/ideas')) draw();
+    draw();
+  };
+
+  const findCard = (name) => edhCards.get(name)
+    || deck.cards.find((c) => c.name === name) || deck.maybe.find((c) => c.name === name);
+
+  const fillFromAverage = async () => {
+    const diff = averageDiff(deck, st.avg.list);
+    const ok = await dialog({
+      title: 'Completare il mazzo?',
+      body: `Aggiungo le carte mancanti della lista media, dalla prima, finché il mazzo arriva a ${CONFIG.DECK_SIZE}.`,
+      ok: 'Completa',
+    });
+    if (!ok) return;
+    let added = 0;
+    for (const m of diff.missing) {
+      const c = edhCards.get(m.name);
+      if (!c || deck.commanders.some((x) => x.name === c.name)) continue;
+      for (let k = 0; k < m.qty && deckCount(deck) < CONFIG.DECK_SIZE; k++) {
+        const ex = deck.cards.find((x) => x.name === c.name);
+        if (ex) { if (ex.qty >= maxCopies(ex)) break; ex.qty += 1; } else deck.cards.push({ ...c, qty: 1, foil: false });
+        deck.maybe = deck.maybe.filter((x) => x.name !== c.name);
+        added += 1;
+      }
+    }
+    store.touch(deck);
+    updateDeckHeader(deck);
+    toast(`Aggiunte ${added} carte`);
+    draw();
   };
 
   el.onclick = async (e) => {
+    const v = e.target.closest('[data-v]')?.dataset.v;
+    if (v) { st.view = v; st.error = null; ensure(); return; }
     const l = e.target.closest('[data-l]')?.dataset.l;
-    if (l != null) {
-      st.active = +l; draw();
-      await loadCards(st.active);
-      draw();
+    if (l != null) { st.active = +l; ensure(); return; }
+    const so = e.target.closest('[data-sort]')?.dataset.sort;
+    if (so) { st.sort = so; draw(); return; }
+    if (e.target.closest('[data-a="retry"]')) {
+      st.error = null;
+      if (st.view === 'cards') delete st.pages[st.sub];
+      ensure();
       return;
     }
-    if (e.target.closest('[data-a="retry"]')) { st.lists = null; load(); return; }
+    if (e.target.closest('[data-a="fill"]')) { fillFromAverage(); return; }
     const add = e.target.closest('[data-add]')?.dataset.add;
     if (add) {
-      const card = st.cards[st.active].find((c) => c.name === add);
-      if (addCard(deck, card)) { updateDeckHeader(deck); draw(); }
+      const card = findCard(add);
+      if (card && addCard(deck, card)) { updateDeckHeader(deck); draw(); }
       return;
     }
+    const cut = e.target.closest('[data-cut]')?.dataset.cut;
+    if (cut) { const c = deck.cards.find((x) => x.name === cut); if (c) openCard(c, { deck, fromSearch: true }); return; }
     const n = e.target.closest('[data-n]')?.dataset.n;
-    if (n) openCard(st.cards[st.active].find((c) => c.name === n), { deck, fromSearch: true });
+    if (n) { const c = findCard(n); if (c) openCard(c, { deck, fromSearch: true }); }
   };
   el.onchange = (e) => {
-    if (e.target.closest('[data-a="hide"]')) { st.hideOwned = e.target.checked; draw(); }
+    if (e.target.closest('[data-a="hide"]')) { st.hideOwned = e.target.checked; draw(); return; }
+    if (e.target.closest('[data-a="sub"]')) { st.sub = e.target.value; st.active = 0; ensure(); }
   };
 
-  if (!st.lists && !st.loading) load();
-  else draw();
+  ensure();
 }
 
 // ---------- mano di prova ----------

@@ -1,7 +1,7 @@
 // Salvataggio locale (localStorage) di mazzi, impostazioni e traduzioni italiane.
 import { CONFIG } from './config.js';
 
-const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', edh: 'cb.edh' };
+const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', edh: 'cb.edh2' };
 
 function load(key, fallback) {
   try {
@@ -114,14 +114,16 @@ export function restoreBackup(text) {
   return { added, updated };
 }
 
-// Suggerimenti EDHREC già scaricati, per comandante: si riusano per EDH_CACHE_DAYS giorni.
-export function getEdhrec(slug) {
-  const e = edh[slug];
-  return e && Date.now() - e.t < CONFIG.EDH_CACHE_DAYS * 86400000 ? e.lists : null;
+// Pagine EDHREC già scaricate (comandante, temi, lista media): si riusano per EDH_CACHE_DAYS giorni.
+// La chiave è il percorso, es. "atraxa-praetors-voice/budget". La vecchia cache (cb.edh) aveva un altro formato.
+try { localStorage.removeItem('cb.edh'); } catch { /* niente */ }
+export function getEdhrec(key) {
+  const e = edh[key];
+  return e && Date.now() - e.t < CONFIG.EDH_CACHE_DAYS * 86400000 ? e.page : null;
 }
-export function setEdhrec(slug, lists) {
-  edh[slug] = { t: Date.now(), lists };
+export function setEdhrec(key, page) {
+  edh[key] = { t: Date.now(), page };
   const keys = Object.keys(edh).sort((a, b) => edh[a].t - edh[b].t);
-  keys.slice(0, Math.max(0, keys.length - 15)).forEach((k) => delete edh[k]);
-  if (!save(KEYS.edh, edh)) { edh = { [slug]: edh[slug] }; save(KEYS.edh, edh); }
+  keys.slice(0, Math.max(0, keys.length - CONFIG.EDH_CACHE_MAX)).forEach((k) => delete edh[k]);
+  if (!save(KEYS.edh, edh)) { edh = { [key]: edh[key] }; save(KEYS.edh, edh); }
 }

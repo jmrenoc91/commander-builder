@@ -307,3 +307,90 @@ test('coda Scryfall: le richieste partono senza aspettarsi e quelle in primo pia
   // 3 risposte da 400 ms: in fila servirebbero 1,2 s; in parallelo meno di 0,9 s
   assert.ok(Date.now() - t0 < 900, `troppo lento: ${Date.now() - t0} ms`);
 });
+
+// ---------- EDHREC ----------
+import { parsePage, parseAverageDeck, pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff } from '../js/edhrec.js';
+
+const edhPage = {
+  creature: 28.4, land: 36.2, instant: 10, sorcery: 8, artifact: 10, enchantment: 6, planeswalker: 0.4,
+  panels: { taglinks: [{ value: 'Tokens', slug: 'tokens', count: 300 }, { value: 'Counters', slug: 'counters', count: 900 }, { value: '' }] },
+  container: { json_dict: {
+    card: { num_decks: 1200 },
+    cardlists: [
+      { header: 'High Synergy Cards', cardviews: [{ name: 'Doubling Season', num_decks: 600, potential_decks: 1200, synergy: 0.45 }] },
+      { header: 'Top Cards', cardviews: [
+        { name: 'Sol Ring', num_decks: 1100, potential_decks: 1200, synergy: 0.01 },
+        { name: 'Doubling Season', num_decks: 600, potential_decks: 1200, synergy: 0.45 },
+        { name: 'Esika, God of the Tree', num_decks: 120, potential_decks: 1200, synergy: -0.02 },
+      ] },
+      { header: 'Empty', cardviews: [] },
+    ],
+  } },
+};
+
+test('EDHREC: lettura della pagina con temi, tipi medi e numero di mazzi', () => {
+  const p = parsePage(edhPage);
+  assert.deepEqual(p.lists.map((l) => l.title), ['Alta sinergia', 'Più giocate']);
+  assert.deepEqual(p.lists[1].cards[0], { name: 'Sol Ring', inclusion: 92, synergy: 1 });
+  assert.deepEqual(p.themes.map((t) => t.slug), ['counters', 'tokens']);
+  assert.equal(p.types.Land, 36.2);
+  assert.equal(p.types.Battle, undefined);
+  assert.equal(p.numDecks, 1200);
+  assert.deepEqual(parsePage({}), { lists: [], themes: [], types: null, numDecks: null });
+});
+
+test('EDHREC: indice, nomi bifronte e ordinamenti', () => {
+  const idx = pageIndex(parsePage(edhPage));
+  assert.equal(idx.size, 3);
+  assert.equal(lookup(idx, 'Esika, God of the Tree // The Prismatic Bridge').inclusion, 10);
+  assert.equal(lookup(idx, 'Nope'), null);
+  const cards = [{ name: 'Sol Ring', eur: '2' }, { name: 'Doubling Season', eur: '40' }, { name: 'X', eur: null }];
+  const meta = (c) => lookup(idx, c.name);
+  assert.deepEqual(sortIdeas(cards, 'inclusion', meta).map((c) => c.name), ['Sol Ring', 'Doubling Season', 'X']);
+  assert.deepEqual(sortIdeas(cards, 'synergy', meta).map((c) => c.name), ['Doubling Season', 'Sol Ring', 'X']);
+  assert.deepEqual(sortIdeas(cards, 'price', meta).map((c) => c.name), ['Sol Ring', 'Doubling Season', 'X']);
+});
+
+test('EDHREC: lista media e differenze col mazzo', () => {
+  const avg = parseAverageDeck({ deck: ['1 Sol Ring', '1 Doubling Season', '10 Forest', 'riga strana'] });
+  assert.deepEqual(avg, [{ qty: 1, name: 'Sol Ring' }, { qty: 1, name: 'Doubling Season' }, { qty: 10, name: 'Forest' }]);
+  assert.deepEqual(parseAverageDeck(null), []);
+  const deck = { commanders: [], cards: [
+    card({ name: 'Sol Ring', type_line: 'Artifact' }),
+    card({ name: 'Forest', type_line: 'Basic Land — Forest', qty: 4 }),
+    card({ name: 'Pet Card', type_line: 'Creature' }),
+  ], maybe: [] };
+  const d = averageDiff(deck, avg);
+  assert.deepEqual(d.missing, [{ qty: 1, name: 'Doubling Season' }, { qty: 6, name: 'Forest' }]);
+  assert.deepEqual(d.extra.map((c) => c.name), ['Pet Card']);
+});
+
+test('EDHREC: possibili tagli, funzioni scarse e tipi', () => {
+  const idx = pageIndex(parsePage(edhPage));
+  const deck = { commanders: [], cards: [
+    card({ name: 'Sol Ring', type_line: 'Artifact', oracle_text: '{T}: Add {C}{C}.' }),
+    card({ name: 'Doubling Season', type_line: 'Enchantment' }),
+    card({ name: 'Pet Card', type_line: 'Creature' }),
+    card({ name: 'Forest', type_line: 'Basic Land — Forest', qty: 30 }),
+  ], maybe: [] };
+  const cuts = cutCandidates(deck, idx, 5);
+  assert.deepEqual(cuts.map((x) => x.card.name), ['Pet Card', 'Doubling Season', 'Sol Ring']);
+  assert.equal(cuts[0].missing, true);
+
+  const pool = [
+    card({ name: 'Arcane Signet', type_line: 'Artifact', oracle_text: '{T}: Add one mana of any color in your commander\'s color identity.' }),
+    card({ name: 'Sol Ring', type_line: 'Artifact', oracle_text: '{T}: Add {C}{C}.' }),
+    card({ name: 'Llama', type_line: 'Creature' }),
+  ];
+  const gaps = gapSuggestions(deck, functionsOf, pool, idx, functionsOf, 5);
+  const ramp = gaps.find((g) => g.key === 'ramp');
+  assert.equal(ramp.count, 1);
+  assert.equal(ramp.need, 9);
+  assert.deepEqual(ramp.cards.map((c) => c.name), ['Arcane Signet']);
+
+  const t = typeComparison(deck, parsePage(edhPage).types);
+  assert.deepEqual(t.find((r) => r.type === 'Land'), { type: 'Land', mine: 30, avg: 36 });
+  assert.deepEqual(t.find((r) => r.type === 'Creature'), { type: 'Creature', mine: 1, avg: 28 });
+  assert.equal(t.find((r) => r.type === 'Planeswalker'), undefined);
+  assert.deepEqual(typeComparison(deck, null), []);
+});

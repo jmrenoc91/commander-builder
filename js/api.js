@@ -1,5 +1,6 @@
 // Accesso all'API di Scryfall, con coda per rispettare il limite di richieste.
 import { CONFIG } from './config.js';
+import { edhrecSlug, parsePage, parseAverageDeck } from './edhrec.js';
 
 const [GAP_MS, RETRY_MS] = CONFIG.API_GAP_MS;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -145,43 +146,30 @@ export async function italianNames(oracleIds, groupSize = 15) {
   return out;
 }
 
-// Indirizzo EDHREC: "Atraxa, Praetors' Voice" -> "atraxa-praetors-voice". Due comandanti: in ordine alfabetico.
-export function edhrecSlug(names) {
-  return names
-    .map((n) => n.split(' // ')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-      .replace(/['’,.!?:"]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))
-    .sort()
-    .join('-');
-}
+// ---------- EDHREC ----------
+export { edhrecSlug } from './edhrec.js';
 
-const EDHREC_TITLES = {
-  'New Cards': 'Nuove carte', 'High Synergy Cards': 'Alta sinergia', 'Top Cards': 'Più giocate',
-  'Game Changers': 'Game Changer', Creatures: 'Creature', Instants: 'Istantanei', Sorceries: 'Stregonerie',
-  'Utility Artifacts': 'Artefatti utili', Enchantments: 'Incantesimi', Battles: 'Battaglie',
-  Planeswalkers: 'Planeswalker', 'Utility Lands': 'Terre utili', 'Mana Artifacts': 'Artefatti di mana', Lands: 'Terre',
-};
-
-// Pagina del comandante su EDHREC, divisa in categorie: [{ title, cards: [{ name, inclusion, synergy }] }]
-export async function edhrec(commanderNames) {
-  let path = `/pages/commanders/${edhrecSlug(commanderNames)}.json`;
-  for (let hop = 0; hop < 2; hop++) {
+// Scarica un JSON di EDHREC seguendo i reindirizzamenti (nomi vecchi del comandante).
+async function edhrecJson(path) {
+  for (let hop = 0; hop < 3; hop++) {
     const res = await fetch(CONFIG.EDHREC_BASE + path, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(res.status === 404 ? 'Comandante non trovato su EDHREC' : `Errore EDHREC ${res.status}`);
+    if (!res.ok) throw new Error(res.status === 404 ? 'Pagina non trovata su EDHREC' : `Errore EDHREC ${res.status}`);
     const data = await res.json();
-    if (data.redirect) { path = `/pages${data.redirect}.json`; continue; }
-    const lists = data.container?.json_dict?.cardlists || [];
-    return lists
-      .map((l) => ({
-        title: EDHREC_TITLES[l.header] || l.header,
-        cards: (l.cardviews || []).map((c) => ({
-          name: c.name,
-          inclusion: c.potential_decks ? Math.round((c.num_decks / c.potential_decks) * 100) : null,
-          synergy: c.synergy != null ? Math.round(c.synergy * 100) : null,
-        })),
-      }))
-      .filter((l) => l.cards.length);
+    if (data?.redirect) { path = `/pages${data.redirect}.json`; continue; }
+    return data;
   }
   throw new Error('EDHREC: troppi reindirizzamenti');
+}
+
+// Pagina del comandante; sub = '' (tutti i mazzi), 'budget', 'expensive' o lo slug di un tema.
+export async function edhrecPage(commanderNames, sub = '') {
+  const slug = edhrecSlug(commanderNames);
+  return parsePage(await edhrecJson(`/pages/commanders/${slug}${sub ? `/${sub}` : ''}.json`));
+}
+
+// Lista media dei mazzi con questo comandante: [{ qty, name }].
+export async function edhrecAverage(commanderNames) {
+  return parseAverageDeck(await edhrecJson(`/pages/average-decks/${edhrecSlug(commanderNames)}.json`));
 }
 
 export async function named(name, fuzzy = false) {

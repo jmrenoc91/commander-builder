@@ -10,7 +10,11 @@ Web app (PWA) per costruire mazzi **Commander** di Magic, in stile ManaBox. I da
 - **Prezzi** Cardmarket in EUR, normali e foil, con il valore totale del mazzo. Si aggiornano da soli ogni 24 ore o a mano dal menu.
 - **Stampe e artwork**: tutte le stampe di una carta, per scegliere quella da usare nel mazzo.
 - **Statistiche**: curva di mana, tipi, simboli di mana, valore medio di mana e le carte più care.
-- **Idee da EDHREC**: le carte più giocate con il tuo comandante, divise per categoria, con la percentuale di mazzi che le usano e l'aggiunta con un tocco. Se EDHREC non risponde, la scheda manda alla ricerca per popolarità.
+- **Idee da EDHREC**, in tre viste:
+  - *Carte*: le carte più giocate con il tuo comandante, per categoria, con percentuale di mazzi e sinergia; versione budget, senza limiti di spesa o per tema (Landfall, Token…); ordinabili per popolarità, sinergia o prezzo.
+  - *Consigli*: per le funzioni sotto la fascia tipica (ramp, pescate, rimozioni, wipe) propone le carte EDHREC che le coprono; confronta i tipi del mazzo con la media EDHREC; elenca le carte meno giocate come possibili tagli.
+  - *Mazzo medio*: la lista media EDHREC contro la tua, con le carte mancanti e il tasto per completare il mazzo fino a 100.
+  Se EDHREC non risponde, la scheda manda alla ricerca per popolarità. La scheda carta mostra la percentuale EDHREC e la sinergia con il comandante.
 - **Mano di prova**: pesca 7 carte, mulligan (il primo è gratis) e pescate successive.
 - **Lista "forse"**: carte da valutare che non contano nelle 100. Viene inclusa anche in import ed export come `Maybeboard`.
 - **Funzioni**: ramp, pescate, rimozioni, board wipe, tutor e counter, riconosciute dal testo della carta direttamente sul telefono (`functionsOf` in `js/rules.js`) e correggibili a mano. In Stats sono confrontate con i valori tipici, e la lista si può raggruppare per funzione.
