@@ -4,7 +4,7 @@ import * as api from './api.js';
 import * as store from './store.js';
 import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
-  isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts,
+  isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 
@@ -304,7 +304,6 @@ function renderDeck(deck, tab) {
   else renderList(el, deck);
 
   maybeRefreshPrices(deck);
-  ensureTags(deck);
 }
 
 // Ridisegna il mazzo mantenendo la posizione di scorrimento.
@@ -387,7 +386,7 @@ async function refreshPrices(deck, verbose) {
   if (verbose) toast('Aggiorno i prezzi…');
   try {
     const all = [...deck.commanders, ...deck.cards, ...deck.maybe];
-    const { found } = await api.collection(all.map((c) => ({ id: c.id })));
+    const { found } = await api.collection(all.map((c) => ({ id: c.id })), { low: !verbose });
     const byId = new Map(found.map((c) => [c.id, c]));
     all.forEach((c) => {
       const f = byId.get(c.id);
@@ -492,27 +491,9 @@ async function ensureItalianNames(deck) {
   }
 }
 
-// Categorie di una carta: quelle scelte a mano, altrimenti quelle di Scryfall (null = non ancora note).
-const catsOf = (c) => (Array.isArray(c.catsManual) ? c.catsManual : store.getTags(c.oracle_id) ?? null);
+// Categorie di una carta: quelle scelte a mano, altrimenti quelle riconosciute dal testo.
+const catsOf = (c) => (Array.isArray(c.catsManual) ? c.catsManual : functionsOf(c));
 const CAT_LABEL = Object.fromEntries(CONFIG.CATEGORIES.map((c) => [c.key, c.label]));
-
-let tagsLoading = false;
-async function ensureTags(deck) {
-  if (tagsLoading) return;
-  const ids = [...new Set([...deck.cards, ...deck.maybe].map((c) => c.oracle_id))]
-    .filter((id) => id && store.getTags(id) === undefined);
-  if (!ids.length) return;
-  tagsLoading = true;
-  try {
-    store.setTags(await api.functionTags(ids, CONFIG.CATEGORIES));
-    const tab = location.hash.match(/^#\/deck\/[\w]+\/?(\w+)?/)?.[1] || 'list';
-    if (location.hash.includes(deck.id) && ['list', 'stats', 'checks'].includes(tab)) refreshDeck(deck);
-  } catch {
-    // Riprovo alla prossima apertura.
-  } finally {
-    tagsLoading = false;
-  }
-}
 
 function renderList(el, deck) {
   const view = store.getSetting('view');
@@ -572,7 +553,7 @@ function renderList(el, deck) {
         <button data-group="func" class="${byFunc ? 'active' : ''}">Per funzione</button>
       </div>
     </div>
-    ${byFunc ? '<p class="muted small">Una carta può stare in più gruppi. Le categorie arrivano da Scryfall e puoi correggerle dalla scheda della carta.</p>' : ''}
+    ${byFunc ? '<p class="muted small">Una carta può stare in più gruppi. Le funzioni sono riconosciute dal testo della carta: correggile dalla sua scheda se serve.</p>' : ''}
     ${deck.commanders.length ? section(deck.commanders.length > 1 ? 'Comandanti' : 'Comandante', deck.commanders, 'cmd')
       : `<p class="empty">Nessun comandante. <a href="#/deck/${deck.id}/search">Cercane uno</a>.</p>`}
     ${order.filter((t) => groups[t]).map((t) => section(titles[t], groups[t].sort(byName), 'card')).join('')}
@@ -848,11 +829,11 @@ function openCard(card, ctx = {}) {
     const cats = catsOf(entry);
     const manual = Array.isArray(entry.catsManual);
     return `
-      <h3 class="group">Funzione nel mazzo <span class="muted small">${manual ? '(scelta da te)' : cats ? '(da Scryfall)' : '(in arrivo da Scryfall)'}</span></h3>
+      <h3 class="group">Funzione nel mazzo <span class="muted small">${manual ? '(scelta da te)' : '(riconosciuta dal testo)'}</span></h3>
       <div class="chips">
         ${CONFIG.CATEGORIES.map((c) => `<button class="chip ${(cats || []).includes(c.key) ? 'on' : ''}" data-cat="${c.key}">${esc(c.label)}</button>`).join('')}
       </div>
-      ${manual ? '<button class="btn small" data-a="cats-auto">Torna alle categorie di Scryfall</button>' : ''}`;
+      ${manual ? '<button class="btn small" data-a="cats-auto">Torna al riconoscimento automatico</button>' : ''}`;
   };
 
   const printsHtml = () => {
@@ -1008,13 +989,12 @@ function renderStats(el, deck) {
 }
 
 function functionsHtml(deck) {
-  const { categories, unknown } = functionCounts(deck, catsOf);
+  const { categories } = functionCounts(deck, catsOf);
   if (!deck.cards.length) return '';
   const maxN = Math.max(12, ...categories.map((c) => c.count));
   const label = { low: 'pochi', high: 'tanti', ok: 'ok', none: '' };
   return `
     <h3 class="group">Funzioni <span class="muted small">(obiettivo tipico in grigio)</span></h3>
-    ${unknown ? `<p class="muted small">Recupero le categorie di ${unknown} carte da Scryfall…</p>` : ''}
     <div class="funcs">
       ${categories.map((c) => `
         <details class="func ${c.status}">
@@ -1123,7 +1103,13 @@ function renderIdeas(el, deck) {
     if (st.loading) return;
     st.loading = true; st.error = null; draw();
     try {
-      st.lists = await api.edhrec(deck.commanders.map((c) => c.name));
+      const names = deck.commanders.map((c) => c.name);
+      const slug = api.edhrecSlug(names);
+      st.lists = store.getEdhrec(slug);
+      if (!st.lists) {
+        st.lists = await api.edhrec(names);
+        store.setEdhrec(slug, st.lists);
+      }
       if (!st.lists.length) throw new Error('EDHREC non ha dati per questo comandante');
       await loadCards(st.active);
     } catch (e) {
@@ -1221,7 +1207,7 @@ function renderChecks(el, deck) {
   const list = validate(deck);
   // Avvisi sulle funzioni solo a mazzo quasi completo e con le categorie già note.
   const fc = functionCounts(deck, catsOf);
-  if (deckCount(deck) >= 90 && !fc.unknown) {
+  if (deckCount(deck) >= 90) {
     fc.categories.filter((c) => c.status === 'low').forEach((c) => list.push({
       level: 'warn', msg: `${c.label}: ${c.count}, di solito se ne giocano ${c.range[0]}-${c.range[1]}.`,
     }));

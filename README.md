@@ -13,7 +13,7 @@ Web app (PWA) per costruire mazzi **Commander** di Magic, in stile ManaBox. I da
 - **Idee da EDHREC**: le carte più giocate con il tuo comandante, divise per categoria, con la percentuale di mazzi che le usano e l'aggiunta con un tocco. Se EDHREC non risponde, la scheda manda alla ricerca per popolarità.
 - **Mano di prova**: pesca 7 carte, mulligan (il primo è gratis) e pescate successive.
 - **Lista "forse"**: carte da valutare che non contano nelle 100. Viene inclusa anche in import ed export come `Maybeboard`.
-- **Funzioni**: ramp, pescate, rimozioni, board wipe, tutor e counter, prese dalle etichette Tagger di Scryfall (`otag:`) e correggibili a mano per ogni carta. In Stats sono confrontate con i valori tipici, e la lista si può raggruppare per funzione. Categorie e obiettivi sono in `CONFIG.CATEGORIES`.
+- **Funzioni**: ramp, pescate, rimozioni, board wipe, tutor e counter, riconosciute dal testo della carta direttamente sul telefono (`functionsOf` in `js/rules.js`) e correggibili a mano. In Stats sono confrontate con i valori tipici, e la lista si può raggruppare per funzione.
 - **Base di mana**: confronta i simboli di ogni colore nei costi con le terre che producono quel colore, e avvisa quando un colore è scoperto.
 - **Italiano**: nomi italiani anche nella lista del mazzo e ricerca per nome italiano (es. "Fulmine").
 - **Backup** dei mazzi in un file .json da ripristinare, e condivisione della lista dal menu del telefono.

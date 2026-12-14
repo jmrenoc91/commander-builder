@@ -251,3 +251,53 @@ export function functionCounts(deck, catsOf, categories = CONFIG.CATEGORIES) {
   });
   return { categories: res, unknown };
 }
+
+// ---------- funzioni riconosciute dal testo (sul telefono, senza rete) ----------
+const PERM = '(creature|artifact|enchantment|planeswalker|permanent|nonland permanent|noncreature permanent|battle|land|nonbasic land|nonland|attacking creature|blocking creature|tapped creature|creature or planeswalker|artifact or enchantment|creature or vehicle)';
+const RE = {
+  manaAbility: /\badd (\{|one mana|two mana|three mana|x mana|mana|that much|an amount of)/,
+  landSearch: /search your library for (up to \w+ |a |an |two |three )?(basic )?(land|forest|plains|island|swamp|mountain|gate|desert)/,
+  landDrop: /put (a|up to \w+|any number of) lands? cards? from your hand onto the battlefield|play (an|two|three) additional lands?|additional land on each of your turns/,
+  draw: /\bdraws? (a|an|one|two|three|four|five|six|seven|x|that many|cards equal|additional|\d+) (additional )?cards?|\bdraw cards equal|\bdraw (two|three|four|x) cards/,
+  impulse: /exile the top (card|\w+ cards|x cards) of your library[^.]*\.[^.]*(you may (play|cast)|until (the )?end of)/,
+  wipe: /(destroy|exile) all (other )?(creatures|nonland permanents|artifacts|enchantments|permanents|planeswalkers|nontoken|non-|creatures and|artifacts and|lands)|deals? (\d+|x|that much) damage to each (creature|other creature|non)|all (other )?creatures get [-−]|each creature gets [-−]|return all (nonland permanents|creatures|other creatures)|each player sacrifices (all|a creature|\w+ creatures)/,
+  targetedKill: new RegExp(`(destroy|exile) (up to (one|two|three|x) )?(other )?target ${PERM}`, 'g'),
+  damage: /deals? (\d+|x|that much|damage equal to [^.]+? )\s?damage to (any target|target creature|target planeswalker|target creature or planeswalker|any other target|target attacking|target blocking|up to one target creature)|deals? damage equal to [^.]+ to (any target|target creature|target creature or planeswalker)/,
+  bounce: new RegExp(`(return|put) (up to one )?target ${PERM}[^.]*(to (its|their) owner's hand|on (the )?(top|bottom) of (its|their) owner's library|into (its|their) owner's library)`),
+  shuffleIn: /target (permanent|creature|nonland permanent|artifact|enchantment)[^.]*shuffles it into (their|its owner's) library/,
+  shrink: /target creature( an opponent controls)? gets [-−](\d+|x)\/[-−](\d+|x)/,
+  fight: /fights? (target|another target|up to one target|one target)/,
+  tutor: /search your (library|library and graveyard|library and\/or graveyard) for (a|an|up to \w+|any number of|two|three)? ?(card|cards|creature|instant|sorcery|artifact|enchantment|planeswalker|legendary|equipment|aura|noncreature|nonland|historic|card named|creature card|card with)/,
+  counter: /counter (up to one )?target ([a-z-]+ ){0,3}(spell|ability)|counter (all|each) (other )?spells?/,
+};
+
+// Restituisce le chiavi di CONFIG.CATEGORIES che la carta svolge (anche più di una).
+export function functionsOf(card) {
+  const t = (card.oracle_text || '').toLowerCase().replace(/\(.*?\)/g, ''); // senza testo di richiamo
+  const type = (card.type_line || '').toLowerCase();
+  const front = type.split(' // ')[0];
+  const land = front.includes('land') && !front.includes('creature');
+  const spell = /instant|sorcery/.test(front);
+  const out = [];
+
+  const ramp = (!land && !spell && RE.manaAbility.test(t))
+    || (RE.landSearch.test(t) && /onto the battlefield/.test(t))
+    || RE.landDrop.test(t);
+  if (ramp) out.push('ramp');
+
+  if (RE.draw.test(t) || RE.impulse.test(t)) out.push('draw');
+
+  // Rimozione mirata: non conta se il bersaglio è "che controlli" (es. lampeggiare le proprie creature).
+  const kills = [...t.matchAll(RE.targetedKill)].some((m) => {
+    const rest = t.slice(m.index + m[0].length, m.index + m[0].length + 30);
+    return !/^ you control|^ card/.test(rest);
+  });
+  if (kills || RE.damage.test(t) || RE.bounce.test(t) || RE.shuffleIn.test(t) || RE.shrink.test(t) || RE.fight.test(t)) {
+    if (!land || kills) out.push('removal');
+  }
+
+  if (RE.wipe.test(t)) out.push('wipe');
+  if (RE.tutor.test(t)) out.push('tutor');
+  if (RE.counter.test(t)) out.push('counter');
+  return out;
+}

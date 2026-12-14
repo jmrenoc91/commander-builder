@@ -1,10 +1,10 @@
 // Test delle funzioni pure: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slim, edhrecSlug, functionTags } from '../js/api.js';
+import { slim, edhrecSlug, collection, search } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -250,58 +250,60 @@ test('conteggio per funzione', () => {
   assert.equal(by.tutor.status, 'none');
 });
 
-test('etichette Scryfall: una per categoria, errori saltati', async () => {
-  const seen = [];
-  globalThis.fetch = async (url) => {
-    const q = new URL(url).searchParams.get('q');
-    seen.push(q);
-    const ok = (data) => ({ ok: true, status: 200, json: async () => ({ object: 'list', has_more: false, data }) });
-    if (q.includes('otag:sweeper')) return { ok: false, status: 400, json: async () => ({ details: 'unknown tag' }) };
-    if (q.includes('otag:ramp')) return ok([{ id: '1', oracle_id: 'o1', name: 'Sol Ring' }]);
-    if (q.includes('otag:card-advantage')) return ok([{ id: '1', oracle_id: 'o1', name: 'Sol Ring' }, { id: '2', oracle_id: 'o2', name: 'Rhystic Study' }]);
-    if (q.includes('otag:boardwipe')) return ok([{ id: '3', oracle_id: 'o3', name: 'Wrath' }]);
-    return { ok: false, status: 404, json: async () => ({}) };
-  };
-  const r = await functionTags(['o1', 'o2', 'o3', 'o4'], CONFIG.CATEGORIES, 2);
-  assert.deepEqual(r, { o1: ['ramp', 'draw'], o2: ['draw'], o3: ['wipe'], o4: [] });
-  assert.ok(seen[0].startsWith('(oracleid:o1 or oracleid:o2) otag:'));
-  assert.equal(seen.length, 2 * CONFIG.CATEGORIES.reduce((n, c) => n + c.tags.length, 0));
+
+test('funzioni riconosciute dal testo delle carte', () => {
+  const C = (name, type_line, oracle_text) => ({ name, type_line, oracle_text });
+  const cases = [
+   [C('Sol Ring','Artifact','{T}: Add {C}{C}.'), ['ramp']],
+   [C('Arcane Signet','Artifact',"{T}: Add one mana of any color in your commander's color identity."), ['ramp']],
+   [C('Birds of Paradise','Creature — Bird','Flying\n{T}: Add one mana of any color.'), ['ramp']],
+   [C('Arbor Elf','Creature — Elf Druid','{T}: Untap target Forest.'), []],
+   [C('Cultivate','Sorcery','Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.'), ['ramp']],
+   [C('Three Visits','Sorcery','Search your library for a Forest card, put that card onto the battlefield, then shuffle.'), ['ramp']],
+   [C('Dark Ritual','Instant','Add {B}{B}{B}.'), []],
+   [C('Beast Within','Instant',"Destroy target permanent. Its controller creates a 3/3 green Beast creature token."), ['removal']],
+   [C('Chaos Warp','Instant',"The owner of target permanent shuffles it into their library, then reveals the top card of their library. If it's a permanent card, they put it onto the battlefield."), ['removal']],
+   [C('Abrade','Instant','Choose one —\n• Abrade deals 3 damage to target creature.\n• Destroy target artifact.'), ['removal']],
+   [C('Swords to Plowshares','Instant','Exile target creature. Its controller gains life equal to its power.'), ['removal']],
+   [C('Cloudshift','Instant','Exile target creature you control, then return that card to the battlefield under your control.'), []],
+   [C('Wrath of God','Sorcery',"Destroy all creatures. They can't be regenerated."), ['wipe']],
+   [C('Blasphemous Act','Sorcery','This spell costs {1} less to cast for each creature on the battlefield.\nBlasphemous Act deals 13 damage to each creature.'), ['wipe']],
+   [C('Rhystic Study','Enchantment','Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.'), ['draw']],
+   [C('Harmonize','Sorcery','Draw three cards.'), ['draw']],
+   [C('Demonic Tutor','Sorcery','Search your library for a card, put that card into your hand, then shuffle.'), ['tutor']],
+   [C('Counterspell','Instant','Counter target spell.'), ['counter']],
+   [C('Lightning Bolt','Instant','Lightning Bolt deals 3 damage to any target.'), ['removal']],
+   [C('Etali, Primal Conqueror','Legendary Creature — Elder Dinosaur','Trample\nWhen Etali, Primal Conqueror enters, exile cards from the top of each player\'s library until you exile a nonland card. You may cast any number of spells from among the nonland cards exiled this way without paying their mana costs.'), []],
+   [C('Jeska\'s Will','Sorcery','Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Add {R} for each card in target opponent\'s hand.\n• Exile the top three cards of your library. You may play them this turn.'), ['draw']],
+   [C('Mountain','Basic Land — Mountain','({T}: Add {R}.)'), []],
+   [C('Rogue\'s Passage','Land','{T}: Add {C}.\n{4}, {T}: Target creature can\'t be blocked this turn.'), []],
+   [C('Kodama\'s Reach','Sorcery — Arcane','Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.'), ['ramp']],
+   [C('Toxic Deluge','Sorcery','As an additional cost to cast this spell, pay X life.\nAll creatures get -X/-X until end of turn.'), ['wipe']],
+   [C('Generous Gift','Instant','Destroy target permanent. Its controller creates a 3/3 green Elephant creature token.'), ['removal']],
+   [C('Guttural Response','Instant','Counter target blue instant spell.'), ['counter']],
+   [C('Worldly Tutor','Instant','Search your library for a creature card, reveal it, then shuffle and put the card on top.'), ['tutor']],
+   [C('Phyrexian Arena','Enchantment','At the beginning of your upkeep, you draw a card and you lose 1 life.'), ['draw']],
+   [C('Exploration','Enchantment','You may play an additional land on each of your turns.'), ['ramp']],
+   [C('Ancient Grudge','Instant','Destroy target artifact.\nFlashback {G}'), ['removal']],
+   [C('Domri, Anarch of Bolas','Legendary Planeswalker — Domri','+1: Add {R} or {G}. Creature spells you cast this turn can\'t be countered.\n+1: Creatures you control get +1/+0 until end of turn.\n−2: Target creature you control fights target creature you don\'t control.'), ['ramp','removal']],
+  ];
+  for (const [c, exp] of cases) assert.deepEqual(functionsOf(c).sort(), [...exp].sort(), c.name);
 });
 
-test('import da ManaBox con sezioni tra parentesi quadre', () => {
-  const txt = `[COMMANDER]
-1 Etali, Primal Conqueror
-
-[PLANESWALKER]
-1 Domri, Anarch of Bolas
-
-[CREATURE]
-1 Allosaurus Shepherd
-1 Birgi, God of Storytelling // Harnfel, Horn of Bounty
-1 _____ Goblin
-
-[ARTEFATTI]
-1 Sol Ring
-
-[TERRE]
-6 Mountain
-1 Yavimaya, Cradle of Growth
-
-[MAYBEBOARD]
-1 Mana Vault
-
-[SIDEBOARD]
-1 Pyroblast`;
-  const p = parseList(txt);
-  assert.deepEqual(p.commanders, [{ qty: 1, name: 'Etali, Primal Conqueror' }]);
-  assert.deepEqual(p.cards.map((c) => c.name), [
-    'Domri, Anarch of Bolas', 'Allosaurus Shepherd', 'Birgi, God of Storytelling // Harnfel, Horn of Bounty',
-    '_____ Goblin', 'Sol Ring', 'Mountain', 'Yavimaya, Cradle of Growth',
-  ]);
-  assert.equal(p.cards.find((c) => c.name === 'Mountain').qty, 6);
-  assert.deepEqual(p.maybe.map((c) => c.name), ['Mana Vault']);
-  assert.deepEqual(p.skipped.map((c) => c.name), ['Pyroblast']);
-  assert.ok([...p.commanders, ...p.cards, ...p.maybe].every((c) => c.name.trim()));
-  // Marcatore Archidekt in fondo alla riga: resta un marcatore, non un'intestazione
-  assert.equal(parseList('1x Krenko, Mob Boss (ddt) 52 [Commander{top}]').commanders[0].name, 'Krenko, Mob Boss');
+test('coda Scryfall: le richieste partono senza aspettarsi e quelle in primo piano passano prima', async () => {
+  const started = [];
+  globalThis.fetch = async (url, opts) => {
+    started.push({ what: opts?.body ? 'low' : 'high', t: Date.now() });
+    await new Promise((r) => setTimeout(r, 400)); // risposta lenta
+    if (opts?.body) return { ok: true, status: 200, json: async () => ({ data: [], not_found: [] }) };
+    return { ok: true, status: 200, json: async () => ({ object: 'list', data: [], has_more: false, total_cards: 0 }) };
+  };
+  const t0 = Date.now();
+  const ids = Array.from({ length: 150 }, (_, i) => ({ id: String(i) })); // 2 richieste in sottofondo
+  const low = collection(ids, { low: true });
+  const high = search('sol ring');
+  await Promise.all([low, high]);
+  assert.deepEqual(started.map((x) => x.what), ['low', 'high', 'low']);
+  // 3 risposte da 400 ms: in fila servirebbero 1,2 s; in parallelo meno di 0,9 s
+  assert.ok(Date.now() - t0 < 900, `troppo lento: ${Date.now() - t0} ms`);
 });

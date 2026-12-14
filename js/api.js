@@ -2,30 +2,41 @@
 import { CONFIG } from './config.js';
 
 const [GAP_MS, RETRY_MS] = CONFIG.API_GAP_MS;
-let queue = Promise.resolve();
-let lastCall = 0;
-
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Le richieste passano una alla volta, distanziate di GAP_MS.
-function enqueue(task) {
-  const run = queue.then(async () => {
-    const wait = lastCall + GAP_MS - Date.now();
+// Coda a due corsie: le richieste che stai aspettando tu (ricerca, idee, import) passano prima
+// di quelle in sottofondo (prezzi, nomi italiani). Le richieste partono distanziate di GAP_MS,
+// ma senza aspettare la risposta della precedente.
+const lanes = { high: [], low: [] };
+let pumping = false;
+let lastStart = 0;
+
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  while (lanes.high.length || lanes.low.length) {
+    const wait = lastStart + GAP_MS - Date.now();
     if (wait > 0) await sleep(wait);
-    lastCall = Date.now();
-    return task();
-  });
-  queue = run.catch(() => {});
-  return run;
+    const job = lanes.high.shift() || lanes.low.shift();
+    lastStart = Date.now();
+    job.task().then(job.resolve, job.reject);
+  }
+  pumping = false;
 }
 
-async function request(url, options = {}, retried = false) {
-  const res = await enqueue(() =>
-    fetch(url, { ...options, headers: { Accept: 'application/json', ...(options.headers || {}) } })
-  );
+function enqueue(task, low = false) {
+  return new Promise((resolve, reject) => {
+    lanes[low ? 'low' : 'high'].push({ task, resolve, reject });
+    pump();
+  });
+}
+
+async function request(url, options = {}, low = false, retried = false) {
+  const { headers, ...rest } = options;
+  const res = await enqueue(() => fetch(url, { ...rest, headers: { Accept: 'application/json', ...(headers || {}) } }), low);
   if (res.status === 429 && !retried) {
     await sleep(RETRY_MS);
-    return request(url, options, true);
+    return request(url, options, low, true);
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) {
@@ -91,13 +102,13 @@ export async function search(query, { page = 1, order = 'edhrec', multilingual =
   }
 }
 
-async function searchAll(query, extra = {}) {
+async function searchAll(query, extra = {}, low = false) {
   const params = new URLSearchParams({ q: query, ...extra });
   let url = api(`/cards/search?${params}`);
   const out = [];
   try {
     while (url) {
-      const r = await request(url);
+      const r = await request(url, {}, low);
       out.push(...r.data.map(slim));
       url = r.has_more ? r.next_page : null;
     }
@@ -127,30 +138,9 @@ export async function italianNames(oracleIds, groupSize = 15) {
   for (let i = 0; i < oracleIds.length; i += groupSize) {
     const group = oracleIds.slice(i, i + groupSize);
     const q = `(${group.map((id) => `oracleid:${id}`).join(' or ')}) lang:it`;
-    const found = await searchAll(q, { unique: 'cards', include_multilingual: 'true' });
+    const found = await searchAll(q, { unique: 'cards', include_multilingual: 'true' }, true);
     group.forEach((id) => { out[id] = null; });
     found.forEach((c) => { if (c.printed_name) out[c.oracle_id] = c.printed_name; });
-  }
-  return out;
-}
-
-// Categorie di funzione (ramp, pescate...) per molte carte: { oracle_id: ['ramp', 'draw'] }.
-// Un'etichetta sconosciuta a Scryfall dà errore: la salto, così le altre categorie funzionano lo stesso.
-export async function functionTags(oracleIds, categories, groupSize = CONFIG.TAG_GROUP) {
-  const out = {};
-  oracleIds.forEach((id) => { out[id] = []; });
-  for (let i = 0; i < oracleIds.length; i += groupSize) {
-    const ids = `(${oracleIds.slice(i, i + groupSize).map((id) => `oracleid:${id}`).join(' or ')})`;
-    for (const cat of categories) {
-      for (const tag of cat.tags) {
-        let found = [];
-        try { found = await searchAll(`${ids} otag:${tag}`, { unique: 'cards' }); } catch { found = []; }
-        found.forEach((c) => {
-          const list = out[c.oracle_id];
-          if (list && !list.includes(cat.key)) list.push(cat.key);
-        });
-      }
-    }
   }
   return out;
 }
@@ -200,7 +190,8 @@ export async function named(name, fuzzy = false) {
 }
 
 // Fino a 75 carte per richiesta: identificatori {id}, {name} o {set, collector_number}.
-export async function collection(identifiers) {
+// low = in sottofondo (es. aggiornamento prezzi), non deve rallentare quello che stai facendo.
+export async function collection(identifiers, { low = false } = {}) {
   const found = [];
   const notFound = [];
   for (let i = 0; i < identifiers.length; i += CONFIG.COLLECTION_BATCH) {
@@ -209,7 +200,7 @@ export async function collection(identifiers) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ identifiers: batch }),
-    });
+    }, low);
     found.push(...r.data.map(slim));
     notFound.push(...(r.not_found || []));
   }

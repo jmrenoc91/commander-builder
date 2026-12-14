@@ -1,7 +1,7 @@
 // Salvataggio locale (localStorage) di mazzi, impostazioni e traduzioni italiane.
 import { CONFIG } from './config.js';
 
-const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', tags: 'cb.tags' };
+const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', edh: 'cb.edh' };
 
 function load(key, fallback) {
   try {
@@ -27,7 +27,7 @@ let decks = load(KEYS.decks, []).map(normalize);
 let settings = { lang: 'en', view: 'list', ...load(KEYS.settings, {}) };
 let itCache = load(KEYS.it, {});
 let itNames = load(KEYS.itn, {});
-let tags = load(KEYS.tags, {});
+let edh = load(KEYS.edh, {});
 
 export const getDecks = () => decks;
 export const getDeck = (id) => decks.find((d) => d.id === id) || null;
@@ -114,12 +114,14 @@ export function restoreBackup(text) {
   return { added, updated };
 }
 
-// Categorie automatiche da Scryfall: undefined = non ancora chieste.
-export const getTags = (oracleId) => tags[oracleId];
-export function setTags(map) {
-  Object.assign(tags, map);
-  const keys = Object.keys(tags);
-  const max = CONFIG.IT_CACHE_MAX * 4;
-  if (keys.length > max) keys.slice(0, keys.length - max).forEach((k) => delete tags[k]);
-  save(KEYS.tags, tags);
+// Suggerimenti EDHREC già scaricati, per comandante: si riusano per EDH_CACHE_DAYS giorni.
+export function getEdhrec(slug) {
+  const e = edh[slug];
+  return e && Date.now() - e.t < CONFIG.EDH_CACHE_DAYS * 86400000 ? e.lists : null;
+}
+export function setEdhrec(slug, lists) {
+  edh[slug] = { t: Date.now(), lists };
+  const keys = Object.keys(edh).sort((a, b) => edh[a].t - edh[b].t);
+  keys.slice(0, Math.max(0, keys.length - 15)).forEach((k) => delete edh[k]);
+  if (!save(KEYS.edh, edh)) { edh = { [slug]: edh[slug] }; save(KEYS.edh, edh); }
 }
