@@ -4,7 +4,7 @@ import * as api from './api.js';
 import * as store from './store.js';
 import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
-  isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES,
+  isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 
@@ -115,8 +115,9 @@ function renderHome() {
   const decks = store.getDecks();
   app.innerHTML = `
     <header class="top">
-      <h1>Commander Builder</h1>
+      <h1 class="grow">Commander Builder</h1>
       <a class="icon-btn" href="#/search" aria-label="Cerca carte">🔍</a>
+      <button class="icon-btn" id="home-menu" aria-label="Menu">⋯</button>
     </header>
     <main class="pad">
       <div class="row gap">
@@ -147,6 +148,47 @@ function renderHome() {
     location.hash = `#/deck/${d.id}/search`;
   };
   $('#import').onclick = importFlow;
+  $('#home-menu').onclick = homeMenu;
+}
+
+// ---------- backup ----------
+function homeMenu() {
+  const body = openSheet(`
+    <div class="sheet-head"><strong>Backup</strong><button class="icon-btn" data-close>✕</button></div>
+    <p class="muted small">I mazzi sono salvati solo su questo dispositivo. Salva un backup per non perderli se cambi telefono o cancelli i dati del browser.</p>
+    <div class="menu">
+      <button data-a="save">Salva backup (file .json)</button>
+      <button data-a="restore">Ripristina da backup</button>
+    </div>
+    <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
+  const file = $('#restore-file', body);
+  body.onclick = (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'save') {
+      const blob = new Blob([store.backupJson()], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `commander-builder-backup-${new Date().toLocaleDateString('sv-SE')}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+      toast(`Backup di ${store.getDecks().length} mazzi salvato`);
+    }
+    if (a === 'restore') file.click();
+  };
+  file.onchange = async () => {
+    const f = file.files[0];
+    if (!f) return;
+    try {
+      const { added, updated } = store.restoreBackup(await f.text());
+      closeSheet();
+      renderHome();
+      toast(`Ripristinati: ${added} nuovi, ${updated} aggiornati`);
+    } catch (err) {
+      toast(`Errore: ${err.message}`);
+    }
+  };
 }
 
 // ---------- import ----------
@@ -189,6 +231,7 @@ async function importFlow() {
   try {
     const cmd = await resolveEntries(parsed.commanders);
     const main = await resolveEntries(parsed.cards);
+    const maybe = await resolveEntries(parsed.maybe);
     const deck = store.createDeck(name.trim());
     deck.commanders = cmd.ok.map((r) => r.card).slice(0, 2);
     main.ok.forEach(({ entry, card }) => {
@@ -196,9 +239,11 @@ async function importFlow() {
       if (ex) ex.qty += entry.qty;
       else deck.cards.push({ ...card, qty: entry.qty, foil: false });
     });
+    deck.maybe = maybe.ok.filter(({ card }) => !deck.cards.some((c) => c.name === card.name))
+      .map(({ card }) => ({ ...card, qty: 1, foil: false }));
     deck.pricesAt = Date.now();
     store.touch(deck);
-    const missing = [...cmd.missing, ...main.missing];
+    const missing = [...cmd.missing, ...main.missing, ...maybe.missing];
     location.hash = `#/deck/${deck.id}/list`;
     if (missing.length) {
       dialog({ title: `${missing.length} carte non trovate`, body: esc(missing.join(', ')), cancel: null });
@@ -212,7 +257,8 @@ async function importFlow() {
 const TABS = [
   ['list', 'Mazzo'],
   ['search', 'Cerca'],
-  ['stats', 'Statistiche'],
+  ['ideas', 'Idee'],
+  ['stats', 'Stats'],
   ['checks', 'Controlli'],
 ];
 
@@ -244,6 +290,7 @@ function renderDeck(deck, tab) {
 
   const el = $('#tab');
   if (tab === 'search') renderSearch(el, deck);
+  else if (tab === 'ideas') renderIdeas(el, deck);
   else if (tab === 'stats') renderStats(el, deck);
   else if (tab === 'checks') renderChecks(el, deck);
   else renderList(el, deck);
@@ -271,7 +318,9 @@ function deckMenu(deck) {
   const body = openSheet(`
     <div class="sheet-head"><strong>${esc(deck.name)}</strong><button class="icon-btn" data-close>✕</button></div>
     <div class="menu">
+      <button data-a="test">Mano di prova</button>
       <button data-a="rename">Rinomina</button>
+      <button data-a="share">Condividi lista</button>
       <button data-a="export">Esporta lista</button>
       <button data-a="prices">Aggiorna prezzi</button>
       <button data-a="delete" class="danger-text">Elimina mazzo</button>
@@ -280,6 +329,8 @@ function deckMenu(deck) {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (!a) return;
     if (a === 'rename') { closeSheet(); renameDeck(deck); }
+    if (a === 'test') playtest(deck);
+    if (a === 'share') shareDeck(deck);
     if (a === 'export') exportSheet(deck);
     if (a === 'prices') { closeSheet(); refreshPrices(deck, true); }
     if (a === 'delete') {
@@ -288,6 +339,15 @@ function deckMenu(deck) {
       if (ok) { store.deleteDeck(deck.id); location.hash = '#/'; }
     }
   };
+}
+
+// Condivisione col menu del telefono (WhatsApp, Telegram...), altrimenti copia negli appunti.
+async function shareDeck(deck) {
+  const text = exportList(deck, { withSet: false });
+  if (navigator.share) {
+    try { await navigator.share({ title: deck.name, text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(text); toast('Lista copiata negli appunti'); } catch { exportSheet(deck); }
 }
 
 function exportSheet(deck) {
@@ -317,12 +377,12 @@ async function refreshPrices(deck, verbose) {
   refreshing = true;
   if (verbose) toast('Aggiorno i prezzi…');
   try {
-    const all = [...deck.commanders, ...deck.cards];
+    const all = [...deck.commanders, ...deck.cards, ...deck.maybe];
     const { found } = await api.collection(all.map((c) => ({ id: c.id })));
     const byId = new Map(found.map((c) => [c.id, c]));
     all.forEach((c) => {
       const f = byId.get(c.id);
-      if (f) Object.assign(c, { eur: f.eur, eur_foil: f.eur_foil, legal: f.legal, cardmarket: f.cardmarket });
+      if (f) Object.assign(c, { eur: f.eur, eur_foil: f.eur_foil, legal: f.legal, cardmarket: f.cardmarket, produced_mana: f.produced_mana });
     });
     deck.pricesAt = Date.now();
     store.touch(deck);
@@ -338,6 +398,7 @@ async function refreshPrices(deck, verbose) {
 // ---------- modifica del mazzo ----------
 function addCard(deck, card) {
   if (deck.commanders.some((c) => c.name === card.name)) { toast('È già il tuo comandante'); return false; }
+  deck.maybe = deck.maybe.filter((c) => c.name !== card.name);
   const ex = deck.cards.find((c) => c.name === card.name);
   if (ex) {
     if (ex.qty >= maxCopies(card)) { toast('Già nel mazzo (singleton)'); return false; }
@@ -346,6 +407,21 @@ function addCard(deck, card) {
   store.touch(deck);
   toast(`Aggiunta: ${card.name}`);
   return true;
+}
+
+// Lista "forse": carte da valutare, fuori dalle 100.
+function addMaybe(deck, card) {
+  if (deck.maybe.some((c) => c.name === card.name)) { toast('Già nella lista forse'); return false; }
+  deck.cards = deck.cards.filter((c) => c.name !== card.name);
+  deck.maybe.push({ ...card, qty: 1, foil: card.foil || false });
+  store.touch(deck);
+  toast(`In forse: ${card.name}`);
+  return true;
+}
+
+function removeMaybe(deck, name) {
+  deck.maybe = deck.maybe.filter((c) => c.name !== name);
+  store.touch(deck);
 }
 
 function changeQty(deck, name, delta) {
@@ -372,7 +448,9 @@ async function setCommander(deck, card) {
     deck.commanders = [card];
   } else deck.commanders = [card];
   deck.cards = deck.cards.filter((c) => c.name !== card.name);
+  deck.maybe = deck.maybe.filter((c) => c.name !== card.name);
   const st = searchState.get(deck.id);
+  ideasState.delete(deck.id);
   if (st) { st.filters.cmdOnly = false; st.filters.identity = true; st.cards = []; st.ran = null; }
   store.touch(deck);
   toast(`Comandante: ${card.name}`);
@@ -384,52 +462,85 @@ function removeCommander(deck, name) {
 }
 
 // ---------- scheda Mazzo ----------
+// Nome da mostrare: italiano se scelto e disponibile.
+const displayName = (c) => (store.getSetting('lang') === 'it' && store.getItalianName(c.oracle_id)) || c.name;
+
+let itLoading = false;
+// Scarica in blocco i nomi italiani che mancano, poi ridisegna.
+async function ensureItalianNames(deck) {
+  if (itLoading || store.getSetting('lang') !== 'it') return;
+  const ids = [...new Set([...deck.commanders, ...deck.cards, ...deck.maybe].map((c) => c.oracle_id))]
+    .filter((id) => id && store.getItalianName(id) === undefined);
+  if (!ids.length) return;
+  itLoading = true;
+  try {
+    store.setItalianNames(await api.italianNames(ids));
+    if (location.hash.includes(deck.id)) refreshDeck(deck);
+  } catch (e) {
+    toast('Nomi italiani non disponibili ora');
+  } finally {
+    itLoading = false;
+  }
+}
+
 function renderList(el, deck) {
   const view = store.getSetting('view');
+  const lang = store.getSetting('lang');
   const groups = {};
   deck.cards.forEach((c) => { (groups[mainType(c)] ||= []).push(c); });
   const order = [...TYPE_ORDER.filter((t) => t !== 'Land'), 'Other', 'Land'];
+  const byName = (a, b) => a.cmc - b.cmc || displayName(a).localeCompare(displayName(b));
 
-  const row = (c, isCmd) => view === 'grid'
-    ? `<button class="grid-card" data-name="${esc(c.name)}" data-cmd="${isCmd ? 1 : ''}">
-        <img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}">
-        ${!isCmd && c.qty > 1 ? `<span class="qty-badge">${c.qty}</span>` : ''}
+  const row = (c, kind) => view === 'grid'
+    ? `<button class="grid-card ${kind === 'maybe' ? 'dim' : ''}" data-name="${esc(c.name)}" data-kind="${kind}">
+        <img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(displayName(c))}">
+        ${kind === 'card' && c.qty > 1 ? `<span class="qty-badge">${c.qty}</span>` : ''}
         <span class="price-tag">${euro(cardPrice(c) || null)}</span>
       </button>`
-    : `<button class="card-row" data-name="${esc(c.name)}" data-cmd="${isCmd ? 1 : ''}">
-        <span class="qty">${isCmd ? '★' : c.qty}</span>
-        <span class="name ellipsis">${esc(c.name)}${c.foil ? ' <span class="foil">F</span>' : ''}</span>
+    : `<button class="card-row ${kind === 'maybe' ? 'dim' : ''}" data-name="${esc(c.name)}" data-kind="${kind}">
+        <span class="qty">${kind === 'cmd' ? '★' : kind === 'maybe' ? '?' : c.qty}</span>
+        <span class="name ellipsis">${esc(displayName(c))}${c.foil ? ' <span class="foil">F</span>' : ''}</span>
         <span class="cost">${manaHtml(c.mana_cost)}</span>
         <span class="price">${euro(cardPrice(c) || null)}</span>
       </button>`;
 
-  const section = (title, list, isCmd) => {
-    const n = isCmd ? list.length : list.reduce((a, c) => a + c.qty, 0);
-    return `<h3 class="group">${title} <span class="muted">${n}</span></h3>
-      <div class="${view === 'grid' ? 'grid' : 'rows'}">${list.map((c) => row(c, isCmd)).join('')}</div>`;
+  const section = (title, list, kind, note = '') => {
+    const n = kind === 'card' ? list.reduce((a, c) => a + c.qty, 0) : list.length;
+    return `<h3 class="group">${title} <span class="muted">${n}</span>${note}</h3>
+      <div class="${view === 'grid' ? 'grid' : 'rows'}">${list.map((c) => row(c, kind)).join('')}</div>`;
   };
 
   el.innerHTML = `
-    <div class="row space">
-      <span class="muted">${deck.cards.length ? '' : 'Mazzo vuoto'}</span>
+    <div class="toolbar">
+      <button class="btn small" data-a="test" ${deck.cards.length ? '' : 'disabled'}>Mano di prova</button>
+      <div class="seg">
+        <button data-lang="en" class="${lang !== 'it' ? 'active' : ''}">EN</button>
+        <button data-lang="it" class="${lang === 'it' ? 'active' : ''}">IT</button>
+      </div>
       <div class="seg">
         <button data-view="list" class="${view !== 'grid' ? 'active' : ''}">Lista</button>
         <button data-view="grid" class="${view === 'grid' ? 'active' : ''}">Immagini</button>
       </div>
     </div>
-    ${deck.commanders.length ? section(deck.commanders.length > 1 ? 'Comandanti' : 'Comandante', deck.commanders, true)
+    ${deck.commanders.length ? section(deck.commanders.length > 1 ? 'Comandanti' : 'Comandante', deck.commanders, 'cmd')
       : `<p class="empty">Nessun comandante. <a href="#/deck/${deck.id}/search">Cercane uno</a>.</p>`}
-    ${order.filter((t) => groups[t]).map((t) => section(TYPE_NAMES[t], groups[t].sort((a, b) => a.cmc - b.cmc || a.name.localeCompare(b.name)), false)).join('')}`;
+    ${order.filter((t) => groups[t]).map((t) => section(TYPE_NAMES[t], groups[t].sort(byName), 'card')).join('')}
+    ${deck.maybe.length ? section('Forse', [...deck.maybe].sort(byName), 'maybe', ' <span class="muted small">· fuori dalle 100</span>') : ''}`;
 
   el.onclick = (e) => {
     const v = e.target.closest('[data-view]')?.dataset.view;
     if (v) { store.setSetting('view', v); refreshDeck(deck); return; }
+    const l = e.target.closest('[data-lang]')?.dataset.lang;
+    if (l) { store.setSetting('lang', l); refreshDeck(deck); return; }
+    if (e.target.closest('[data-a="test"]')) { playtest(deck); return; }
     const b = e.target.closest('[data-name]');
     if (!b) return;
-    const list = b.dataset.cmd ? deck.commanders : deck.cards;
+    const list = { cmd: deck.commanders, card: deck.cards, maybe: deck.maybe }[b.dataset.kind];
     const card = list.find((c) => c.name === b.dataset.name);
     if (card) openCard(card, { deck });
   };
+
+  ensureItalianNames(deck);
 }
 
 // ---------- ricerca ----------
@@ -464,7 +575,7 @@ function renderSearch(el, deck) {
 
   el.innerHTML = `
     <div class="search-box">
-      <input id="q" type="search" placeholder="Nome carta o sintassi Scryfall (es. t:dragon o:draw)" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search">
+      <input id="q" type="search" placeholder="Nome (anche italiano) o sintassi Scryfall: t:dragon o:draw" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search">
     </div>
     <div class="chips">
       ${chips.map(([k, label]) => `<button class="chip ${st.filters[k] ? 'on' : ''}" data-f="${k}">${label}</button>`).join('')}
@@ -481,7 +592,7 @@ function renderSearch(el, deck) {
       return;
     }
     results.innerHTML = `
-      <p class="muted small">${st.total} risultati${deck && st.q.trim() === '' ? ' · ordinati per popolarità su EDHREC' : ''}</p>
+      <p class="muted small">${st.total} risultati${st.itMatch ? ' · trovati col nome italiano' : ''}${deck && st.q.trim() === '' ? ' · ordinati per popolarità su EDHREC' : ''}</p>
       <div class="grid">
         ${st.cards.map((c, i) => `
           <div class="grid-card">
@@ -502,7 +613,17 @@ function renderSearch(el, deck) {
     if (!append) { st.page = 1; st.cards = []; }
     draw();
     try {
-      const r = await api.search(query, { page: st.page });
+      let r = await api.search(query, { page: st.page });
+      st.itMatch = false;
+      // Niente in inglese: riprovo col nome italiano, poi prendo le versioni inglesi (con i prezzi).
+      if (!append && !r.cards.length && st.q.trim()) {
+        const it = await api.search(`${query} lang:it`, { multilingual: true });
+        if (it.cards.length) {
+          const { found } = await api.collection([...new Set(it.cards.map((c) => c.oracle_id))].slice(0, 75).map((id) => ({ oracle_id: id })));
+          r = { cards: found, total: found.length, hasMore: false };
+          st.itMatch = true;
+        }
+      }
       if (my !== token) return;
       st.cards = append ? [...st.cards, ...r.cards] : r.cards;
       st.total = r.total; st.hasMore = r.hasMore; st.ran = query;
@@ -574,6 +695,7 @@ function openCard(card, ctx = {}) {
   const s = { shown: card, face: 0, prints: null, it: undefined, itLoading: false };
 
   const inDeck = () => deck?.cards.find((c) => c.name === card.name);
+  const inMaybe = () => deck?.maybe.find((c) => c.name === card.name);
   const isCmd = () => deck?.commanders.some((c) => c.name === card.name);
   const lang = () => store.getSetting('lang');
 
@@ -614,10 +736,17 @@ function openCard(card, ctx = {}) {
             </div>
             <label class="check grow"><input type="checkbox" data-a="foil" ${entry.foil ? 'checked' : ''}> Foil</label>
           </div>
+          <button class="btn full" data-a="maybe">Sposta in "forse"</button>
           ${canBeCommander(sh) ? '<button class="btn full" data-a="cmd">Imposta come comandante</button>' : ''}`;
+      } else if (inMaybe()) {
+        actions = `
+          <p class="muted small">Nella lista "forse": non conta nelle 100.</p>
+          <button class="btn primary full" data-a="add">Sposta nel mazzo</button>
+          <button class="btn full" data-a="unmaybe">Togli da "forse"</button>`;
       } else {
         actions = `
           <button class="btn primary full" data-a="add">Aggiungi al mazzo</button>
+          <button class="btn full" data-a="maybe">Aggiungi a "forse"</button>
           ${canBeCommander(sh) || (deck.commanders.length === 1 && pairAllowed(deck.commanders[0], sh)) ? '<button class="btn full" data-a="cmd">Imposta come comandante</button>' : ''}`;
       }
     } else if (store.getDecks().length) {
@@ -675,7 +804,7 @@ function openCard(card, ctx = {}) {
       const print = s.prints[+p.dataset.p];
       s.shown = print;
       if (deck) {
-        const entry = inDeck();
+        const entry = inDeck() || inMaybe();
         const ci = deck.commanders.findIndex((c) => c.name === card.name);
         if (entry) { Object.assign(entry, print, { qty: entry.qty, foil: entry.foil }); store.touch(deck); toast('Stampa aggiornata'); }
         else if (ci >= 0) { deck.commanders[ci] = print; store.touch(deck); toast('Stampa aggiornata'); }
@@ -711,6 +840,8 @@ function openCard(card, ctx = {}) {
         break;
       case 'uncmd': removeCommander(deck, card.name); closeSheet(); refreshDeck(deck); break;
       case 'pick': pickDeck(s.shown); break;
+      case 'maybe': addMaybe(deck, inDeck() || s.shown); render(); afterChange(); break;
+      case 'unmaybe': removeMaybe(deck, card.name); closeSheet(); refreshDeck(deck); break;
       default: break;
     }
   }
@@ -787,12 +918,196 @@ function renderStats(el, deck) {
     ${typeItems.length ? bars(typeItems, Math.max(...typeItems.map((x) => x[1]))) : '<p class="empty">—</p>'}
     <h3 class="group">Simboli di mana nei costi</h3>
     ${pipItems.length ? bars(pipItems, Math.max(...pipItems.map((x) => x[1]))) : '<p class="empty">—</p>'}
+    ${manaBaseHtml(deck)}
     <h3 class="group">Le carte più care</h3>
     <div class="rows">
       ${s.expensive.map((c) => `<div class="card-row static"><span class="name ellipsis">${esc(c.name)}</span><span class="price">${euro(c.price)}</span></div>`).join('') || '<p class="empty">—</p>'}
     </div>
     ${s.missingPrices ? `<p class="muted small">${s.missingPrices} carte senza prezzo Cardmarket non sono nel totale.</p>` : ''}
     <p class="muted small">Prezzi aggiornati: ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT')}</p>`;
+}
+
+function manaBaseHtml(deck) {
+  const mb = manaBase(deck);
+  if (!mb.length) return '';
+  // Le carte salvate con la prima versione non sanno che mana producono: le aggiorno da Scryfall.
+  if ([...deck.cards].some((c) => !Array.isArray(c.produced_mana))) {
+    refreshPrices(deck, false);
+    return '<h3 class="group">Base di mana</h3><p class="muted small">Calcolo le fonti di mana…</p>';
+  }
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  return `
+    <h3 class="group">Base di mana <span class="muted small">(simboli nei costi contro terre che producono il colore)</span></h3>
+    <div class="manabase">
+      ${mb.map((m) => `
+        <div class="mb-row ${m.short ? 'short' : ''}">
+          <div class="mb-head">${sym(`{${m.color}}`)} <strong>${COLOR_NAMES[m.color]}</strong>
+            <span class="muted small">${m.landSources} terre · ${m.otherSources} altre fonti</span></div>
+          <div class="hbar"><span class="hbar-label small">Simboli ${pct(m.pipShare)}</span>
+            <span class="hbar-track"><span class="hbar-fill" style="width:${m.pipShare * 100}%;background:${COLOR_HEX[m.color]}"></span></span></div>
+          <div class="hbar"><span class="hbar-label small">Terre ${pct(m.landShare)}</span>
+            <span class="hbar-track"><span class="hbar-fill" style="width:${m.landShare * 100}%;background:${COLOR_HEX[m.color]};opacity:.6"></span></span></div>
+          ${m.short ? '<div class="small danger-text">Poche terre per quanto lo usi.</div>' : ''}
+        </div>`).join('')}
+    </div>
+    <p class="muted small">Le terre che cercano altre terre (es. Evolving Wilds) non risultano come fonti.</p>`;
+}
+
+// ---------- idee da EDHREC ----------
+const ideasState = new Map();
+
+function renderIdeas(el, deck) {
+  if (!deck.commanders.length) {
+    el.innerHTML = `<p class="empty">Scegli prima un comandante: i suggerimenti arrivano da EDHREC in base a lui. <a href="#/deck/${deck.id}/search">Cerca</a></p>`;
+    return;
+  }
+  let st = ideasState.get(deck.id);
+  if (!st) {
+    st = { lists: null, error: null, active: 0, cards: {}, hideOwned: true, loading: false };
+    ideasState.set(deck.id, st);
+  }
+  const owned = (name) => deck.cards.some((c) => c.name === name) || deck.commanders.some((c) => c.name === name);
+  const maybeHas = (name) => deck.maybe.some((c) => c.name === name);
+
+  const draw = () => {
+    if (st.error) {
+      el.innerHTML = `<p class="empty">${esc(st.error)}<br><br>
+        <a href="#/deck/${deck.id}/search">Vedi le carte più giocate nei tuoi colori</a></p>
+        <button class="btn full" data-a="retry">Riprova</button>`;
+      return;
+    }
+    if (!st.lists) { el.innerHTML = '<p class="empty">Carico i suggerimenti da EDHREC…</p>'; return; }
+    const list = st.lists[st.active];
+    const cards = st.cards[st.active];
+    const meta = new Map(list.cards.map((c) => [c.name, c]));
+    const shown = cards ? cards.filter((c) => !(st.hideOwned && owned(c.name))) : [];
+    el.innerHTML = `
+      <div class="chips scroll-x">
+        ${st.lists.map((l, i) => `<button class="chip ${i === st.active ? 'on' : ''}" data-l="${i}">${esc(l.title)}</button>`).join('')}
+      </div>
+      <label class="check small"><input type="checkbox" data-a="hide" ${st.hideOwned ? 'checked' : ''}> Nascondi quelle già nel mazzo</label>
+      ${!cards ? '<p class="empty">Carico le carte…</p>' : !shown.length ? '<p class="empty">Hai già tutte queste carte.</p>' : `
+      <div class="grid">
+        ${shown.map((c) => {
+          const m = meta.get(c.name) || meta.get(c.name.split(' // ')[0]) || {};
+          const has = owned(c.name);
+          return `<div class="grid-card ${has ? 'dim' : ''}">
+            <button class="img-btn" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}"></button>
+            ${m.inclusion != null ? `<span class="qty-badge" title="Mazzi che la giocano">${m.inclusion}%</span>` : ''}
+            <span class="price-tag">${euro(c.eur)}</span>
+            ${has ? '<span class="add-btn done">✓</span>' : `<button class="add-btn" data-add="${esc(c.name)}" aria-label="Aggiungi">+</button>`}
+            ${maybeHas(c.name) ? '<span class="set-tag maybe-tag">forse</span>' : ''}
+          </div>`;
+        }).join('')}
+      </div>`}
+      <p class="muted small">Percentuale = mazzi su EDHREC con questo comandante che giocano la carta.</p>`;
+  };
+
+  const loadCards = async (i) => {
+    if (st.cards[i]) return;
+    const names = st.lists[i].cards.slice(0, CONFIG.EDHREC_PER_LIST).map((c) => ({ name: c.name }));
+    try {
+      const { found } = await api.collection(names);
+      st.cards[i] = found;
+    } catch (e) {
+      st.error = `Scryfall non risponde: ${e.message}`;
+    }
+  };
+
+  const load = async () => {
+    if (st.loading) return;
+    st.loading = true; st.error = null; draw();
+    try {
+      st.lists = await api.edhrec(deck.commanders.map((c) => c.name));
+      if (!st.lists.length) throw new Error('EDHREC non ha dati per questo comandante');
+      await loadCards(st.active);
+    } catch (e) {
+      st.error = e.message === 'Failed to fetch' ? 'EDHREC non è raggiungibile ora.' : e.message;
+    }
+    st.loading = false;
+    if (location.hash.endsWith('/ideas')) draw();
+  };
+
+  el.onclick = async (e) => {
+    const l = e.target.closest('[data-l]')?.dataset.l;
+    if (l != null) {
+      st.active = +l; draw();
+      await loadCards(st.active);
+      draw();
+      return;
+    }
+    if (e.target.closest('[data-a="retry"]')) { st.lists = null; load(); return; }
+    const add = e.target.closest('[data-add]')?.dataset.add;
+    if (add) {
+      const card = st.cards[st.active].find((c) => c.name === add);
+      if (addCard(deck, card)) { updateDeckHeader(deck); draw(); }
+      return;
+    }
+    const n = e.target.closest('[data-n]')?.dataset.n;
+    if (n) openCard(st.cards[st.active].find((c) => c.name === n), { deck, fromSearch: true });
+  };
+  el.onchange = (e) => {
+    if (e.target.closest('[data-a="hide"]')) { st.hideOwned = e.target.checked; draw(); }
+  };
+
+  if (!st.lists && !st.loading) load();
+  else draw();
+}
+
+// ---------- mano di prova ----------
+function playtest(deck) {
+  const t = { lib: [], hand: [], mulligans: 0, toBottom: 0, turn: 0 };
+  const deal = () => {
+    t.lib = buildLibrary(deck);
+    t.hand = t.lib.splice(0, CONFIG.HAND_SIZE);
+    t.toBottom = mulliganBottom(t.mulligans);
+    t.turn = 0;
+  };
+  const render = () => {
+    const lands = t.hand.filter((c) => mainType(c) === 'Land').length;
+    const body = openSheet(`
+      <div class="sheet-head"><strong>Mano di prova</strong><button class="icon-btn" data-close>✕</button></div>
+      <p class="muted small">
+        ${t.turn ? `Turno ${t.turn} · ` : ''}${t.hand.length} in mano · ${lands} terre · ${t.lib.length} nel grimorio
+        ${t.mulligans ? ` · mulligan ${t.mulligans}` : ''}
+      </p>
+      ${t.toBottom ? `<p class="note">Tocca ${t.toBottom} ${t.toBottom === 1 ? 'carta' : 'carte'} da mettere in fondo al grimorio.</p>` : ''}
+      <div class="grid hand">
+        ${t.hand.map((c, i) => `<button class="grid-card" data-h="${i}"><img src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}"></button>`).join('')}
+      </div>
+      <div class="row gap wrap">
+        <button class="btn grow" data-a="draw" ${t.toBottom || !t.lib.length ? 'disabled' : ''}>Pesca</button>
+        <button class="btn grow" data-a="mull" ${t.turn ? 'disabled' : ''}>Mulligan</button>
+        <button class="btn primary grow" data-a="new">Nuova mano</button>
+      </div>
+      <p class="muted small">Il primo mulligan è gratis (regola Commander in multiplayer), poi metti in fondo una carta per ogni mulligan. Tieni premuto su una carta per vederla grande.</p>`, true);
+    body.onclick = (e) => {
+      const h = e.target.closest('[data-h]')?.dataset.h;
+      if (h != null && t.toBottom) {
+        t.lib.push(...t.hand.splice(+h, 1));
+        t.toBottom -= 1;
+        render();
+        return;
+      }
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'draw') { t.hand.push(t.lib.shift()); t.turn += 1; render(); }
+      if (a === 'mull') { t.mulligans += 1; deal(); render(); }
+      if (a === 'new') { t.mulligans = 0; deal(); render(); }
+    };
+    body.oncontextmenu = (e) => {
+      const h = e.target.closest('[data-h]')?.dataset.h;
+      if (h == null) return;
+      e.preventDefault();
+      const big = t.hand[+h];
+      const ov = document.createElement('div');
+      ov.className = 'zoom';
+      ov.innerHTML = `<img src="${esc(big.img)}" alt="">`;
+      ov.onclick = () => ov.remove();
+      document.body.appendChild(ov);
+    };
+  };
+  deal();
+  render();
 }
 
 // ---------- controlli ----------

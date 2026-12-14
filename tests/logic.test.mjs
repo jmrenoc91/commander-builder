@@ -1,8 +1,9 @@
 // Test delle funzioni pure: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slim } from '../js/api.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity } from '../js/rules.js';
+import { slim, edhrecSlug } from '../js/api.js';
+import * as store from '../js/store.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -160,4 +161,73 @@ test('export e re-import danno la stessa lista', () => {
   assert.equal(back.commanders[0].name, 'Krenko, Mob Boss');
   assert.deepEqual(back.cards.map((c) => [c.qty, c.name, c.set]), [[1, 'Sol Ring', 'c21'], [30, 'Mountain', 'dmu']]);
   assert.ok(!exportList(deck, { withSet: false }).includes('(DMU)'));
+});
+
+test('indirizzi EDHREC', () => {
+  assert.equal(edhrecSlug(["Atraxa, Praetors' Voice"]), 'atraxa-praetors-voice');
+  assert.equal(edhrecSlug(['Krenko, Mob Boss']), 'krenko-mob-boss');
+  assert.equal(edhrecSlug(['Jötun Grunt']), 'jotun-grunt');
+  assert.equal(edhrecSlug(['Esika, God of the Tree // The Prismatic Bridge']), 'esika-god-of-the-tree');
+  assert.equal(edhrecSlug(['Thrasios, Triton Hero', 'Tymna the Weaver']), 'thrasios-triton-hero-tymna-the-weaver');
+  assert.equal(edhrecSlug(['Tymna the Weaver', 'Thrasios, Triton Hero']), 'thrasios-triton-hero-tymna-the-weaver');
+});
+
+test('base di mana', () => {
+  const cmd = card({ name: 'Boros', type_line: 'Legendary Creature — Human', color_identity: ['R', 'W'] });
+  const deck = {
+    commanders: [cmd],
+    cards: [
+      card({ name: 'Mountain', type_line: 'Basic Land — Mountain', qty: 30, produced_mana: ['R'] }),
+      card({ name: 'Plains', type_line: 'Basic Land — Plains', qty: 2, produced_mana: ['W'] }),
+      card({ name: 'Sacred Foundry', type_line: 'Land — Mountain Plains', produced_mana: ['R', 'W'] }),
+      card({ name: 'Boros Signet', type_line: 'Artifact', mana_cost: '{2}', cmc: 2, produced_mana: ['R', 'W'] }),
+      card({ name: 'Bolt', mana_cost: '{R}', cmc: 1, qty: 1 }),
+      card({ name: 'Wrath', mana_cost: '{2}{W}{W}', cmc: 4, qty: 1 }),
+    ],
+  };
+  const [w, r] = manaBase(deck);
+  assert.equal(w.color, 'W');
+  assert.equal(w.landSources, 3);
+  assert.equal(r.landSources, 31);
+  assert.equal(w.otherSources, 1);
+  assert.ok(Math.abs(w.pipShare - 2 / 3) < 1e-9);
+  assert.equal(w.short, true);
+  assert.equal(r.short, false);
+  assert.ok(validate(deck).some((v) => v.level === 'warn' && v.msg.startsWith('Bianco')));
+  // Carte vecchie senza dati sul mana prodotto: nessun avviso
+  deck.cards[0] = { ...deck.cards[0], produced_mana: undefined };
+  assert.equal(manaBase(deck)[0].short, false);
+});
+
+test('mano di prova', () => {
+  const deck = { commanders: [], cards: [card({ name: 'Forest', type_line: 'Basic Land — Forest', qty: 40 }), card({ name: 'Sol Ring' })] };
+  const lib = buildLibrary(deck);
+  assert.equal(lib.length, 41);
+  assert.equal(lib.filter((c) => c.name === 'Sol Ring').length, 1);
+  assert.deepEqual([0, 1, 2, 3].map(mulliganBottom), [0, 0, 1, 2]);
+});
+
+test('lista forse in import/export', () => {
+  const p = parseList('Deck\n1 Sol Ring\n\nMaybeboard\n1 Mana Vault\n\nSideboard\n1 Plains');
+  assert.deepEqual(p.maybe, [{ qty: 1, name: 'Mana Vault' }]);
+  assert.equal(p.skipped.length, 1);
+  const txt = exportList({ commanders: [], cards: [card({ name: 'Sol Ring', set: 'c21', cn: '263' })], maybe: [card({ name: 'Mana Vault', set: '2xm', cn: '1' })] });
+  assert.match(txt, /Maybeboard\n1 Mana Vault \(2XM\) 1$/);
+  assert.equal(parseList(txt).maybe[0].name, 'Mana Vault');
+});
+
+test('backup e ripristino', () => {
+  const d = store.createDeck('Prova');
+  d.cards.push(card({ name: 'Sol Ring' }));
+  const json = store.backupJson();
+  store.deleteDeck(d.id);
+  assert.equal(store.getDeck(d.id), null);
+  assert.deepEqual(store.restoreBackup(json), { added: 1, updated: 0 });
+  assert.equal(store.getDeck(d.id).cards[0].name, 'Sol Ring');
+  assert.deepEqual(store.restoreBackup(json), { added: 0, updated: 0 });
+  assert.throws(() => store.restoreBackup('{"decks":[]}'), /Non è un backup/);
+  // Mazzo vecchio senza "forse": viene completato
+  const old = JSON.stringify({ app: 'commander-builder', decks: [{ id: 'old1', name: 'Vecchio', commanders: [], cards: [] }] });
+  store.restoreBackup(old);
+  assert.deepEqual(store.getDeck('old1').maybe, []);
 });

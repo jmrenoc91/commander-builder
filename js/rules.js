@@ -134,6 +134,10 @@ export function validate(deck) {
   else out.push({ level: 'ok', msg: 'Singleton rispettato.' });
 
   const s = stats(deck);
+  manaBase(deck).filter((m) => m.short).forEach((m) => out.push({
+    level: 'warn',
+    msg: `${COLOR_NAMES[m.color]}: ${Math.round(m.pipShare * 100)}% dei simboli ma solo ${m.landSources} terre che lo producono.`,
+  }));
   if (s.lands < 33 && total >= 90) out.push({ level: 'warn', msg: `Solo ${s.lands} terre: di solito se ne giocano 35-38.` });
   if (s.missingPrices) out.push({ level: 'warn', msg: `${s.missingPrices} carte senza prezzo Cardmarket.` });
 
@@ -191,3 +195,43 @@ export function stats(deck) {
     total: deckCount(deck),
   };
 }
+
+// Base di mana: per ogni colore dell'identità, quota di simboli nei costi contro terre che lo producono.
+// short = le terre coprono il colore molto meno di quanto lo chiedono i costi.
+export function manaBase(deck) {
+  const ids = deckIdentity(deck);
+  const s = stats(deck);
+  const totalPips = ids.reduce((n, c) => n + s.colorPips[c], 0);
+  const lands = deck.cards.filter(isLand);
+  const others = deck.cards.filter((c) => !isLand(c));
+  const count = (list, color) => list.reduce((n, c) => n + ((c.produced_mana || []).includes(color) ? c.qty : 0), 0);
+  const known = lands.every((c) => Array.isArray(c.produced_mana));
+  return ids.map((color) => {
+    const pipShare = totalPips ? s.colorPips[color] / totalPips : 0;
+    const landSources = count(lands, color);
+    const landShare = s.lands ? landSources / s.lands : 0;
+    return {
+      color,
+      pips: s.colorPips[color],
+      pipShare,
+      landSources,
+      landShare,
+      otherSources: count(others, color),
+      short: known && s.lands >= 20 && pipShare >= 0.15 && landShare < pipShare * 0.6,
+    };
+  });
+}
+
+// Mano di prova: mazzo mescolato (comandanti esclusi), una voce per copia.
+export function buildLibrary(deck, rnd = Math.random) {
+  const lib = [];
+  deck.cards.forEach((c) => { for (let i = 0; i < c.qty; i++) lib.push(c); });
+  for (let i = lib.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [lib[i], lib[j]] = [lib[j], lib[i]];
+  }
+  return lib;
+}
+
+// Mulligan di Commander: il primo in multiplayer è gratis, poi una carta in fondo per ogni mulligan.
+export const mulliganBottom = (mulligans) => Math.max(0, mulligans - 1);

@@ -1,7 +1,7 @@
 // Salvataggio locale (localStorage) di mazzi, impostazioni e traduzioni italiane.
 import { CONFIG } from './config.js';
 
-const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it' };
+const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn' };
 
 function load(key, fallback) {
   try {
@@ -21,9 +21,12 @@ function save(key, value) {
   }
 }
 
-let decks = load(KEYS.decks, []);
+// I mazzi salvati con la versione precedente non hanno la lista "forse".
+const normalize = (d) => ({ maybe: [], ...d });
+let decks = load(KEYS.decks, []).map(normalize);
 let settings = { lang: 'en', view: 'list', ...load(KEYS.settings, {}) };
 let itCache = load(KEYS.it, {});
+let itNames = load(KEYS.itn, {});
 
 export const getDecks = () => decks;
 export const getDeck = (id) => decks.find((d) => d.id === id) || null;
@@ -38,6 +41,7 @@ export function createDeck(name) {
     name: name || 'Nuovo mazzo',
     commanders: [],
     cards: [],
+    maybe: [],
     createdAt: Date.now(),
     updatedAt: Date.now(),
     pricesAt: Date.now(),
@@ -75,4 +79,36 @@ export function setItalian(oracleId, card) {
       .forEach((k) => delete itCache[k]);
   }
   save(KEYS.it, itCache);
+}
+
+// Nomi italiani per la lista del mazzo: undefined = mai cercato, null = non esiste.
+export const getItalianName = (oracleId) => itNames[oracleId];
+export function setItalianNames(map) {
+  Object.assign(itNames, map);
+  const keys = Object.keys(itNames);
+  if (keys.length > CONFIG.IT_CACHE_MAX * 4) keys.slice(0, keys.length - CONFIG.IT_CACHE_MAX * 4).forEach((k) => delete itNames[k]);
+  save(KEYS.itn, itNames);
+}
+
+// ---------- backup ----------
+export function backupJson() {
+  return JSON.stringify({ app: 'commander-builder', version: 1, exportedAt: new Date().toISOString(), decks }, null, 1);
+}
+
+// Unisce un backup: mazzi nuovi aggiunti, mazzi già presenti sostituiti solo se il backup è più recente.
+export function restoreBackup(text) {
+  const data = JSON.parse(text);
+  if (data?.app !== 'commander-builder' || !Array.isArray(data.decks)) throw new Error('Non è un backup di Commander Builder');
+  let added = 0;
+  let updated = 0;
+  data.decks.forEach((raw) => {
+    if (!raw?.id || !Array.isArray(raw.cards) || !Array.isArray(raw.commanders)) return;
+    const d = normalize(raw);
+    const i = decks.findIndex((x) => x.id === d.id);
+    if (i < 0) { decks.push(d); added += 1; }
+    else if ((d.updatedAt || 0) > (decks[i].updatedAt || 0)) { decks[i] = d; updated += 1; }
+  });
+  decks.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  saveDecks();
+  return { added, updated };
 }

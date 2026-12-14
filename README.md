@@ -10,6 +10,12 @@ Web app (PWA) per costruire mazzi **Commander** di Magic, in stile ManaBox. I da
 - **Prezzi** Cardmarket in EUR, normali e foil, con il valore totale del mazzo. Si aggiornano da soli ogni 24 ore o a mano dal menu.
 - **Stampe e artwork**: tutte le stampe di una carta, per scegliere quella da usare nel mazzo.
 - **Statistiche**: curva di mana, tipi, simboli di mana, valore medio di mana e le carte più care.
+- **Idee da EDHREC**: le carte più giocate con il tuo comandante, divise per categoria, con la percentuale di mazzi che le usano e l'aggiunta con un tocco. Se EDHREC non risponde, la scheda manda alla ricerca per popolarità.
+- **Mano di prova**: pesca 7 carte, mulligan (il primo è gratis) e pescate successive.
+- **Lista "forse"**: carte da valutare che non contano nelle 100. Viene inclusa anche in import ed export come `Maybeboard`.
+- **Base di mana**: confronta i simboli di ogni colore nei costi con le terre che producono quel colore, e avvisa quando un colore è scoperto.
+- **Italiano**: nomi italiani anche nella lista del mazzo e ricerca per nome italiano (es. "Fulmine").
+- **Backup** dei mazzi in un file .json da ripristinare, e condivisione della lista dal menu del telefono.
 - **Controlli Commander**: 100 carte, singleton (terre base e carte tipo Relentless Rats escluse), identità di colore, carte bandite e coppie di comandanti (Partner, Partner with, Friends forever, Background, Doctor's companion).
 
 ## Struttura

@@ -58,6 +58,7 @@ export function slim(card) {
     colors: card.colors || faces[0]?.colors || [],
     color_identity: card.color_identity || [],
     keywords: card.keywords || [],
+    produced_mana: card.produced_mana || [],
     legal: card.legalities?.commander || 'not_legal',
     set: card.set,
     set_name: card.set_name,
@@ -77,8 +78,10 @@ export function slim(card) {
 }
 
 // Ricerca con la sintassi di Scryfall. Nessun risultato = lista vuota (Scryfall risponde 404).
-export async function search(query, { page = 1, order = 'edhrec' } = {}) {
+// multilingual: cerca anche tra le stampe in altre lingue (serve per i nomi italiani).
+export async function search(query, { page = 1, order = 'edhrec', multilingual = false } = {}) {
   const params = new URLSearchParams({ q: query, page, order, unique: 'cards' });
+  if (multilingual) params.set('include_multilingual', 'true');
   try {
     const r = await request(api(`/cards/search?${params}`));
     return { cards: r.data.map(slim), total: r.total_cards, hasMore: r.has_more };
@@ -115,6 +118,59 @@ export async function italian(oracleId) {
     unique: 'prints', order: 'released', dir: 'desc', include_multilingual: 'true',
   });
   return list.find((c) => c.image_ok) || list[0] || null;
+}
+
+// Nomi italiani di molte carte insieme: { oracle_id: nome italiano | null }.
+// Le query sono a gruppi, così 100 carte costano poche richieste.
+export async function italianNames(oracleIds, groupSize = 15) {
+  const out = {};
+  for (let i = 0; i < oracleIds.length; i += groupSize) {
+    const group = oracleIds.slice(i, i + groupSize);
+    const q = `(${group.map((id) => `oracleid:${id}`).join(' or ')}) lang:it`;
+    const found = await searchAll(q, { unique: 'cards', include_multilingual: 'true' });
+    group.forEach((id) => { out[id] = null; });
+    found.forEach((c) => { if (c.printed_name) out[c.oracle_id] = c.printed_name; });
+  }
+  return out;
+}
+
+// Indirizzo EDHREC: "Atraxa, Praetors' Voice" -> "atraxa-praetors-voice". Due comandanti: in ordine alfabetico.
+export function edhrecSlug(names) {
+  return names
+    .map((n) => n.split(' // ')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/['’,.!?:"]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))
+    .sort()
+    .join('-');
+}
+
+const EDHREC_TITLES = {
+  'New Cards': 'Nuove carte', 'High Synergy Cards': 'Alta sinergia', 'Top Cards': 'Più giocate',
+  'Game Changers': 'Game Changer', Creatures: 'Creature', Instants: 'Istantanei', Sorceries: 'Stregonerie',
+  'Utility Artifacts': 'Artefatti utili', Enchantments: 'Incantesimi', Battles: 'Battaglie',
+  Planeswalkers: 'Planeswalker', 'Utility Lands': 'Terre utili', 'Mana Artifacts': 'Artefatti di mana', Lands: 'Terre',
+};
+
+// Pagina del comandante su EDHREC, divisa in categorie: [{ title, cards: [{ name, inclusion, synergy }] }]
+export async function edhrec(commanderNames) {
+  let path = `/pages/commanders/${edhrecSlug(commanderNames)}.json`;
+  for (let hop = 0; hop < 2; hop++) {
+    const res = await fetch(CONFIG.EDHREC_BASE + path, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(res.status === 404 ? 'Comandante non trovato su EDHREC' : `Errore EDHREC ${res.status}`);
+    const data = await res.json();
+    if (data.redirect) { path = `/pages${data.redirect}.json`; continue; }
+    const lists = data.container?.json_dict?.cardlists || [];
+    return lists
+      .map((l) => ({
+        title: EDHREC_TITLES[l.header] || l.header,
+        cards: (l.cardviews || []).map((c) => ({
+          name: c.name,
+          inclusion: c.potential_decks ? Math.round((c.num_decks / c.potential_decks) * 100) : null,
+          synergy: c.synergy != null ? Math.round(c.synergy * 100) : null,
+        })),
+      }))
+      .filter((l) => l.cards.length);
+  }
+  throw new Error('EDHREC: troppi reindirizzamenti');
 }
 
 export async function named(name, fuzzy = false) {

@@ -231,3 +231,24 @@ dialog p { color: var(--muted); margin: 0 0 10px; font-size: 14px; word-break: b
   transition: opacity .2s, transform .2s; max-width: 90vw; text-align: center;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* v2: barra strumenti, forse, idee, base di mana, mano di prova */
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+.toolbar .btn { margin-right: auto; }
+.wrap { flex-wrap: wrap; }
+.dim { opacity: .55; }
+.scroll-x { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.scroll-x::-webkit-scrollbar { display: none; }
+.scroll-x .chip { flex: none; }
+.add-btn.done { display: inline-flex; align-items: center; justify-content: center; background: var(--ok); color: #08140e; font-size: 16px; }
+.maybe-tag { top: 4px; bottom: auto; right: 4px; background: var(--warn); color: #1b1305; }
+.manabase { display: flex; flex-direction: column; gap: 8px; }
+.mb-row { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
+.mb-row.short { border-color: var(--danger); }
+.mb-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mb-head .muted { margin-left: auto; }
+.mb-row .hbar { margin: 4px 0; }
+.mb-row .hbar-label { width: 92px; }
+.hand { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); margin-bottom: 4px; }
+.zoom { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.zoom img { max-width: 100%; max-height: 90vh; border-radius: 16px; }

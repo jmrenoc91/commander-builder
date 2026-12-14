@@ -2,6 +2,7 @@
 export const CONFIG = {
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
+  EDHREC_BASE: 'https://json.edhrec.com',
 
   // Scryfall chiede al massimo ~10 richieste al secondo: (pausa tra richieste, attesa dopo un 429)
   API_GAP_MS: [110, 1000],
@@ -18,4 +19,8 @@ export const CONFIG = {
   IT_CACHE_MAX: 600,
 
   DECK_SIZE: 100,
+  // Quante carte per categoria mostrare nei suggerimenti EDHREC (Scryfall ne dà 75 per richiesta)
+  EDHREC_PER_LIST: 60,
+  // Mano iniziale della mano di prova
+  HAND_SIZE: 7,
 };

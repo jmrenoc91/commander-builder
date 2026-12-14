@@ -3,14 +3,16 @@ import { mainType, TYPE_ORDER } from './rules.js';
 
 const HEADER_CMD = /^(\/\/\s*)?(commanders?|comandant[ei])\s*:?\s*$/i;
 const HEADER_MAIN = /^(\/\/\s*)?(deck|main\s*deck|mainboard|main|mazzo)\s*:?\s*$/i;
-const HEADER_SKIP = /^(\/\/\s*)?(sideboard|maybeboard|considering|tokens?|companion)\s*:?\s*$/i;
+const HEADER_MAYBE = /^(\/\/\s*)?(maybeboard|maybe|considering|forse)\s*:?\s*$/i;
+const HEADER_SKIP = /^(\/\/\s*)?(sideboard|tokens?|companion)\s*:?\s*$/i;
 const LINE = /^(\d+)\s*x?\s+(.+)$/i;
 const SET_CN = /\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([A-Za-z0-9★†\-]+))?\s*$/;
 
-// Restituisce { commanders, cards, skipped } con righe { qty, name, set?, cn? }.
+// Restituisce { commanders, cards, maybe, skipped } con righe { qty, name, set?, cn? }.
 export function parseList(text) {
   const commanders = [];
   const cards = [];
+  const maybe = [];
   const skipped = [];
   let section = 'main';
 
@@ -19,6 +21,7 @@ export function parseList(text) {
     if (!line) return;
     if (HEADER_CMD.test(line)) { section = 'cmd'; return; }
     if (HEADER_MAIN.test(line)) { section = 'main'; return; }
+    if (HEADER_MAYBE.test(line)) { section = 'maybe'; return; }
     if (HEADER_SKIP.test(line)) { section = 'skip'; return; }
     if (line.startsWith('//') || line.startsWith('#')) return;
 
@@ -39,10 +42,11 @@ export function parseList(text) {
       if (sc[2]) entry.cn = sc[2];
     }
     if (section === 'skip') { skipped.push(entry); return; }
+    if (section === 'maybe' && !isCmd) { maybe.push(entry); return; }
     (isCmd ? commanders : cards).push(entry);
   });
 
-  return { commanders, cards, skipped };
+  return { commanders, cards, maybe, skipped };
 }
 
 const lineFor = (c, qty, withSet) =>
@@ -61,5 +65,9 @@ export function exportList(deck, { withSet = true } = {}) {
   const sorted = [...deck.cards].sort((a, b) =>
     order.indexOf(mainType(a)) - order.indexOf(mainType(b)) || a.name.localeCompare(b.name));
   sorted.forEach((c) => out.push(lineFor(c, c.qty, withSet)));
+  if (deck.maybe?.length) {
+    out.push('', 'Maybeboard');
+    deck.maybe.forEach((c) => out.push(lineFor(c, c.qty || 1, withSet)));
+  }
   return out.join('\n');
 }
