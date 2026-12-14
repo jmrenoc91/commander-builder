@@ -1,6 +1,6 @@
 // Service worker: l'app si apre anche offline; le immagini delle carte restano in cache.
 // Cambiare VERSION a ogni rilascio per far scaricare i file nuovi.
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL = `cb-shell-${VERSION}`;
 const IMAGES = 'cb-images';
 const IMAGE_MAX = 400;
@@ -12,7 +12,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' = scarica sempre dal server, mai dalla cache del browser (GitHub Pages la tiene 10 minuti)
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -52,7 +53,7 @@ self.addEventListener('fetch', (e) => {
   // File dell'app: prima la rete, la cache se offline.
   if (url.origin === self.location.origin) {
     e.respondWith(
-      fetch(e.request)
+      fetch(e.request.url, { cache: 'no-cache' })
         .then((res) => { const copy = res.clone(); caches.open(SHELL).then((c) => c.put(e.request, copy)); return res; })
         .catch(() => caches.match(e.request).then((r) => r || caches.match('index.html')))
     );

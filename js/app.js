@@ -154,7 +154,7 @@ function renderHome() {
 // ---------- backup ----------
 function homeMenu() {
   const body = openSheet(`
-    <div class="sheet-head"><strong>Backup</strong><button class="icon-btn" data-close>✕</button></div>
+    <div class="sheet-head"><strong>Backup</strong><span class="muted small">versione ${CONFIG.APP_VERSION}</span><button class="icon-btn" data-close>✕</button></div>
     <p class="muted small">I mazzi sono salvati solo su questo dispositivo. Salva un backup per non perderli se cambi telefono o cancelli i dati del browser.</p>
     <div class="menu">
       <button data-a="save">Salva backup (file .json)</button>
@@ -195,8 +195,14 @@ function homeMenu() {
 async function resolveEntries(entries) {
   entries = entries.filter((e) => e.name && e.name.trim());
   if (!entries.length) return { ok: [], missing: [] };
-  const ids = entries.map((e) => (e.set && e.cn ? { set: e.set, collector_number: e.cn } : { name: e.name }));
-  const { found } = await api.collection(ids);
+  const ids = entries.map((e) => (e.set && e.cn ? { set: e.set, collector_number: e.cn } : { name: e.name.trim() }));
+  // Se Scryfall rifiuta la richiesta in blocco, cerco le carte una alla volta: più lento, ma una riga strana non blocca tutto.
+  let found = [];
+  try {
+    ({ found } = await api.collection(ids));
+  } catch (err) {
+    toast('Import lento: cerco le carte una per una…');
+  }
   const bySetCn = new Map(found.map((c) => [`${c.set}|${c.cn}`.toLowerCase(), c]));
   const byName = new Map();
   found.forEach((c) => {
@@ -251,7 +257,7 @@ async function importFlow() {
       dialog({ title: `${missing.length} carte non trovate`, body: esc(missing.join(', ')), cancel: null });
     } else toast(`Importate ${deckCount(deck)} carte`);
   } catch (e) {
-    toast(`Errore: ${e.message}`);
+    dialog({ title: 'Import non riuscito', body: `${esc(e.message)}<br><br>Versione app: ${CONFIG.APP_VERSION}`, cancel: null });
   }
 }
 
@@ -1232,7 +1238,13 @@ function renderChecks(el, deck) {
 
 // ---------- avvio ----------
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Quando arriva una versione nuova dell'app, ricarico una volta per usarla subito.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded) { reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
 }
 route();
 
