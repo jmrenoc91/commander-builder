@@ -5,6 +5,8 @@ const HEADER_CMD = /^(\/\/\s*)?(commanders?|comandant[ei])\s*:?\s*$/i;
 const HEADER_MAIN = /^(\/\/\s*)?(deck|main\s*deck|mainboard|main|mazzo)\s*:?\s*$/i;
 const HEADER_MAYBE = /^(\/\/\s*)?(maybeboard|maybe|considering|forse)\s*:?\s*$/i;
 const HEADER_SKIP = /^(\/\/\s*)?(sideboard|tokens?|companion)\s*:?\s*$/i;
+// Intestazioni tra parentesi quadre, come le esporta ManaBox: [COMMANDER], [CREATURE], [ARTEFATTI]...
+const BRACKET_HEADER = /^\[([^\]]+)\]\s*(?:\(\d+\))?$/;
 const LINE = /^(\d+)\s*x?\s+(.+)$/i;
 const SET_CN = /\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([A-Za-z0-9★†\-]+))?\s*$/;
 
@@ -24,6 +26,15 @@ export function parseList(text) {
     if (HEADER_MAYBE.test(line)) { section = 'maybe'; return; }
     if (HEADER_SKIP.test(line)) { section = 'skip'; return; }
     if (line.startsWith('//') || line.startsWith('#')) return;
+    const bh = line.match(BRACKET_HEADER);
+    if (bh) {
+      const h = bh[1].trim();
+      if (HEADER_CMD.test(h)) section = 'cmd';
+      else if (HEADER_MAYBE.test(h)) section = 'maybe';
+      else if (HEADER_SKIP.test(h)) section = 'skip';
+      else section = 'main'; // [CREATURE], [TERRE]... sono solo raggruppamenti del mazzo
+      return;
+    }
 
     let isCmd = section === 'cmd';
     if (/\*CMDR\*/i.test(line) || /\[[^\]]*commander[^\]]*\]/i.test(line)) isCmd = true;
@@ -34,6 +45,7 @@ export function parseList(text) {
     const m = line.match(LINE);
     if (m) { qty = parseInt(m[1], 10); line = m[2].trim(); }
 
+    if (!line) return; // riga rimasta vuota dopo aver tolto i marcatori
     const entry = { qty, name: line };
     const sc = line.match(SET_CN);
     if (sc) {

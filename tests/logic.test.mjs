@@ -267,3 +267,41 @@ test('etichette Scryfall: una per categoria, errori saltati', async () => {
   assert.ok(seen[0].startsWith('(oracleid:o1 or oracleid:o2) otag:'));
   assert.equal(seen.length, 2 * CONFIG.CATEGORIES.reduce((n, c) => n + c.tags.length, 0));
 });
+
+test('import da ManaBox con sezioni tra parentesi quadre', () => {
+  const txt = `[COMMANDER]
+1 Etali, Primal Conqueror
+
+[PLANESWALKER]
+1 Domri, Anarch of Bolas
+
+[CREATURE]
+1 Allosaurus Shepherd
+1 Birgi, God of Storytelling // Harnfel, Horn of Bounty
+1 _____ Goblin
+
+[ARTEFATTI]
+1 Sol Ring
+
+[TERRE]
+6 Mountain
+1 Yavimaya, Cradle of Growth
+
+[MAYBEBOARD]
+1 Mana Vault
+
+[SIDEBOARD]
+1 Pyroblast`;
+  const p = parseList(txt);
+  assert.deepEqual(p.commanders, [{ qty: 1, name: 'Etali, Primal Conqueror' }]);
+  assert.deepEqual(p.cards.map((c) => c.name), [
+    'Domri, Anarch of Bolas', 'Allosaurus Shepherd', 'Birgi, God of Storytelling // Harnfel, Horn of Bounty',
+    '_____ Goblin', 'Sol Ring', 'Mountain', 'Yavimaya, Cradle of Growth',
+  ]);
+  assert.equal(p.cards.find((c) => c.name === 'Mountain').qty, 6);
+  assert.deepEqual(p.maybe.map((c) => c.name), ['Mana Vault']);
+  assert.deepEqual(p.skipped.map((c) => c.name), ['Pyroblast']);
+  assert.ok([...p.commanders, ...p.cards, ...p.maybe].every((c) => c.name.trim()));
+  // Marcatore Archidekt in fondo alla riga: resta un marcatore, non un'intestazione
+  assert.equal(parseList('1x Krenko, Mob Boss (ddt) 52 [Commander{top}]').commanders[0].name, 'Krenko, Mob Boss');
+});

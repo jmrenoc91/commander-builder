@@ -193,6 +193,8 @@ function homeMenu() {
 
 // ---------- import ----------
 async function resolveEntries(entries) {
+  entries = entries.filter((e) => e.name && e.name.trim());
+  if (!entries.length) return { ok: [], missing: [] };
   const ids = entries.map((e) => (e.set && e.cn ? { set: e.set, collector_number: e.cn } : { name: e.name }));
   const { found } = await api.collection(ids);
   const bySetCn = new Map(found.map((c) => [`${c.set}|${c.cn}`.toLowerCase(), c]));
