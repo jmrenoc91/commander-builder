@@ -1,0 +1,163 @@
+// Test delle funzioni pure: node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { slim } from '../js/api.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity } from '../js/rules.js';
+import { parseList, exportList } from '../js/deckio.js';
+
+const card = (o) => ({
+  id: o.name, oracle_id: o.name, name: o.name, mana_cost: '', cmc: 0, type_line: 'Instant',
+  oracle_text: '', color_identity: [], keywords: [], legal: 'legal', eur: '1.00', eur_foil: null, qty: 1, ...o,
+});
+
+test('slim: carta bifronte prende immagini e testo delle facce', () => {
+  const raw = {
+    id: 'x', oracle_id: 'o', name: 'Delver of Secrets // Insectile Aberration', lang: 'en', cmc: 1,
+    type_line: 'Creature — Human Wizard // Creature — Human Insect', color_identity: ['U'], legalities: { commander: 'legal' },
+    prices: { eur: '0.20', eur_foil: '1.50' }, set: 'isd', set_name: 'Innistrad', collector_number: '51',
+    card_faces: [
+      { name: 'Delver of Secrets', mana_cost: '{U}', type_line: 'Creature — Human Wizard', oracle_text: 'A', colors: ['U'], image_uris: { normal: 'f.jpg', small: 'fs.jpg', art_crop: 'fa.jpg' } },
+      { name: 'Insectile Aberration', mana_cost: '', type_line: 'Creature — Human Insect', oracle_text: 'Flying', image_uris: { normal: 'b.jpg' } },
+    ],
+  };
+  const s = slim(raw);
+  assert.equal(s.img, 'f.jpg');
+  assert.equal(s.img_back, 'b.jpg');
+  assert.equal(s.art, 'fa.jpg');
+  assert.equal(s.mana_cost, '{U}');
+  assert.equal(s.printed_text, null);
+  assert.equal(s.eur, '0.20');
+  assert.equal(s.legal, 'legal');
+});
+
+test('slim: carta italiana usa printed_*', () => {
+  const s = slim({ id: 'i', name: 'Sol Ring', printed_name: 'Anello del Sole', printed_text: 'TAP: aggiungi {C}{C}.', lang: 'it',
+    image_uris: { normal: 'it.jpg' }, image_status: 'highres_scan', legalities: {}, prices: {} });
+  assert.equal(s.printed_name, 'Anello del Sole');
+  assert.equal(s.image_ok, true);
+  assert.equal(s.legal, 'not_legal');
+});
+
+test('comandanti e coppie', () => {
+  const atraxa = card({ name: 'Atraxa', type_line: 'Legendary Creature — Phyrexian Angel Horror' });
+  const teferi = card({ name: 'Teferi, Temporal Archmage', type_line: 'Legendary Planeswalker — Teferi', oracle_text: 'Teferi, Temporal Archmage can be your commander.' });
+  const tymna = card({ name: 'Tymna', type_line: 'Legendary Creature — Human Cleric', oracle_text: 'Lifelink\nPartner (You can have two commanders if both have partner.)' });
+  const thrasios = card({ name: 'Thrasios', type_line: 'Legendary Creature — Merfolk Wizard', oracle_text: '{4}: Scry 1.\nPartner (You can have two commanders if both have partner.)' });
+  const pir = card({ name: "Pir, Imaginative Rascal", type_line: 'Legendary Creature — Human', oracle_text: 'Partner with Toothy, Imaginary Friend (When this creature enters...)' });
+  const toothy = card({ name: 'Toothy, Imaginary Friend', type_line: 'Legendary Creature — Illusion', oracle_text: 'Partner with Pir, Imaginative Rascal (When this creature enters...)' });
+  const wilson = card({ name: 'Wilson', type_line: 'Legendary Creature — Bear Warrior', oracle_text: 'Reach, trample\nChoose a Background (You can have a Background as a second commander.)' });
+  const bg = card({ name: 'Raised by Giants', type_line: 'Legendary Enchantment — Background' });
+  const sol = card({ name: 'Sol Ring', type_line: 'Artifact' });
+
+  assert.ok(canBeCommander(atraxa));
+  assert.ok(canBeCommander(teferi));
+  assert.ok(!canBeCommander(sol));
+  assert.ok(pairAllowed(tymna, thrasios));
+  assert.ok(!pairAllowed(tymna, atraxa));
+  assert.ok(pairAllowed(pir, toothy));
+  assert.ok(!pairAllowed(pir, tymna));
+  assert.ok(pairAllowed(wilson, bg));
+  assert.ok(pairAllowed(bg, wilson));
+  assert.ok(!pairAllowed(atraxa, bg));
+});
+
+test('copie consentite', () => {
+  assert.equal(maxCopies(card({ name: 'Forest', type_line: 'Basic Land — Forest' })), Infinity);
+  assert.equal(maxCopies(card({ name: 'Snow-Covered Island', type_line: 'Basic Snow Land — Island' })), Infinity);
+  assert.equal(maxCopies(card({ name: 'Relentless Rats', oracle_text: 'A deck can have any number of cards named Relentless Rats.' })), Infinity);
+  assert.equal(maxCopies(card({ name: 'Seven Dwarves', oracle_text: 'A deck can have up to seven cards named Seven Dwarves.' })), 7);
+  assert.equal(maxCopies(card({ name: 'Sol Ring' })), 1);
+  assert.equal(maxCopies(card({ name: 'Dryad Arbor', type_line: 'Land Creature — Forest Dryad' })), 1);
+});
+
+test('validazione di un mazzo completo e corretto', () => {
+  const cmd = card({ name: 'Krenko', type_line: 'Legendary Creature — Goblin', color_identity: ['R'] });
+  const cards = [
+    card({ name: 'Mountain', type_line: 'Basic Land — Mountain', qty: 36, eur: '0.05' }),
+    ...Array.from({ length: 63 }, (_, i) => card({ name: `Goblin ${i}`, type_line: 'Creature — Goblin', cmc: (i % 6) + 1, mana_cost: '{R}', color_identity: ['R'] })),
+  ];
+  const deck = { commanders: [cmd], cards };
+  const res = validate(deck);
+  assert.deepEqual(res.filter((r) => r.level === 'error'), []);
+  const s = stats(deck);
+  assert.equal(s.total, 100);
+  assert.equal(s.lands, 36);
+  assert.equal(s.colorPips.R, 63);
+  assert.equal(s.curve.reduce((a, b) => a + b, 0), 63);
+});
+
+test('validazione trova gli errori', () => {
+  const cmd = card({ name: 'Krenko', type_line: 'Legendary Creature — Goblin', color_identity: ['R'] });
+  const deck = {
+    commanders: [cmd],
+    cards: [
+      card({ name: 'Counterspell', color_identity: ['U'] }),
+      card({ name: 'Mana Crypt', type_line: 'Artifact', legal: 'banned' }),
+      card({ name: 'Lightning Bolt', qty: 2, color_identity: ['R'] }),
+      card({ name: 'Krenko', type_line: 'Legendary Creature — Goblin', color_identity: ['R'] }),
+    ],
+  };
+  const msgs = validate(deck).filter((r) => r.level === 'error').map((r) => r.msg).join(' | ');
+  assert.match(msgs, /6 carte su 100/);
+  assert.match(msgs, /identità di colore/);
+  assert.match(msgs, /non legali/);
+  assert.match(msgs, /Copie multiple/);
+  const dup = validate(deck).find((r) => r.msg.startsWith('Copie'));
+  assert.deepEqual(dup.cards.sort(), ['Krenko ×2', 'Lightning Bolt ×2']);
+  assert.deepEqual(deckIdentity({ commanders: [cmd, card({ name: 'x', color_identity: ['W', 'G'] })] }), ['W', 'R', 'G']);
+});
+
+test('simboli di mana e tipi', () => {
+  assert.deepEqual(pips('{2}{W/U}{B/P}{2/G}{C}'), { W: 1, U: 1, B: 1, R: 0, G: 1, C: 1 });
+  assert.equal(mainType(card({ name: 'a', type_line: 'Artifact Creature — Golem' })), 'Creature');
+  assert.equal(mainType(card({ name: 'b', type_line: 'Artifact Land' })), 'Land');
+  assert.equal(mainType(card({ name: 'c', type_line: 'Kindred Instant — Goblin' })), 'Instant');
+  assert.equal(mainType(card({ name: 'd', type_line: 'Sorcery // Instant' })), 'Sorcery');
+});
+
+test('import di liste in vari formati', () => {
+  const txt = `Commander
+1 Atraxa, Praetors' Voice
+
+Deck
+1 Sol Ring (C21) 263
+1x Arcane Signet
+2 Plains *F*
+1 Brainstorm (STA) 13 *E*
+1 Fire // Ice
+
+Sideboard
+1 Swords to Plowshares`;
+  const p = parseList(txt);
+  assert.deepEqual(p.commanders, [{ qty: 1, name: "Atraxa, Praetors' Voice" }]);
+  assert.deepEqual(p.cards[0], { qty: 1, name: 'Sol Ring', set: 'c21', cn: '263' });
+  assert.deepEqual(p.cards[1], { qty: 1, name: 'Arcane Signet' });
+  assert.deepEqual(p.cards[2], { qty: 2, name: 'Plains' });
+  assert.deepEqual(p.cards[3], { qty: 1, name: 'Brainstorm', set: 'sta', cn: '13' });
+  assert.deepEqual(p.cards[4], { qty: 1, name: 'Fire // Ice' });
+  assert.equal(p.cards.length, 5);
+  assert.equal(p.skipped.length, 1);
+
+  const arch = parseList("1x Krenko, Mob Boss (ddt) 52 [Commander{top}]\n1x Goblin Bombardment (mh2) 279 [Enchantment]");
+  assert.equal(arch.commanders[0].name, 'Krenko, Mob Boss');
+  assert.equal(arch.cards[0].set, 'mh2');
+
+  const mtgo = parseList('1 Krenko, Mob Boss *CMDR*\n1 Sol Ring');
+  assert.equal(mtgo.commanders.length, 1);
+  assert.equal(mtgo.cards.length, 1);
+});
+
+test('export e re-import danno la stessa lista', () => {
+  const deck = {
+    commanders: [card({ name: 'Krenko, Mob Boss', set: 'ddt', cn: '52', type_line: 'Legendary Creature — Goblin' })],
+    cards: [
+      card({ name: 'Mountain', type_line: 'Basic Land — Mountain', qty: 30, set: 'dmu', cn: '269' }),
+      card({ name: 'Sol Ring', type_line: 'Artifact', set: 'c21', cn: '263', foil: true }),
+    ],
+  };
+  const txt = exportList(deck);
+  const back = parseList(txt);
+  assert.equal(back.commanders[0].name, 'Krenko, Mob Boss');
+  assert.deepEqual(back.cards.map((c) => [c.qty, c.name, c.set]), [[1, 'Sol Ring', 'c21'], [30, 'Mountain', 'dmu']]);
+  assert.ok(!exportList(deck, { withSet: false }).includes('(DMU)'));
+});
