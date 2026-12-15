@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '26',
+  APP_VERSION: '27',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -40,7 +40,7 @@ export const CONFIG = {
     { key: 'ramp', label: 'Altro ramp', range: [5, 7] },
     { key: 'draw', label: 'Pescate', range: [10, 12] },
     { key: 'removal', label: 'Rimozioni', range: [8, 10] },
-    { key: 'wipe', label: 'Board wipe', range: [2, 4] },
+    { key: 'wipe', label: 'Wipe', range: [2, 4] },
     { key: 'tutor', label: 'Tutor', range: null },
     { key: 'counter', label: 'Counter', range: null },
   ],

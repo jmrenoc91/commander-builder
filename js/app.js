@@ -1188,7 +1188,8 @@ function quickAction(deck, kind, name, act) {
 
 // Swipe a sinistra sulle righe (azioni) e pressione lunga su righe e carte della griglia (anteprima).
 // Il tocco normale resta all'onclick della lista; dopo un gesto il click che segue viene ignorato.
-function listGestures(el, deck, openFromList) {
+// peek(item): anteprima diversa da quella del Mazzo (es. carte di Idee).
+function listGestures(el, deck, openFromList, peek = (item) => peekCard(deck, item, openFromList)) {
   let g = null;
   let openWrap = null;
   let swallowUntil = 0;
@@ -1201,7 +1202,7 @@ function listGestures(el, deck, openFromList) {
     if (e.touches.length > 1 || e.target.closest('.acts')) return;
     // Con una riga aperta, il primo tocco altrove (o sulla riga stessa) la richiude e basta.
     if (openWrap && !openWrap.contains(e.target)) { closeOpen(); g = { swallow: true }; return; }
-    const item = e.target.closest('.crow, .gcard');
+    const item = e.target.closest('.crow, .gcard, .icard');
     if (!item) return;
     const t = e.touches[0];
     const wrap = item.closest('.rwrap');
@@ -1210,7 +1211,7 @@ function listGestures(el, deck, openFromList) {
       if (!g || g.dir) return;
       g.long = true;
       navigator.vibrate?.(15);
-      peekCard(deck, item, openFromList);
+      peek(item);
     }, CONFIG.LONG_PRESS_MS);
   }, { passive: true });
 
@@ -1260,27 +1261,38 @@ function listGestures(el, deck, openFromList) {
     if (Date.now() < swallowUntil && !e.target.closest('.acts')) { e.stopPropagation(); e.preventDefault(); swallowUntil = 0; }
   }, true);
   // Niente menu del browser (salva immagine...) tenendo premuto su righe e carte.
-  el.addEventListener('contextmenu', (e) => { if (e.target.closest('.crow, .gcard')) e.preventDefault(); });
+  el.addEventListener('contextmenu', (e) => { if (e.target.closest('.crow, .gcard, .icard')) e.preventDefault(); });
 }
 
-// Anteprima con la pressione lunga: sfondo sfocato, carta grande, set e prezzo, azioni.
-// Si chiude toccando fuori o col tasto indietro (ha un passo nella cronologia).
+// Anteprima con la pressione lunga sulle carte del mazzo: Scheda, Stampe e le azioni rapide.
 function peekCard(deck, item, openFromList) {
   const kind = item.dataset.kind;
   const list = { cmd: deck.commanders, card: deck.cards, maybe: deck.maybe }[kind];
   const card = list?.find((c) => c.name === item.dataset.name);
-  const page = $('.deckpage');
-  if (!card || !page || $('.peek')) return;
+  if (!card) return;
   const acts = [['card', 'card', 'Scheda'], ['prints', 'layers', 'Stampe']];
   if (kind === 'card') acts.push(['maybe', 'bookmark', 'Forse'], [card.qty > 1 ? 'minus' : 'remove', 'trash', card.qty > 1 ? 'Togli 1' : 'Togli']);
   if (kind === 'maybe') acts.push(['deck', 'intoDeck', 'Mazzo'], ['remove', 'trash', 'Togli']);
+  const sub = `${card.set_name || ''}${card.set_name ? ' · ' : ''}${card.foil ? 'foil · ' : ''}${euro(cardPrice(card) || null)}`;
+  showPeek(card, sub, acts, (a) => {
+    if (a === 'card') openFromList(item);
+    else if (a === 'prints') openFromList(item, 'prints');
+    else quickAction(deck, kind, card.name, a);
+  });
+}
+
+// Anteprima: sfondo sfocato, carta grande, riga sotto il nome (sub), pulsanti [azione, icona, testo].
+// Si chiude toccando fuori o col tasto indietro (ha un passo nella cronologia); onAct(azione) parte dopo la chiusura.
+function showPeek(card, sub, acts, onAct) {
+  const page = $('.deckpage');
+  if (!page || $('.peek')) return;
   const pk = document.createElement('div');
   pk.className = 'peek';
   pk.innerHTML = `
     <div class="pk-card"><img src="${esc(card.img || card.img_small)}" alt="${esc(card.name)}"></div>
     <div class="pk-info">
       <div class="pk-n">${esc(frontFace(displayName(card)))}</div>
-      <div class="pk-s">${esc(card.set_name || '')}${card.set_name ? ' · ' : ''}${card.foil ? 'foil · ' : ''}${euro(cardPrice(card) || null)}</div>
+      <div class="pk-s">${esc(sub)}</div>
     </div>
     <div class="pk-acts">${acts.map(([a, ic, label]) => `<button data-pk="${a}" class="${a === 'remove' || a === 'minus' ? 'd' : ''}">${ICON[ic]}${label}</button>`).join('')}</div>`;
   // Sul body (non dentro la pagina) perché lo sfondo sfocato veda la lista dietro; i colori del mazzo si copiano.
@@ -1314,9 +1326,7 @@ function peekCard(deck, item, openFromList) {
     if (!armed) return;
     const a = e.target.closest('[data-pk]')?.dataset.pk;
     if (!a) { if (!e.target.closest('.pk-card')) close(); return; }
-    if (a === 'card') close(() => openFromList(item));
-    else if (a === 'prints') close(() => openFromList(item, 'prints'));
-    else close(() => quickAction(deck, kind, card.name, a));
+    close(() => onAct(a));
   };
   pk.oncontextmenu = (e) => e.preventDefault();
 }
@@ -2177,19 +2187,6 @@ function renderIdeas(el, deck) {
   const isHere = () => location.hash === `#/deck/${deck.id}/ideas`;
   const main = () => st.pages[''];
 
-  const pct = (m) => (m?.inclusion != null ? `${m.inclusion}%` : '');
-  const tile = (c, m) => {
-    const has = owned(c.name);
-    return `<div class="grid-card ${has ? 'dim' : ''}">
-      <button class="img-btn" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}"></button>
-      ${m?.inclusion != null ? `<span class="qty-badge" title="Mazzi che la giocano">${m.inclusion}%</span>` : ''}
-      ${m?.synergy ? `<span class="syn-tag ${m.synergy > 0 ? 'pos' : 'neg'}" title="Sinergia">${m.synergy > 0 ? '+' : ''}${m.synergy}</span>` : ''}
-      <span class="price-tag">${euro(c.eur)}</span>
-      ${has ? '<span class="add-btn done">✓</span>' : `<button class="add-btn" data-add="${esc(c.name)}" aria-label="Aggiungi">+</button>`}
-      ${maybeHas(c.name) ? '<span class="set-tag maybe-tag">forse</span>' : ''}
-    </div>`;
-  };
-
   const head = () => `
     <div class="iseg glass" style="--i:${VIEWS.findIndex(([k]) => k === st.view)}"><i class="ipill"></i>
       ${VIEWS.map(([k, l]) => `<button data-v="${k}" class="${st.view === k ? 'on' : ''}">${l}</button>`).join('')}
@@ -2226,11 +2223,11 @@ function renderIdeas(el, deck) {
       && matchWords([c.name, store.getItalianName(c.oracle_id)], q));
     return sortIdeas(vis, st.sort, meta).map((c) => ({ c, m: meta(c) }));
   };
-  const card2 = ({ c, m }) => {
+  const card2 = ({ c, m }, extra = '') => {
     const has = owned(c.name);
     const syn = m?.synergy ?? 0;
     return `<div class="icard ${has ? 'dim' : ''}">
-      <button class="iimg" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(c.name)}">
+      <button class="iimg" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(c.name)}">${extra}
         ${maybeHas(c.name) ? `<span class="imb" title="In Forse">${ICON.bookmark}</span>` : ''}</button>
       <div class="iinfo">
         <span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${syn ? `<span class="${syn > 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : '−'}${Math.abs(syn)}</span>` : ''}</span>
@@ -2367,6 +2364,22 @@ function renderIdeas(el, deck) {
     render(false);
   };
 
+  // Riga di una carta del mazzo (tagli, scelte fuori dalla lista media): come nel Mazzo, con la percentuale
+  // EDHREC al posto del prezzo; swipe a sinistra per Forse/Togli, pressione lunga per l'anteprima.
+  const deckRow = (c, idx) => {
+    const m = lookup(idx, c.name);
+    return `<div class="rwrap">${actsHtml(c, 'card')}<button class="crow" data-name="${esc(c.name)}" data-kind="card" data-cut="${esc(c.name)}">
+      ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}
+      <i class="edge" style="background:${edgeColor(c)}"></i>
+      <span class="mid">
+        <span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span>
+        <span class="sub">${esc(subtypeOf(c))}</span>
+      </span>
+      <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>
+        ${m?.inclusion != null ? `<span class="ipct">${m.inclusion}%</span>` : '<span class="ipct none">non su EDHREC</span>'}</span>
+    </button></div>`;
+  };
+
   // ----- vista "Consigli": funzioni scarse, confronto con la media, possibili tagli -----
   const drawSmart = () => {
     const page = main();
@@ -2374,58 +2387,78 @@ function renderIdeas(el, deck) {
     const idx = pageIndex(page);
     const gaps = gapSuggestions(deck, catsOf, st.pool, idx, functionsOf);
     const types = typeComparison(deck, page.types);
+    const tmax = Math.max(1, ...types.flatMap((t) => [t.mine, t.avg]));
     const cuts = deck.cards.length >= 20 ? cutCandidates(deck, idx) : [];
     const few = deck.cards.length < 30;
-    return `
-      ${page.numDecks ? `<p class="muted small">Basato su ${page.numDecks} mazzi EDHREC con questo comandante.</p>` : ''}
-      <h3 class="group">Funzioni da rinforzare</h3>
-      ${few ? '<p class="muted small">Il mazzo è ancora piccolo: i conteggi diventano utili verso le 60-70 carte.</p>' : ''}
-      ${gaps.length ? gaps.map((g) => `
-        <div class="gap-box">
-          <div class="row space"><strong>${esc(g.label)}</strong>
-            <span class="small"><span class="danger-text">${g.count}</span><span class="muted">/${g.range[0]}-${g.range[1]} · ne mancano ${g.need}</span></span></div>
-          ${g.cards.length ? `<div class="strip">${g.cards.map((c) => tile(c, lookup(idx, c.name))).join('')}</div>`
-            : '<p class="muted small">Nessuna carta adatta tra quelle più giocate su EDHREC: prova la scheda Cerca.</p>'}
-        </div>`).join('') : '<p class="ok-text small">✓ Ramp, pescate, rimozioni e wipe sono nella fascia tipica.</p>'}
-      ${types.length ? `
-        <h3 class="group">Tipi rispetto alla media EDHREC</h3>
-        <div class="rows">
-          <div class="card-row static head"><span class="name">Tipo</span><span class="num">Tu</span><span class="num">Media</span></div>
-          ${types.map((t) => {
-            const d = t.mine - t.avg;
-            const flag = Math.abs(d) >= (t.type === 'Land' ? 3 : 5);
-            return `<div class="card-row static"><span class="name">${esc(TYPE_NAMES[t.type] || t.type)}</span>
-              <span class="num ${flag ? 'warn-text' : ''}">${t.mine}</span><span class="num muted">${t.avg}</span></div>`;
-          }).join('')}
-        </div>` : ''}
-      ${cuts.length ? `
-        <h3 class="group">Possibili tagli <span class="muted small">(le meno giocate con questo comandante)</span></h3>
-        <div class="rows">
-          ${cuts.map((x) => `<button class="card-row" data-cut="${esc(x.card.name)}">
-            <span class="name ellipsis">${esc(displayName(x.card))}</span>
-            <span class="small ${x.missing ? 'warn-text' : 'muted'}">${x.missing ? 'non su EDHREC' : `${x.inclusion}%`}</span>
-          </button>`).join('')}
+    // Un riquadro per funzione: anello col conteggio, fascia tipica, carte da scorrere a destra e sinistra.
+    const gapBox = (g) => {
+      const p = Math.min(1, g.count / g.range[0]);
+      return `<div class="gbox glass">
+        <div class="ghead">
+          <span class="gring ${g.count ? '' : 'zero'}"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" class="bgc"/>
+            <circle cx="20" cy="20" r="17" class="fgc" stroke-dasharray="${RING_C}" style="--p:${RING_C * (1 - p)}"/></svg><b>${g.count}</b></span>
+          <span class="gtit"><span class="st">${esc(g.label)}</span>
+            <span class="gsub">Fascia tipica ${g.range[0]}–${g.range[1]} · <em>ne ${g.need === 1 ? 'manca 1' : `mancano ${g.need}`}</em></span></span>
         </div>
-        <p class="muted small">Non per forza sono da togliere: le scelte personali sono il bello del Commander. Sono solo le meno comuni.</p>` : ''}`;
+        ${g.cards.length ? `<div class="gstrip" data-g="${g.key}">${g.cards.map((c) => card2({ c, m: lookup(idx, c.name) })).join('')}</div>
+          ${g.cards.length > 1 ? `<div class="gdots">${g.cards.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}`
+          : '<p class="gnone">Nessuna carta adatta tra quelle più giocate su EDHREC: prova la scheda Cerca.</p>'}
+      </div>`;
+    };
+    return `
+      ${page.numDecks ? `<p class="cx-note">Basato su <b>${euroInt.format(page.numDecks)}</b> mazzi EDHREC con questo comandante.</p>` : ''}
+      <div class="sh"><span class="st">Funzioni da rinforzare</span>${gaps.length ? `<span class="sn">${gaps.length}</span>` : ''}</div>
+      ${few ? '<p class="cx-note">Il mazzo è ancora piccolo: i conteggi diventano utili verso le 60-70 carte.</p>' : ''}
+      ${gaps.length ? gaps.map(gapBox).join('')
+        : `<div class="gok glass">${ICON.check}Ramp, pescate, rimozioni e wipe sono nella fascia tipica.</div>`}
+      ${types.length ? `
+        <div class="sh"><span class="st">Tipi rispetto alla media</span></div>
+        <div class="panel">${types.map((t) => {
+          const off = Math.abs(t.mine - t.avg) >= (t.type === 'Land' ? 3 : 5);
+          return `<div class="tyrow ${off ? 'off' : ''}"><span class="tyn">${esc(TYPE_NAMES[t.type] || t.type)}</span>
+            <span class="tybar"><i style="width:${(t.mine / tmax) * 100}%"></i><u style="left:${(t.avg / tmax) * 100}%"></u></span>
+            <span class="tyv"><b>${t.mine}</b><span> / ${t.avg}</span></span></div>`;
+        }).join('')}</div>
+        <div class="tyleg"><span><i></i>Il tuo mazzo</span><span><u></u>Media EDHREC</span></div>` : ''}
+      ${cuts.length ? `
+        <div class="sh"><span class="st">Possibili tagli</span><span class="sn">${cuts.length}</span></div>
+        <div class="panel">${cuts.map((x) => deckRow(x.card, idx)).join('')}</div>
+        <p class="sfoot">Le carte meno giocate con questo comandante. Non per forza sono da togliere: le scelte personali sono il bello del Commander. Scorri una riga a sinistra per Forse o Togli.</p>` : ''}`;
   };
 
   // ----- vista "Mazzo medio": la lista media EDHREC contro la tua -----
   const drawAvg = () => {
     if (!st.avg) return '<p class="empty">Carico il mazzo medio da EDHREC…</p>';
     const diff = averageDiff(deck, st.avg.list);
-    const missingCards = diff.missing.map((m) => ({ m, c: edhCards.get(m.name) })).filter((x) => x.c);
     const room = CONFIG.DECK_SIZE - deckCount(deck);
     const idx = main() ? pageIndex(main()) : new Map();
+    // Totale della lista media, comandanti compresi se EDHREC non li mette nella lista.
+    const inList = new Set(st.avg.list.flatMap((a) => [a.name, frontFace(a.name)]));
+    const tot = st.avg.list.reduce((n, a) => n + a.qty, 0) + deck.commanders.filter((c) => !inList.has(c.name)).length;
+    const miss = diff.missing.reduce((n, m) => n + m.qty, 0);
+    const have = Math.max(0, tot - miss);
+    // Carte mancanti raggruppate per tipo, nell'ordine della lista del mazzo.
+    const groups = {};
+    diff.missing.forEach((m) => {
+      const c = edhCards.get(m.name);
+      if (c) (groups[mainType(c)] ||= []).push({ m, c });
+    });
+    const order = TYPE_ORDER.filter((t) => groups[t]);
     return `
-      <p class="muted small">La lista "media" che EDHREC costruisce con le carte più giocate da questo comandante.</p>
-      <button class="btn primary full" data-a="fill">${room > 0 ? 'Completa su misura' : 'Rivedi su misura'}</button>
-      <h3 class="group">Ti mancano <span class="muted">${diff.missing.reduce((n, m) => n + m.qty, 0)}</span></h3>
-      ${missingCards.length ? `
-        <div class="grid">${missingCards.map(({ m, c }) => `<div class="avg-wrap">${tile(c, lookup(idx, c.name))}${m.qty > 1 ? `<span class="avg-qty">×${m.qty}</span>` : ''}</div>`).join('')}</div>`
-        : '<p class="ok-text small">✓ Hai già tutte le carte della lista media.</p>'}
-      <h3 class="group">Tue scelte fuori dalla lista media <span class="muted">${diff.extra.length}</span></h3>
-      <div class="rows">${diff.extra.map((c) => `<button class="card-row" data-cut="${esc(c.name)}"><span class="name ellipsis">${esc(displayName(c))}</span>
-        <span class="small muted">${pct(lookup(idx, c.name)) || '—'}</span></button>`).join('') || '<p class="empty">—</p>'}</div>`;
+      <div class="avbox glass">
+        <div class="avtop"><b>${have}</b><span>delle ${tot} carte della lista media</span></div>
+        <div class="avbar"><i style="width:${tot ? (have / tot) * 100 : 0}%"></i></div>
+        <div class="avsub">La lista che EDHREC costruisce con le carte più giocate da questo comandante.</div>
+        <button class="avbtn" data-a="fill">${room > 0 ? 'Completa su misura' : 'Rivedi su misura'}</button>
+      </div>
+      <div class="sh"><span class="st">Ti mancano</span><span class="sn">${miss}</span></div>
+      ${order.length ? order.map((t) => `
+        <div class="sh avh"><span class="st">${esc(TYPE_NAMES[t] || t)}</span><span class="sn">${groups[t].reduce((n, x) => n + x.m.qty, 0)}</span></div>
+        <div class="igrid">${groups[t].map(({ m, c }) => card2({ c, m: lookup(idx, c.name) }, m.qty > 1 ? `<span class="avq">×${m.qty}</span>` : '')).join('')}</div>`).join('')
+        : `<div class="gok glass">${ICON.check}Hai già tutte le carte della lista media.</div>`}
+      <div class="sh avx"><span class="st">Tue scelte fuori dalla lista</span><span class="sn">${diff.extra.length}</span></div>
+      <div class="panel">${diff.extra.length ? diff.extra.map((c) => deckRow(c, idx)).join('')
+        : '<div class="pnone">Tutte le tue carte sono nella lista media.</div>'}</div>`;
   };
 
   const draw = () => {
@@ -2437,7 +2470,10 @@ function renderIdeas(el, deck) {
         <button class="btn full" data-a="retry">Riprova</button>`;
       return;
     }
+    // Le strisce dei Consigli restano dov'erano (es. dopo "+" o "Forse"), poi i puntini si aggiornano.
+    const strips = Object.fromEntries([...el.querySelectorAll('.gstrip')].map((x) => [x.dataset.g, x.scrollLeft]));
     el.innerHTML = head() + (st.view === 'smart' ? drawSmart() : st.view === 'avg' ? drawAvg() : drawCards());
+    el.querySelectorAll('.gstrip').forEach((x) => { if (strips[x.dataset.g]) x.scrollLeft = strips[x.dataset.g]; });
     // Cambiata categoria: si torna al titolo se era già sopra lo schermo; l'entrata laterale si fa una volta sola.
     if (st.toHead && st.cards[`${st.sub}|${st.active}`]) {
       st.toHead = false;
@@ -2561,36 +2597,86 @@ function renderIdeas(el, deck) {
     }
     if (e.target.closest('[data-a="fill"]')) { openFill(); return; }
     const addBtn = e.target.closest('[data-add]');
-    if (addBtn) {
-      const card = findCard(addBtn.dataset.add);
-      const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
-      if (card && addCard(deck, card)) {
-        updateDeckHeader(deck);
-        toast(`Aggiunta: ${frontFace(card.name)}`, { label: 'Annulla', fn: () => {
-          const old = JSON.parse(snap);
-          deck.cards = old.cards;
-          deck.maybe = old.maybe;
-          store.touch(deck);
-          updateDeckHeader(deck);
-          draw();
-        } });
-        const tile = addBtn.closest('.icard');
-        if (tile && st.hideOwned) { tile.classList.add('gone'); setTimeout(draw, 260); } else draw();
-      }
+    if (addBtn) { addIdea(addBtn.dataset.add, addBtn.closest('.icard')); return; }
+    // Azioni dello swipe sulle righe del mazzo (tagli, scelte fuori dalla lista media).
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      const row = act.closest('.rwrap').querySelector('[data-name]');
+      quickAction(deck, 'card', row.dataset.name, act.dataset.act);
       return;
     }
-    // Swipe nell'ordine in cui le carte si vedono nella pagina; i comandanti simili scorrono tra loro.
-    // Le carte dei tagli sono del mazzo: se le togli, lo swipe le salta.
     const b = e.target.closest('[data-cut], [data-n]');
-    if (!b) return;
-    const strip = b.closest('.strip, .simrow');
-    const btns = [...(strip || el).querySelectorAll('[data-cut], [data-n]')].filter((x) => strip || !x.closest('.strip, .simrow'));
+    if (b) openAt(b);
+  };
+
+  // Apre la scheda della carta toccata, con lo swipe nell'ordine in cui le carte si vedono nella pagina;
+  // i comandanti simili e le carte di una funzione dei Consigli scorrono tra loro.
+  // Le carte dei tagli sono del mazzo: se le togli, lo swipe le salta. page: 'prints' = sulle stampe.
+  const openAt = (b, page) => {
+    const strip = b.closest('.gstrip, .simrow');
+    const btns = [...(strip || el).querySelectorAll('[data-cut], [data-n]')].filter((x) => strip || !x.closest('.gstrip, .simrow'));
     const items = btns.map((x) => (x.dataset.cut != null ? { cut: x.dataset.cut } : { n: x.dataset.n }));
     const get = (x) => (x.cut != null ? deck.cards.find((c) => c.name === x.cut) : findCard(x.n));
     const i = btns.indexOf(b);
     const c = get(items[i]);
-    if (c) openCard(c, { deck, fromSearch: true, nav: { items, i, get } });
+    if (c) openCard(c, { deck, page, fromSearch: true, nav: { items, i, get } });
   };
+
+  // Aggiunge una carta dei suggerimenti al mazzo, con "Annulla". tile = la carta da far sparire.
+  const addIdea = (name, tile) => {
+    const card = findCard(name);
+    const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
+    if (!card || !addCard(deck, card)) return;
+    updateDeckHeader(deck);
+    toast(`Aggiunta: ${frontFace(card.name)}`, { label: 'Annulla', fn: () => {
+      const old = JSON.parse(snap);
+      deck.cards = old.cards;
+      deck.maybe = old.maybe;
+      store.touch(deck);
+      updateDeckHeader(deck);
+      draw();
+    } });
+    if (tile && (st.hideOwned || st.view !== 'cards')) { tile.classList.add('gone'); setTimeout(draw, 260); } else draw();
+  };
+
+  // Pressione lunga su una carta di Idee: anteprima con Scheda, Forse, Aggiungi.
+  // Sulle righe del mazzo (tagli, scelte fuori dalla lista) la stessa anteprima del Mazzo.
+  const peekIdea = (item) => {
+    if (!item.matches('.icard')) { peekCard(deck, item, openAt); return; }
+    const btn = item.querySelector('[data-n]');
+    const card = btn && findCard(btn.dataset.n);
+    if (!card) return;
+    const has = owned(card.name);
+    const acts = [['card', 'card', 'Scheda']];
+    if (!has && !maybeHas(card.name)) acts.push(['maybe', 'bookmark', 'Forse']);
+    if (!has) acts.push(['add', 'plus', 'Aggiungi']);
+    showPeek(card, `${card.set_name || ''}${card.set_name ? ' · ' : ''}${euro(card.eur)}`, acts, (a) => {
+      if (a === 'card') openAt(btn);
+      else if (a === 'add') addIdea(card.name, item);
+      else if (a === 'maybe') {
+        const snap = JSON.stringify(deck.maybe);
+        addMaybe(deck, card);
+        toast(`In forse: ${frontFace(card.name)}`, { label: 'Annulla', fn: () => {
+          deck.maybe = JSON.parse(snap);
+          store.touch(deck);
+          draw();
+        } });
+        draw();
+      }
+    });
+  };
+  listGestures(el, deck, openAt, peekIdea);
+
+  // Puntini sotto le carte di una funzione: seguono lo scorrimento della striscia.
+  el.addEventListener('scroll', (e) => {
+    const s = e.target;
+    if (!s.classList?.contains('gstrip')) return;
+    const dots = s.nextElementSibling?.children;
+    if (!dots?.length) return;
+    const w = s.firstElementChild.offsetWidth + parseFloat(getComputedStyle(s).columnGap || 0);
+    const i = s.scrollLeft >= s.scrollWidth - s.clientWidth - 2 ? dots.length - 1 : Math.round(s.scrollLeft / w);
+    [...dots].forEach((d, k) => d.classList.toggle('on', k === i));
+  }, true);
   el.onchange = null;
 
   // Swipe orizzontale sulle carte: categoria successiva (verso sinistra) o precedente (verso destra).
