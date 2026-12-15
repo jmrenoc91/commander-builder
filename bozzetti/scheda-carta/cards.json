@@ -1,0 +1,126 @@
+[
+ {
+  "id": "a9738cda-adb1-47fb-9f4c-ecd930228c4d",
+  "oracle_id": "37108cd4-bbab-4ce3-9ed6-f60e8422e703",
+  "name": "Ragavan, Nimble Pilferer",
+  "lang": "en",
+  "printed_name": null,
+  "mana_cost": "{R}",
+  "cmc": 1,
+  "type_line": "Legendary Creature — Monkey Pirate",
+  "printed_type_line": null,
+  "oracle_text": "Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.\nDash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+  "printed_text": null,
+  "colors": [
+   "R"
+  ],
+  "color_identity": [
+   "R"
+  ],
+  "keywords": [
+   "Treasure",
+   "Dash"
+  ],
+  "produced_mana": [],
+  "legal": "legal",
+  "set": "mh2",
+  "set_name": "Modern Horizons 2",
+  "cn": "138",
+  "rarity": "mythic",
+  "released": "2021-06-18",
+  "img": "https://cards.scryfall.io/normal/front/a/9/a9738cda-adb1-47fb-9f4c-ecd930228c4d.jpg?1791803835",
+  "img_small": "https://cards.scryfall.io/small/front/a/9/a9738cda-adb1-47fb-9f4c-ecd930228c4d.jpg?1791803835",
+  "art": "https://cards.scryfall.io/art_crop/front/a/9/a9738cda-adb1-47fb-9f4c-ecd930228c4d.jpg?1791803835",
+  "illus": "a1c86e0c-da57-4905-b29a-940c73de37a6",
+  "img_back": null,
+  "hires": true,
+  "image_ok": true,
+  "eur": "34.58",
+  "eur_foil": "54.81",
+  "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=566480&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+  "scryfall": "https://scryfall.com/card/mh2/138/ragavan-nimble-pilferer?utm_source=api"
+ },
+ {
+  "id": "207128b3-2de3-495a-bf29-eec50c3bd752",
+  "oracle_id": "83cf1169-5853-4332-b897-7b17d72d76ab",
+  "name": "Twinflame",
+  "lang": "en",
+  "printed_name": null,
+  "mana_cost": "{1}{R}",
+  "cmc": 2,
+  "type_line": "Sorcery",
+  "printed_type_line": null,
+  "oracle_text": "Strive — This spell costs {2}{R} more to cast for each target beyond the first.\nChoose any number of target creatures you control. For each of them, create a token that's a copy of that creature, except it has haste. Exile those tokens at the beginning of the next end step.",
+  "printed_text": null,
+  "colors": [
+   "R"
+  ],
+  "color_identity": [
+   "R"
+  ],
+  "keywords": [
+   "Strive"
+  ],
+  "produced_mana": [],
+  "legal": "legal",
+  "set": "jou",
+  "set_name": "Journey into Nyx",
+  "cn": "115",
+  "rarity": "rare",
+  "released": "2014-05-02",
+  "img": "https://cards.scryfall.io/normal/front/2/0/207128b3-2de3-495a-bf29-eec50c3bd752.jpg?1783939418",
+  "img_small": "https://cards.scryfall.io/small/front/2/0/207128b3-2de3-495a-bf29-eec50c3bd752.jpg?1783939418",
+  "art": "https://cards.scryfall.io/art_crop/front/2/0/207128b3-2de3-495a-bf29-eec50c3bd752.jpg?1783939418",
+  "illus": "cc7ddbed-f5b2-4b97-990a-255a3f2a8f3d",
+  "img_back": null,
+  "hires": true,
+  "image_ok": true,
+  "eur": "1.82",
+  "eur_foil": "8.20",
+  "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=266630&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+  "scryfall": "https://scryfall.com/card/jou/115/twinflame?utm_source=api"
+ },
+ {
+  "id": "95c14c4d-6c16-4826-8d93-d89ad04aee09",
+  "oracle_id": "7514e401-7aa1-405d-9f7a-312b4e630cc2",
+  "name": "Etali, Primal Conqueror // Etali, Primal Sickness",
+  "lang": "en",
+  "printed_name": "Etali, Primal Conqueror // Etali, Primal Sickness",
+  "mana_cost": "{5}{R}{R}",
+  "cmc": 7,
+  "type_line": "Legendary Creature — Elder Dinosaur // Legendary Creature — Phyrexian Elder Dinosaur",
+  "printed_type_line": "Legendary Creature — Elder Dinosaur // Legendary Creature — Phyrexian Elder Dinosaur",
+  "oracle_text": "Trample\nWhen Etali enters, each player exiles cards from the top of their library until they exile a nonland card. You may cast any number of spells from among the nonland cards exiled this way without paying their mana costs.\n{9}{G/P}: Transform Etali. Activate only as a sorcery.\n—\nTrample, indestructible\nWhenever Etali deals combat damage to a player, they get that many poison counters. (A player with ten or more poison counters loses the game.)",
+  "printed_text": null,
+  "colors": [
+   "R"
+  ],
+  "color_identity": [
+   "G",
+   "R"
+  ],
+  "keywords": [
+   "Indestructible",
+   "Transform",
+   "Trample"
+  ],
+  "produced_mana": [],
+  "legal": "legal",
+  "set": "mom",
+  "set_name": "March of the Machine",
+  "cn": "137",
+  "rarity": "rare",
+  "released": "2023-04-21",
+  "img": "https://cards.scryfall.io/normal/front/9/5/95c14c4d-6c16-4826-8d93-d89ad04aee09.jpg?1783916997",
+  "img_small": "https://cards.scryfall.io/small/front/9/5/95c14c4d-6c16-4826-8d93-d89ad04aee09.jpg?1783916997",
+  "art": "https://cards.scryfall.io/art_crop/front/9/5/95c14c4d-6c16-4826-8d93-d89ad04aee09.jpg?1783916997",
+  "illus": "47b780f9-e4ae-4d5c-92a2-05984328b350",
+  "img_back": "https://cards.scryfall.io/normal/back/9/5/95c14c4d-6c16-4826-8d93-d89ad04aee09.jpg?1783916997",
+  "hires": true,
+  "image_ok": true,
+  "eur": "23.64",
+  "eur_foil": "28.47",
+  "cardmarket": "https://www.cardmarket.com/en/Magic/Products?idProduct=703459&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall",
+  "scryfall": "https://scryfall.com/card/mom/137/etali-primal-conqueror-etali-primal-sickness?utm_source=api"
+ }
+]
