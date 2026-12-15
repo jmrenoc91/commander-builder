@@ -172,6 +172,8 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v28:** fix: con una categoria di Idee vuota ("Hai già tutte queste carte.") o con poche carte lo swipe per cambiare categoria non partiva, perché valeva solo sulla griglia, alta quanto il contenuto. Ora vale da qualsiasi punto sotto il titolo della categoria (esclusi `.catbar` e `.catpop`; i comandanti simili stanno sopra e restano fuori).
 
+- **v29:** fix delle rimozioni riconosciute dal testo: Tinder Wall era tra le rimozioni per "deals 2 damage to target creature it's blocking". `RE.combatOnly` toglie dal testo i bersagli legati al combattimento della carta stessa ("target creature it's blocking / that's blocking it / blocking it / blocking or blocked by") prima dei controlli di rimozione. Su Scryfall cambiano 11 carte Commander (Tinder Wall, Flowstone Salamander, Godo's Irregulars, Goblin Javelineer, Goblin Snowman, Arc Spitter, Cromat, Urborg Panther, Sisters of Stone Death, Steadfast Armasaur). Scelta di Rabbit: le magie "target creature that blocked this turn" (Sizzling Barrage, You Cannot Pass!, Time to Reflect) restano rimozioni.
+
 - **v25:** testo delle carte senza traduzione su Scryfall:
   - verificato su tutte le stampe IT dal 2024: solo Edge of Eternities (EOE, 300 su 316) e EOE Commander (EOC, 162 su 167) hanno su Scryfall il testo italiano in inglese, e spesso niente tipo italiano. Per le ristampe basta il ripiego della v13; le carte nuove di quei set non hanno nessun testo italiano. Gatherer e MTGJSON non sono usabili dall'app; scartata la traduzione automatica;
   - `pickItalian` mette `printed_text: null` e `textEn: true` quando nessuna stampa ha il testo italiano: la scheda mostra l'oracle inglese (aggiornato, con il trattino giusto) e la nota "Testo in inglese: Scryfall non ha ancora la traduzione…" in fondo al riquadro del testo (`.sc-tnote`, bozzetto approvato);
@@ -186,7 +188,6 @@ Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispa
 
 ## Idee non ancora fatte
 
-- Riconoscimento delle funzioni: Tinder Wall risulta tra le rimozioni (falso positivo della regex sul testo, notato col bozzetto v27). Da guardare.
 - Finestra di Completa su misura (obiettivi e anteprima) nello stile nuovo.
 
 - Vista "Pile" della lista (carte impilate per tipo, 2 colonne): rimandata da Rabbit, prima serve un bozzetto.

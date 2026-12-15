@@ -269,6 +269,10 @@ const RE = {
   fight: /fights? (target|another target|up to one target|one target)/,
   tutor: /search your (library|library and graveyard|library and\/or graveyard) for (a|an|up to \w+|any number of|two|three)? ?(card|cards|creature|instant|sorcery|artifact|enchantment|planeswalker|legendary|equipment|aura|noncreature|nonland|historic|card named|creature card|card with)/,
   counter: /counter (up to one )?target ([a-z-]+ ){0,3}(spell|ability)|counter (all|each) (other )?spells?/,
+  // Bersaglio legato al combattimento della carta stessa (Tinder Wall, Flowstone Salamander, Cromat):
+  // colpisce solo chi la blocca o chi sta bloccando, quindi non è una rimozione.
+  // Le magie "target creature that blocked this turn" (Sizzling Barrage) restano rimozioni.
+  combatOnly: /target creature (it['’]s blocking|that['’]s blocking|blocking it|blocking or blocked by)[^.]*/g,
 };
 
 // Restituisce le chiavi di CONFIG.CATEGORIES che la carta svolge (anche più di una).
@@ -292,12 +296,14 @@ export function functionsOf(card) {
 
   if (RE.draw.test(t) || RE.impulse.test(t)) out.push('draw');
 
-  // Rimozione mirata: non conta se il bersaglio è "che controlli" (es. lampeggiare le proprie creature).
-  const kills = [...t.matchAll(RE.targetedKill)].some((m) => {
-    const rest = t.slice(m.index + m[0].length, m.index + m[0].length + 30);
+  // Rimozione mirata: non conta se il bersaglio è "che controlli" (es. lampeggiare le proprie creature)
+  // né se è solo la creatura che blocca o è bloccata da questa (testo tolto in tr).
+  const tr = t.replace(RE.combatOnly, 'combat creature');
+  const kills = [...tr.matchAll(RE.targetedKill)].some((m) => {
+    const rest = tr.slice(m.index + m[0].length, m.index + m[0].length + 30);
     return !/^ you control|^ card/.test(rest);
   });
-  if (kills || RE.damage.test(t) || RE.bounce.test(t) || RE.shuffleIn.test(t) || RE.shrink.test(t) || RE.fight.test(t)) {
+  if (kills || RE.damage.test(tr) || RE.bounce.test(tr) || RE.shuffleIn.test(tr) || RE.shrink.test(tr) || RE.fight.test(tr)) {
     if (!land || kills) out.push('removal');
   }
 

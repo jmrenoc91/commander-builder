@@ -291,6 +291,13 @@ test('funzioni riconosciute dal testo delle carte', () => {
    [C('Exploration','Enchantment','You may play an additional land on each of your turns.'), ['ramp']],
    [C('Ancient Grudge','Instant','Destroy target artifact.\nFlashback {G}'), ['removal']],
    [C('Domri, Anarch of Bolas','Legendary Planeswalker — Domri','+1: Add {R} or {G}. Creature spells you cast this turn can\'t be countered.\n+1: Creatures you control get +1/+0 until end of turn.\n−2: Target creature you control fights target creature you don\'t control.'), ['ramp','removal']],
+   // Bersagli legati al combattimento: non sono rimozioni (le magie "that blocked this turn" sì).
+   [C('Tinder Wall','Creature — Plant Wall','Defender\nSacrifice this creature: Add {R}{R}.\n{R}, Sacrifice this creature: It deals 2 damage to target creature it\'s blocking.'), ['ramp']],
+   [C('Flowstone Salamander','Creature — Salamander','{R}: This creature deals 1 damage to target creature blocking it.'), []],
+   [C('Cromat','Legendary Creature — Illusion','{W}{B}: Destroy target creature blocking or blocked by Cromat.\n{B}{G}: Regenerate Cromat.'), []],
+   [C('Arc Spitter','Artifact — Equipment','Equipped creature has "{1}: This creature deals 1 damage to target creature that\'s blocking it."'), []],
+   [C('Sizzling Barrage','Instant','Sizzling Barrage deals 4 damage to target creature that blocked this turn.'), ['removal']],
+   [C('You Cannot Pass!','Instant','Destroy target creature that blocked or was blocked by a legendary creature this turn.'), ['removal']],
   ];
   for (const [c, exp] of cases) assert.deepEqual(functionsOf(c).sort(), [...exp].sort(), c.name);
 });
