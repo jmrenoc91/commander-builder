@@ -97,6 +97,18 @@ await pg.evaluate(async ({ page }) => {
     </div>`;
   };
 
+  const tile = ({ m, c }, i) => {
+    const syn = m.synergy ?? 0;
+    return `<div class="icard" style="--d:${i * 30}ms">
+      <button class="iimg"><img src="${esc(c.img)}" alt="">${maybe.has(c.name) ? `<span class="imb">${I.bookmark}</span>` : ''}</button>
+      <div class="iinfo">
+        <span class="inum"><b>${m.inclusion}%</b>${syn ? `<span class="${syn > 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : '−'}${Math.abs(syn)}</span>` : ''}</span>
+        <span class="ipr">${eur(c.eur)}</span>
+        <button class="addb" aria-label="Aggiungi">${I.plus}</button>
+      </div>
+    </div>`;
+  };
+
   const lists = page.lists.map((l, i) => {
     const left = i === 3 ? rows.length : l.cards.filter((x) => !owned.has(x.name)).length;
     return `<button class="ichip ${i === 3 ? 'on' : ''}">${esc(l.title)}<span>${left}</span></button>`;
@@ -121,7 +133,7 @@ await pg.evaluate(async ({ page }) => {
 
     <div class="lsec">
       <div class="sh"><span class="st">Creature</span><span class="sn">${rows.length}</span><span class="grow"></span><span class="stot">non nel mazzo</span></div>
-      <div class="panel">${rows.map(row).join('')}</div>
+      <div class="igrid">${rows.map(tile).join('')}</div>
     </div>`;
 
   // Pannello Vista della scheda Idee (aperto solo per la seconda foto).
@@ -133,9 +145,9 @@ await pg.evaluate(async ({ page }) => {
       <div class="vp">
         <div class="vp-row"><span>Versione</span><button class="ipick">Tutti i mazzi (18.016)${I.chev}</button></div>
         <div class="vp-row"><span>Ordina</span>${seg([['inc', 'Più giocate'], ['syn', 'Sinergia'], ['price', 'Prezzo']], 'inc')}</div>
-        <div class="vp-row"><span>Mostra</span>${seg([['list', 'Lista'], ['grid', 'Immagini']], 'list')}</div>
+        <div class="vp-row"><span>Mostra</span>${seg([['grid', 'Immagini'], ['list', 'Lista']], 'grid')}</div>
         <div class="vp-row"><span>Nascondi quelle già nel mazzo</span><button class="switch on"><i></i></button></div>
-        <p class="vp-note"><b>Percentuale</b>: mazzi su EDHREC con questo comandante che giocano la carta.<br><b>Sinergia</b>: quanto è più giocata con lui rispetto agli altri mazzi dei suoi colori.</p>
+        <p class="vp-note">Sotto ogni carta: <b>60%</b> = mazzi su EDHREC con questo comandante che la giocano; <b class="pos">+53</b> = sinergia, quanto è più giocata con lui rispetto agli altri mazzi dei suoi colori.</p>
       </div>`;
     sheet.classList.add('open');
   };
@@ -147,11 +159,16 @@ await pg.waitForTimeout(800);
 const y1 = await pg.evaluate(() => document.querySelector('#tab').getBoundingClientRect().top + scrollY - 130);
 await pg.evaluate((y) => scrollTo(0, y), y1);
 await pg.waitForTimeout(600);
-await pg.screenshot({ path: dir + '1-lista.png' });
-await pg.evaluate((y) => scrollTo(0, y + 700), y1);
-await pg.waitForTimeout(600);
-await pg.screenshot({ path: dir + '2-lista-giu.png' });
+for (const [cols, name] of [[3, 'a-3col'], [2, 'b-2col']]) {
+  await pg.evaluate((n) => document.querySelector('.igrid').style.setProperty('--cols', n), cols);
+  await pg.evaluate((y) => scrollTo(0, y), y1);
+  await pg.waitForTimeout(800);
+  await pg.screenshot({ path: `${dir}4${name}.png` });
+  await pg.evaluate((y) => scrollTo(0, y + 700), y1);
+  await pg.waitForTimeout(800);
+  await pg.screenshot({ path: `${dir}4${name}-giu.png` });
+}
 await pg.evaluate(() => window.__vista());
 await pg.waitForTimeout(700);
-await pg.screenshot({ path: dir + '3-vista.png' });
+await pg.screenshot({ path: dir + '5-vista.png' });
 await b.close();
