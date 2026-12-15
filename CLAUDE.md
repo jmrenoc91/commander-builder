@@ -45,7 +45,10 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 - **Testata del mazzo** (v19, su tutte le schede): arte del comandante con parallasse e la stessa arte sfocata dietro tutta la pagina (`.ambient`); barra in alto trasparente che scorrendo diventa scura con nome e "100/100 · prezzo"; pips, nome del mazzo in Cinzel (toccandolo si rinomina), carte e valore con conteggio animato; carta del comandante in 3D (giroscopio e dito, riflesso foil, alone che respira; due carte con i partner; toccandola si apre la scheda). Riquadro di vetro con curva di mana a barre impilate per colore della carta (`colorCurve`) e anelli Terre/Rocce/Ramp/Pescate/Rimozioni/Wipe pieni fino al minimo della fascia, gialli se sotto (terre: `LANDS_RANGE`); toccando un anello si apre la lista per funzione su quella sezione. Colori del mazzo in `--c1`/`--c2` (`deckTint`). Schede a pillola ferme in alto con indicatore che scivola. Entrata animata solo all'apertura del mazzo (classi `intro`/`in`), niente animazioni con `prefers-reduced-motion`. Il riquadro non c'è se il mazzo non ha carte.
 - **Mazzo:**
   - barra con "Filtra nel mazzo" (nomi EN e IT, `matchWords`, nasconde righe e sezioni senza ridisegnare), mano di prova e pannello Vista (Lingua, Lista/Immagini, Per tipo/Per funzione, Ordina Costo/Nome/Prezzo = impostazione `sort`, interruttore Sezione Forse = `showMaybe`);
-  - lista o immagini, nomi EN/IT, raggruppamento per tipo o per funzione, sezione "Forse", mano di prova;
+  - sezioni (v20) con titolo in Cinzel, conteggio, ventaglio delle 3 carte più care, totale € (`sectionSummary`) e freccia per richiudere; le sezioni chiuse restano chiuse (impostazione `closed`, chiavi `type:Creature`, `func:draw`, `type:maybe`…), con il filtro attivo si riaprono; toccando un anello la sezione si apre;
+  - righe (v20, `.crow`): art crop a destra che sfuma, linea del colore dell'identità a sinistra (`edgeColor`), nome (faccia davanti, `frontFace`) con "N×" se più copie, sottotipo (`subtypeOf`, il tipo se non c'è), costo di mana e prezzo in etichetta con "F" se foil; Forse più trasparente;
+  - vista Immagini (v20, `.grid3`): 3 colonne, immagine `normal`, angoli veri della carta, bollino quantità nei colori del mazzo, prezzo sotto;
+  - nomi EN/IT, raggruppamento per tipo o per funzione, sezione "Forse", mano di prova;
   - Cerca: filtri solo comandanti / colori del comandante / legali, ordinamento per popolarità EDHREC, ricerca anche col nome italiano;
   - Idee (EDHREC), tre viste:
     - Carte: liste per categoria con inclusione e sinergia, versione budget/costosa/per tema, ordinamento per popolarità/sinergia/prezzo;
@@ -137,18 +140,15 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - `.deckpage` ha `overflow-x: clip`: l'alone della carta sporgeva di 3px a destra e sul telefono la pagina si allargava (pannello Vista tagliato);
   - le righe della lista sono ancora quelle vecchie: cambiano nella v20.
 
-## Lavoro in corso: nuovo aspetto della scheda Mazzo (v20–v21)
+- **v20:** nuove sezioni, righe e vista Immagini della scheda Mazzo (dal bozzetto 4): vedi "Funzioni presenti". Righe e carte arrivano in cascata nell'entrata. Il bozzetto 1 della griglia non era salvato: fatta dalla descrizione. I sottotipi restano in inglese anche in modalità IT. Le art crop delle righe passano dalla cache immagini del service worker (max 400).
 
-Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`): è il riferimento per il resto. La cartella non fa parte dell'app.
+## Lavoro in corso: nuovo aspetto della scheda Mazzo (v21)
+
+Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`): è il riferimento per il resto (in `mock4.css` ci sono già `.acts`, `.rwrap.swiped`, `.peek`, `.pk-*`). La cartella non fa parte dell'app.
 
 Regole di stile chieste da Rabbit: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni).
 
-**v19 fatta** (testata, riquadro, schede, barra Filtra, pannello Vista, caratteri).
-
-**v20, sezioni e righe:**
-- Sezioni: titolo in Cinzel, conteggio in pastiglia, ventaglio delle 3 carte più care, totale €, freccia per richiudere.
-- Righe (64px) in pannelli arrotondati: art crop sulla destra che sfuma verso il nome, linea del colore della carta a sinistra, nome + sottotipo, a destra costo di mana sopra e prezzo in etichetta scura; quantità "10×" solo se > 1; righe in cascata nell'entrata.
-- Vista Immagini (griglia 3 colonne, carte con angoli arrotondati veri, prezzo sotto, bollino quantità) dal bozzetto 1.
+**v19 e v20 fatte** (testata, riquadro, schede, barra Filtra, pannello Vista, caratteri; sezioni, righe, vista Immagini).
 
 **v21, gesti:**
 - Swipe a sinistra su una riga: Copia (+1), Forse, Togli. Da non confondere con lo swipe tra le carte nella scheda aperta.

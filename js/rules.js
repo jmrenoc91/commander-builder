@@ -368,3 +368,23 @@ export function matchWords(texts, q) {
   const hay = texts.filter(Boolean).join(' ').toLowerCase();
   return words.every((w) => hay.includes(w));
 }
+
+// ---------- v20: righe e sezioni della lista ----------
+// Solo la faccia davanti delle carte bifronti: "Birgi, God of Storytelling // Harnfel" -> "Birgi, God of Storytelling".
+export const frontFace = (s) => String(s || '').split(' // ')[0];
+
+// Riga sotto il nome: il sottotipo ("Elf Druid"), o il tipo se non ce l'ha ("Artifact").
+export function subtypeOf(card) {
+  const t = frontFace(card.type_line);
+  const i = t.indexOf('—');
+  return (i >= 0 ? t.slice(i + 1) : t).trim();
+}
+
+// Riepilogo della sezione: copie, valore (prezzo × copie) e le 3 carte più care (per il ventaglio).
+export function sectionSummary(list) {
+  let count = 0;
+  let total = 0;
+  list.forEach((c) => { const q = c.qty || 1; count += q; total += cardPrice(c) * q; });
+  const top = [...list].filter((c) => cardPrice(c) > 0).sort((a, b) => cardPrice(b) - cardPrice(a)).slice(0, 3);
+  return { count, total, top };
+}

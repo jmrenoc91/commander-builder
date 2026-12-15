@@ -1,6 +1,6 @@
 // Service worker: l'app si apre anche offline; le immagini delle carte restano in cache.
 // Cambiare VERSION a ogni rilascio per far scaricare i file nuovi.
-const VERSION = 'v19';
+const VERSION = 'v20';
 const SHELL = `cb-shell-${VERSION}`;
 const IMAGES = 'cb-images';
 const IMAGE_MAX = 400;

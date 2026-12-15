@@ -5,7 +5,7 @@ import * as store from './store.js';
 import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
-  filterPrints, artGroups, colorCurve, deckTint, matchWords,
+  filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import {
@@ -331,6 +331,7 @@ const ICON = {
   sliders: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
   hand: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="8" height="12" rx="1.5" transform="rotate(-12 7.5 12)"/><rect x="12" y="5" width="8" height="12" rx="1.5" transform="rotate(10 16 11)"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>',
 };
 
 // L'entrata animata parte solo quando si apre un mazzo, non quando si ridisegna (quantità, schede...).
@@ -765,6 +766,14 @@ async function ensureItalianNames(deck) {
 const catsOf = (c) => (Array.isArray(c.catsManual) ? c.catsManual : functionsOf(c));
 const CAT_LABEL = Object.fromEntries(CONFIG.CATEGORIES.map((c) => [c.key, c.label]));
 
+// Linea a sinistra della riga: colore dell'identità della carta, sfumato se ne ha più di uno.
+const EDGE = { W: '#e9e0c2', U: '#4a90d9', B: '#8a7a8f', R: '#e0603a', G: '#3fa66b' };
+function edgeColor(c) {
+  const ci = (c.color_identity || []).filter((x) => EDGE[x]);
+  if (!ci.length) return '#8f96a6';
+  return ci.length === 1 ? EDGE[ci[0]] : `linear-gradient(${ci.map((x) => EDGE[x]).join(',')})`;
+}
+
 // Testo del filtro della lista, per mazzo: resta quando la lista si ridisegna.
 const listFilter = new Map();
 const SORTS_LIST = [['cost', 'Costo'], ['name', 'Nome'], ['price', 'Prezzo']];
@@ -801,23 +810,39 @@ function renderList(el, deck) {
 
   // data-q: nomi inglese e italiano, per il filtro.
   const q = (c) => esc([c.name, store.getItalianName(c.oracle_id)].filter(Boolean).join(' ').toLowerCase());
-  const row = (c, kind) => view === 'grid'
-    ? `<button class="grid-card ${kind === 'maybe' ? 'dim' : ''}" data-name="${esc(c.name)}" data-kind="${kind}" data-q="${q(c)}">
-        <img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(displayName(c))}">
-        ${kind === 'card' && c.qty > 1 ? `<span class="qty-badge">${c.qty}</span>` : ''}
-        <span class="price-tag">${euro(cardPrice(c) || null)}</span>
+  const attrs = (c, kind, i) => `data-name="${esc(c.name)}" data-kind="${kind}" data-q="${q(c)}" style="--d:${Math.min(i, 12) * 40}ms"`;
+  const price = (c) => `${c.foil ? '<span class="foil">F</span>' : ''}${euro(cardPrice(c) || null)}`;
+  const row = (c, kind, i) => view === 'grid'
+    ? `<button class="gcard ${kind === 'maybe' ? 'dim' : ''}" ${attrs(c, kind, i)}>
+        <span class="gimg"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(displayName(c))}">
+          ${kind === 'card' && c.qty > 1 ? `<span class="gqty">${c.qty}</span>` : ''}</span>
+        <span class="gpr">${price(c)}</span>
       </button>`
-    : `<button class="card-row ${kind === 'maybe' ? 'dim' : ''}" data-name="${esc(c.name)}" data-kind="${kind}" data-q="${q(c)}">
-        <span class="qty">${kind === 'cmd' ? '★' : kind === 'maybe' ? '?' : c.qty}</span>
-        <span class="name ellipsis">${esc(displayName(c))}${c.foil ? ' <span class="foil">F</span>' : ''}</span>
-        <span class="cost">${manaHtml(c.mana_cost)}</span>
-        <span class="price">${euro(cardPrice(c) || null)}</span>
+    : `<button class="crow ${kind === 'maybe' ? 'dim' : ''}" ${attrs(c, kind, i)}>
+        ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}
+        <i class="edge" style="background:${edgeColor(c)}"></i>
+        <span class="mid">
+          <span class="nm">${kind === 'card' && c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span>
+          <span class="sub">${esc(subtypeOf(c))}</span>
+        </span>
+        <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span><span class="pr">${price(c)}</span></span>
       </button>`;
 
-  const section = (title, list, kind, note = '', key = '') => {
-    const n = kind === 'card' ? list.reduce((a, c) => a + c.qty, 0) : list.length;
-    return `<div class="lsec" ${key ? `id="g-${key}"` : ''}><h3 class="group">${title} <span class="muted">${n}</span>${note}</h3>
-      <div class="${view === 'grid' ? 'grid' : 'rows'}">${list.map((c) => row(c, kind)).join('')}</div></div>`;
+  // Sezioni richiudibili: quelle chiuse restano chiuse (impostazione "closed", chiave raggruppamento:sezione).
+  const closed = new Set(store.getSetting('closed') || []);
+  const section = (title, list, kind, { key = '', note = '', summary = true } = {}) => {
+    const sum = sectionSummary(list);
+    const skey = `${byFunc ? 'func' : 'type'}:${key || kind}`;
+    return `<div class="lsec ${closed.has(skey) ? 'closed' : ''}" ${key ? `id="g-${key}"` : ''}>
+      <button class="sh" data-toggle="${esc(skey)}" aria-expanded="${!closed.has(skey)}">
+        <span class="st">${title}</span><span class="sn">${kind === 'card' ? sum.count : list.length}</span>${note}
+        <span class="grow"></span>
+        ${summary && sum.top.length ? `<span class="fan">${[...sum.top].reverse().map((c) => `<img src="${esc(c.img_small || c.img)}" alt="">`).join('')}</span>` : ''}
+        ${summary ? `<span class="stot">${euro(sum.total)}</span>` : ''}
+        <span class="chev">${ICON.chev}</span>
+      </button>
+      <div class="${view === 'grid' ? 'grid3' : 'panel'}">${list.map((c, i) => row(c, kind, i)).join('')}</div>
+    </div>`;
   };
 
   const filter = listFilter.get(deck.id) || '';
@@ -832,10 +857,10 @@ function renderList(el, deck) {
       <button class="tb glass" data-a="view" aria-label="Vista">${ICON.sliders}</button>
     </div>
     ${byFunc ? '<p class="muted small">Una carta può stare in più gruppi. Le funzioni sono riconosciute dal testo della carta: correggile dalla sua scheda se serve.</p>' : ''}
-    ${deck.commanders.length ? section(deck.commanders.length > 1 ? 'Comandanti' : 'Comandante', deck.commanders, 'cmd')
+    ${deck.commanders.length ? section(deck.commanders.length > 1 ? 'Comandanti' : 'Comandante', deck.commanders, 'cmd', { summary: false })
       : `<p class="empty">Nessun comandante. <a href="#/deck/${deck.id}/search">Cercane uno</a>.</p>`}
-    ${order.filter((t) => groups[t]).map((t) => section(titles[t], groups[t].sort(cmp), 'card', '', t)).join('')}
-    ${showMaybe && deck.maybe.length ? section('Forse', [...deck.maybe].sort(cmp), 'maybe', ' <span class="muted small">· fuori dalle 100</span>') : ''}
+    ${order.filter((t) => groups[t]).map((t) => section(titles[t], groups[t].sort(cmp), 'card', { key: t })).join('')}
+    ${showMaybe && deck.maybe.length ? section('Forse', [...deck.maybe].sort(cmp), 'maybe', { note: '<span class="snote">fuori dalle 100</span>' }) : ''}
     <p class="empty" id="lf-none" hidden>Nessuna carta con questo nome.</p>`;
 
   // Filtro: nasconde righe e sezioni senza ridisegnare, così la tastiera resta aperta.
@@ -844,6 +869,7 @@ function renderList(el, deck) {
     const v = input.value;
     listFilter.set(deck.id, v);
     $('[data-a="clear"]', el).hidden = !v;
+    el.classList.toggle('filtering', !!v.trim());
     let any = false;
     el.querySelectorAll('.lsec').forEach((sec) => {
       let n = 0;
@@ -861,13 +887,28 @@ function renderList(el, deck) {
     if (a === 'clear') { e.preventDefault(); input.value = ''; applyFilter(); return; }
     if (a === 'test') { playtest(deck); return; }
     if (a === 'view') { viewPanel(deck); return; }
+    const t = e.target.closest('[data-toggle]');
+    if (t) {
+      // Apre/chiude la sezione senza ridisegnare.
+      const sec = t.closest('.lsec');
+      const isClosed = sec.classList.toggle('closed');
+      t.setAttribute('aria-expanded', !isClosed);
+      const set = new Set(store.getSetting('closed') || []);
+      if (isClosed) set.add(t.dataset.toggle); else set.delete(t.dataset.toggle);
+      store.setSetting('closed', [...set]);
+      return;
+    }
     const b = e.target.closest('[data-name]');
     if (!b) return;
     const list = { cmd: deck.commanders, card: deck.cards, maybe: deck.maybe }[b.dataset.kind];
     const card = list.find((c) => c.name === b.dataset.name);
     // Le carte nell'ordine in cui si vedono (con i doppioni della vista per funzione, senza quelle
     // nascoste dal filtro): servono allo swipe.
-    const btns = [...el.querySelectorAll('[data-name]')].filter((x) => !x.hidden && !x.closest('.lsec')?.hidden);
+    const filtering = el.classList.contains('filtering');
+    const btns = [...el.querySelectorAll('[data-name]')].filter((x) => {
+      const sec = x.closest('.lsec');
+      return !x.hidden && !sec?.hidden && (filtering || !sec?.classList.contains('closed'));
+    });
     // Si ritrovano per nome nel mazzo: quelle tolte nel frattempo si saltano.
     const get = (n) => deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n)
       || deck.maybe.find((c) => c.name === n);
@@ -878,6 +919,7 @@ function renderList(el, deck) {
   if (listScrollTo) {
     const sec = $(`#g-${listScrollTo}`, el);
     listScrollTo = null;
+    if (sec?.classList.contains('closed')) $('[data-toggle]', sec).click();
     if (sec) requestAnimationFrame(() => window.scrollTo({ top: sec.getBoundingClientRect().top + window.scrollY - stickyBottom() - 14, behavior: 'smooth' }));
   }
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -589,4 +589,22 @@ test('matchWords: tutte le parole, in inglese o in italiano', () => {
   assert.ok(matchWords(['Sol Ring', 'Anello del Sole'], 'sol ring'));
   assert.ok(!matchWords(['Sol Ring'], 'sol forest'));
   assert.ok(matchWords(['Sol Ring'], '  '));
+});
+
+test('frontFace e subtypeOf: faccia davanti, sottotipo o tipo', () => {
+  assert.equal(frontFace('Birgi, God of Storytelling // Harnfel, Horn of Bounty'), 'Birgi, God of Storytelling');
+  assert.equal(frontFace(null), '');
+  assert.equal(subtypeOf({ type_line: 'Creature — Elf Druid' }), 'Elf Druid');
+  assert.equal(subtypeOf({ type_line: 'Artifact' }), 'Artifact');
+  assert.equal(subtypeOf({ type_line: 'Legendary Creature — God // Legendary Artifact' }), 'God');
+});
+
+test('sectionSummary: copie, valore e le 3 più care', () => {
+  const s = sectionSummary([
+    card({ name: 'A', eur: '1.00', qty: 2 }), card({ name: 'B', eur: '10.00' }), card({ name: 'C', eur: null }),
+    card({ name: 'D', eur: '5.00' }), card({ name: 'E', eur: '3.00' }),
+  ]);
+  assert.equal(s.count, 6);
+  assert.equal(s.total, 20);
+  assert.deepEqual(s.top.map((c) => c.name), ['B', 'D', 'E']);
 });
