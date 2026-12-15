@@ -51,6 +51,7 @@ let sheetOpen = false;
 function openSheet(html, keepScroll = false) {
   const body = $('.sheet-body', sheetEl);
   sheetSwipe = null; // chi vuole lo swipe (la scheda carta) lo reimposta dopo
+  sheetEl.classList.remove('cardmode', 'sc-solid'); // la scheda carta rimette il suo aspetto dopo
   body.style.transform = '';
   const y = body.scrollTop;
   body.innerHTML = html;
@@ -124,6 +125,10 @@ let sheetSwipe = null;
   body.addEventListener('touchcancel', end);
 }
 sheetEl.addEventListener('click', (e) => { if (e.target === sheetEl || e.target.closest('[data-close]')) closeSheet(); });
+// Scheda carta: scorrendo, la barra in alto diventa scura e il contenuto non ci passa sotto.
+$('.sheet-body', sheetEl).addEventListener('scroll', (e) => {
+  sheetEl.classList.toggle('sc-solid', sheetEl.classList.contains('cardmode') && e.target.scrollTop > 8);
+}, { passive: true });
 
 // ---------- finestre di dialogo ----------
 const dlg = $('#dialog');
@@ -347,6 +352,11 @@ const ICON = {
   intoDeck: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M12 9v6M9 12h6"/></svg>',
   card: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="11" height="15" rx="2"/><path d="M9 8h4M9 11h4"/></svg>',
   layers: '<svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg>',
+  fwd: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  crown: '<svg viewBox="0 0 24 24"><path d="M4 18h16M5 15L4 7l5 4 3-6 3 6 5-4-1 8z"/></svg>',
+  ext: '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8"/><path d="M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4"/></svg>',
+  flip: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/></svg>',
 };
 
 // L'entrata animata parte solo quando si apre un mazzo, non quando si ridisegna (quantità, schede...).
@@ -579,7 +589,8 @@ const heroTilt = (() => {
   };
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.addEventListener('deviceorientation', (e) => {
-    if (finger || e.beta == null || reduce() || !$('.card3d') || window.scrollY > 500) return;
+    // Con la scheda carta aperta si inclina la carta della scheda, anche se la pagina sotto è scorsa.
+    if (finger || e.beta == null || reduce() || !$('.card3d') || (!sheetOpen && window.scrollY > 500)) return;
     // La prima lettura è la posizione "dritta": si inclina rispetto a come si tiene il telefono.
     if (!base) base = { b: e.beta, g: e.gamma };
     base.b += (e.beta - base.b) * 0.01; // la posizione di riposo segue piano la mano
@@ -587,7 +598,7 @@ const heroTilt = (() => {
     set(-(e.beta - base.b) * 0.6, (e.gamma - base.g) * 0.8);
   });
   const fromTouch = (e) => {
-    const card = e.target.closest?.('.cardwrap');
+    const card = e.target.closest?.('.cardwrap, .sc-card');
     if (!card || reduce()) return;
     const r = card.getBoundingClientRect();
     const t = e.touches[0];
@@ -1423,75 +1434,92 @@ function openCard(card, ctx = {}) {
     const img = itHi ? (s.face && itHi[3]) || itHi[2] : (s.face && sh.img_back) || sh.img;
     const otherIt = useIt && !itHi && (s.it.itHi || []).length > 0;
     const imgNote = !useIt || itHi ? ''
-      : `Immagine in inglese: ${itLow ? 'la scansione italiana di questa stampa è sfocata' : 'questa stampa non è uscita in italiano'}.${otherIt ? ' Le stampe con IT in "Stampe e artwork" hanno l\'immagine italiana.' : ''}`;
+      : `Immagine in inglese: ${itLow ? 'la scansione italiana di questa stampa è sfocata' : 'questa stampa non è uscita in italiano'}.${otherIt ? ` Le stampe con l'etichetta IT (in "${owned() ? 'Cambia stampa' : 'Vedi stampe'}") hanno l'immagine italiana.` : ''}`;
     const entry = inDeck();
-    const legal = sh.legal === 'legal';
+    const maybe = !entry && inMaybe();
+    const cmd = isCmd();
+    const canCmd = deck && !cmd && (canBeCommander(sh) || (deck.commanders.length === 1 && pairAllowed(deck.commanders[0], sh)));
+    const year = (sh.released || '').slice(0, 4);
+    const legalTag = sh.legal === 'legal' ? `<span class="sc-tag ok">${ICON.check}Legale in Commander</span>`
+      : `<span class="sc-tag bad">${sh.legal === 'banned' ? 'Bandita' : 'Non legale'} in Commander</span>`;
 
-    let actions = '';
+    // Barra fissa in fondo: le azioni restano sempre sotto il pollice.
+    const ia = (a, ic, label, cls = '') => `<button class="sc-ia ${cls}" data-a="${a}">${ICON[ic]}<span>${label}</span></button>`;
+    let bar = '';
     if (deck) {
-      if (isCmd()) {
-        actions = `<button class="btn full" data-a="uncmd">Togli dai comandanti</button>`;
+      if (cmd) {
+        bar = `<button class="sc-main danger" data-a="uncmd">${ICON.trash}Togli dai comandanti</button>`;
       } else if (entry) {
-        actions = `
-          <div class="row gap">
-            <div class="stepper">
-              <button data-a="minus">−</button><span>${entry.qty}</span><button data-a="plus" ${entry.qty >= maxCopies(entry) ? 'disabled' : ''}>+</button>
-            </div>
-            <label class="check grow"><input type="checkbox" data-a="foil" ${entry.foil ? 'checked' : ''}> Foil</label>
+        bar = `
+          <div class="sc-step">
+            <button data-a="minus" aria-label="Una copia in meno">${ICON.minus}</button><b>${entry.qty}</b>
+            <button data-a="plus" aria-label="Una copia in più" ${entry.qty >= maxCopies(entry) ? 'disabled' : ''}>${ICON.plus}</button>
           </div>
-          <button class="btn full" data-a="maybe">Sposta in "forse"</button>
-          ${canBeCommander(sh) ? '<button class="btn full" data-a="cmd">Imposta come comandante</button>' : ''}`;
-      } else if (inMaybe()) {
-        actions = `
-          <p class="muted small">Nella lista "forse": non conta nelle 100.</p>
-          <button class="btn primary full" data-a="add">Sposta nel mazzo</button>
-          <button class="btn full" data-a="unmaybe">Togli da "forse"</button>`;
+          ${ia('maybe', 'bookmark', 'Forse')}
+          ${canCmd ? ia('cmd', 'crown', 'Comandante') : ''}
+          ${ia('remove', 'trash', 'Togli', 'danger')}`;
+      } else if (maybe) {
+        bar = `<button class="sc-main" data-a="add">${ICON.intoDeck}Sposta nel mazzo</button>${ia('unmaybe', 'trash', 'Togli', 'danger')}`;
       } else {
-        actions = `
-          <button class="btn primary full" data-a="add">Aggiungi al mazzo</button>
-          <button class="btn full" data-a="maybe">Aggiungi a "forse"</button>
-          ${canBeCommander(sh) || (deck.commanders.length === 1 && pairAllowed(deck.commanders[0], sh)) ? '<button class="btn full" data-a="cmd">Imposta come comandante</button>' : ''}`;
+        bar = `<button class="sc-main" data-a="add">${ICON.plus}Aggiungi al mazzo</button>
+          ${ia('maybe', 'bookmark', 'Forse')}${canCmd ? ia('cmd', 'crown', 'Comandante') : ''}`;
       }
     } else if (store.getDecks().length) {
-      actions = '<button class="btn primary full" data-a="pick">Aggiungi a un mazzo</button>';
+      bar = `<button class="sc-main" data-a="pick">${ICON.plus}Aggiungi a un mazzo</button>`;
     }
 
+    // Prezzi: con la carta nel mazzo, toccando Normale o Foil si sceglie quale copia si ha (conta nel valore del mazzo).
+    const ptile = (f, label, v) => {
+      const sel = entry && !!entry.foil === !!f;
+      return `<${entry ? `button data-a="pfoil" data-f="${f}"` : 'div'} class="sc-pt ${sel ? 'sel' : ''}">
+        <span>${label}</span><b>${euro(v)}</b>${sel ? '<em>nel mazzo</em>' : ''}</${entry ? 'button' : 'div'}>`;
+    };
+
     const body = openSheet(`
-      <div class="sheet-head">
+      <div class="sheet-head sc-head">
         <div class="seg">
           <button data-a="en" class="${lang() !== 'it' ? 'active' : ''}">EN</button>
           <button data-a="it" class="${lang() === 'it' ? 'active' : ''}">IT</button>
         </div>
         ${nav && Math.max(nav.items.length, nav.total || 0) > 1 ? `<div class="card-nav">
-          <button class="icon-btn" data-a="prev" ${canGo(-1) ? '' : 'disabled'} aria-label="Carta precedente">‹</button>
+          <button class="icon-btn" data-a="prev" ${canGo(-1) ? '' : 'disabled'} aria-label="Carta precedente">${ICON.back}</button>
           <span class="muted small">${nav.i + 1} / ${Math.max(nav.items.length, nav.total || 0)}</span>
-          <button class="icon-btn" data-a="next" ${canGo(1) ? '' : 'disabled'} aria-label="Carta successiva">›</button>
+          <button class="icon-btn" data-a="next" ${canGo(1) ? '' : 'disabled'} aria-label="Carta successiva">${ICON.fwd}</button>
         </div>` : ''}
-        <button class="icon-btn" data-close>✕</button>
+        <button class="icon-btn sc-x" data-close aria-label="Chiudi">${ICON.close}</button>
       </div>
-      <div class="card-img">
-        <img src="${esc(img)}" alt="${esc(name)}">
-        ${sh.img_back ? '<button class="flip" data-a="flip">⟲ Gira</button>' : ''}
+      <div class="sc-stage">
+        ${sh.art ? `<div class="sc-glow" style="background-image:url('${esc(sh.art)}')"></div>` : ''}
+        <div class="card3d sc-card ${entry?.foil ? 'is-foil' : ''}">
+          <img src="${esc(img)}" alt="${esc(name)}">
+          <span class="c-foil"></span><span class="glare"></span>
+        </div>
+        ${entry?.foil ? '<span class="sc-foiltag">Foil</span>' : ''}
       </div>
-      ${owned() ? '<button class="btn full restyle" data-a="restyle">🎨 Cambia stampa</button>' : ''}
+      <div class="sc-under">
+        <button class="sc-pill" data-a="restyle">${ICON.layers}${owned() ? 'Cambia stampa' : 'Vedi stampe'}</button>
+        ${sh.img_back ? `<button class="sc-pill" data-a="flip">${ICON.flip}Gira</button>` : ''}
+      </div>
       ${lang() === 'it' && s.itLoading ? '<p class="muted small center">Cerco la versione italiana…</p>' : ''}
       ${imgNote ? `<p class="muted small center">${esc(imgNote)}</p>` : ''}
       ${lang() === 'it' && s.it === null ? '<p class="note">Questa carta non è mai stata stampata in italiano: la vedi in inglese.</p>' : ''}
-      <div class="card-text">
-        <div class="row space"><h2>${esc(name)}</h2><span class="cost">${manaHtml(sh.mana_cost)}</span></div>
-        <div class="type">${esc(type)}</div>
-        <p>${textHtml(text)}</p>
+      <div class="sc-title"><h2>${esc(name)}</h2><span class="cost">${manaHtml(sh.mana_cost)}</span></div>
+      <div class="sc-type">${esc(type)}</div>
+      <div class="sc-set">${sh.set ? `<i class="seticon r-${esc(sh.rarity || 'common')}" data-set="${esc(sh.set)}"></i>` : ''}
+        <span>${esc(sh.set_name || '')} · ${esc((sh.set || '').toUpperCase())} #${esc(sh.cn || '')}${year ? ` · ${year}` : ''}</span></div>
+      <div class="sc-tags">${legalTag}${RARITY[sh.rarity] ? `<span class="sc-tag">${RARITY[sh.rarity]}</span>` : ''}</div>
+      <div class="sc-box sc-prices">
+        ${ptile(0, 'Normale', sh.eur)}${ptile(1, 'Foil', sh.eur_foil)}
+        ${sh.cardmarket ? `<a class="sc-cm" href="${esc(sh.cardmarket)}" target="_blank" rel="noopener">${ICON.ext}<span>Cardmarket</span></a>` : ''}
       </div>
-      ${edhLine(deck, sh)}
-      <div class="price-box">
-        <div><span class="muted small">Cardmarket</span><strong>${euro(sh.eur)}</strong></div>
-        <div><span class="muted small">Foil</span><strong>${euro(sh.eur_foil)}</strong></div>
-        ${sh.cardmarket ? `<a class="btn small" href="${esc(sh.cardmarket)}" target="_blank" rel="noopener">Apri ↗</a>` : ''}
-      </div>
-      <p class="muted small">${esc(sh.set_name)} (${esc((sh.set || '').toUpperCase())}) #${esc(sh.cn)} · ${esc(sh.rarity || '')} ·
-        <span class="${legal ? 'ok-text' : 'danger-text'}">${legal ? 'Legale in Commander' : 'Non legale in Commander'}</span></p>
-      <div class="actions">${actions}</div>
-      ${catsHtml()}`, keep);
+      ${entry ? '<p class="sc-hint">Tocca Normale o Foil per scegliere quale hai</p>' : ''}
+      ${text ? `<div class="sc-box sc-text">${textHtml(text).replace(/\(([^()]*)\)/g, '<i>($1)</i>')}</div>` : ''}
+      ${edhBox(deck, sh)}
+      ${catsHtml()}
+      ${bar ? `<div class="sc-bar">${bar}</div>` : ''}`, keep);
+    sheetEl.classList.add('cardmode');
+    setSheetTint(deck, sh);
+    loadSetIcons(body);
 
     body.onclick = onAction;
     body.onchange = onAction;
@@ -1516,8 +1544,10 @@ function openCard(card, ctx = {}) {
         <button class="icon-btn" data-close>✕</button>
       </div>
       <h2 class="prints-title">${esc(card.name)}</h2>
-      <p class="muted small">Tocca la stampa che hai: immagine e prezzo nel mazzo diventano quelli della stampa scelta.</p>
+      <p class="muted small">${owned() ? 'Tocca la stampa che hai: immagine e prezzo nel mazzo diventano quelli della stampa scelta.'
+        : 'Tocca una stampa per vederla: se poi la aggiungi, entra con quella stampa.'}</p>
       <div id="prints">${printsHtml()}</div>`, keep);
+    sheetEl.classList.add('cardmode');
     body.onclick = onAction;
     body.onchange = onAction;
     // Il filtro ridisegna solo la griglia, così la tastiera resta aperta.
@@ -1542,11 +1572,13 @@ function openCard(card, ctx = {}) {
     const cats = catsOf(entry);
     const manual = Array.isArray(entry.catsManual);
     return `
-      <h3 class="group">Funzione nel mazzo <span class="muted small">${manual ? '(scelta da te)' : '(riconosciuta dal testo)'}</span></h3>
-      <div class="chips">
-        ${CONFIG.CATEGORIES.map((c) => `<button class="chip ${(cats || []).includes(c.key) ? 'on' : ''}" data-cat="${c.key}">${esc(c.label)}</button>`).join('')}
-      </div>
-      ${manual ? '<button class="btn small" data-a="cats-auto">Torna al riconoscimento automatico</button>' : ''}`;
+      <div class="sc-box">
+        <div class="sc-lab">Funzione nel mazzo <span>${manual ? 'scelta da te' : 'riconosciuta dal testo'}</span></div>
+        <div class="sc-chips">
+          ${CONFIG.CATEGORIES.map((c) => `<button class="${(cats || []).includes(c.key) ? 'on' : ''}" data-cat="${c.key}">${esc(c.label)}</button>`).join('')}
+        </div>
+        ${manual ? '<button class="sc-link" data-a="cats-auto">Torna al riconoscimento automatico</button>' : ''}
+      </div>`;
   };
 
   const printsHtml = () => {
@@ -1646,8 +1678,7 @@ function openCard(card, ctx = {}) {
     }
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (!a) return;
-    if (a === 'foil' && e.type !== 'change') return;
-    if (a !== 'foil' && e.type !== 'click') return;
+    if (e.type !== 'click') return;
 
     switch (a) {
       case 'prev': goTo(-1); break;
@@ -1667,7 +1698,25 @@ function openCard(card, ctx = {}) {
         changeQty(deck, card.name, -1);
         if (!inDeck()) { leave(); return; }
         render(); afterChange(); break;
-      case 'foil': inDeck().foil = e.target.checked; store.touch(deck); render(); afterChange(); break;
+      case 'pfoil': {
+        const en = inDeck();
+        const f = e.target.closest('[data-f]').dataset.f === '1';
+        if (!en || !!en.foil === f) break;
+        en.foil = f; store.touch(deck); render(); afterChange(); break;
+      }
+      case 'remove': {
+        // Toglie tutte le copie; "Annulla" le rimette com'erano.
+        const snap = JSON.stringify(deck.cards);
+        deck.cards = deck.cards.filter((c) => c.name !== card.name);
+        store.touch(deck);
+        toast(`Tolta: ${frontFace(card.name)}`, { label: 'Annulla', fn: () => {
+          deck.cards = JSON.parse(snap);
+          store.touch(deck);
+          if (location.hash.includes(deck.id)) refreshDeck(deck);
+          if (sheetOpen && seq === cardSeq) render();
+        } });
+        leave(); return;
+      }
       case 'cmd':
         await setCommander(deck, s.shown);
         closeSheet();
@@ -1864,14 +1913,61 @@ async function edhFetchCards(names) {
 const edhError = (e) => (e.message === 'Failed to fetch' ? 'EDHREC non è raggiungibile ora.' : e.message);
 
 // Riga "EDHREC" della scheda carta: solo se la pagina del comandante è già in cache.
-function edhLine(deck, card) {
+// Riquadro EDHREC della scheda carta: percentuale dei mazzi e sinergia col comandante (se la pagina è in cache).
+function edhBox(deck, card) {
   if (!deck?.commanders.length || deck.commanders.some((c) => c.name === card.name)) return '';
   const page = store.getEdhrec(api.edhrecSlug(cmdNames(deck)));
   if (!page) return '';
+  const who = esc(cmdNames(deck).map(frontFace).join(' + '));
   const m = lookup(pageIndex(page), card.name);
-  if (!m) return '<p class="muted small">EDHREC: non tra le carte consigliate per questo comandante.</p>';
-  return `<p class="small">EDHREC: in <strong>${m.inclusion ?? '?'}%</strong> dei mazzi con questo comandante${
-    m.synergy != null ? ` · sinergia <strong>${m.synergy > 0 ? '+' : ''}${m.synergy}%</strong>` : ''}</p>`;
+  const lab = `<div class="sc-lab">EDHREC <span>con ${who}</span></div>`;
+  if (!m) return `<div class="sc-box">${lab}<p class="muted small">Non è tra le carte consigliate per questo comandante.</p></div>`;
+  const inc = m.inclusion ?? 0;
+  const many = page.numDecks ? ` · ${euroInt.format(Math.round((inc / 100) * page.numDecks))} su ${euroInt.format(page.numDecks)}` : '';
+  const syn = m.synergy;
+  const w = syn == null ? 0 : Math.min(100, Math.abs(syn)) / 2;
+  return `
+    <div class="sc-box">
+      ${lab}
+      <div class="sc-sv"><b>${inc}%</b><span>dei mazzi${many}</span></div>
+      <div class="sc-bar1"><i style="width:${Math.min(100, inc)}%"></i></div>
+      ${syn != null ? `
+      <div class="sc-sv"><b class="${syn >= 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : ''}${syn}%</b><span>sinergia</span></div>
+      <div class="sc-bar1 mid"><i class="${syn >= 0 ? 'pos' : 'neg'}" style="${syn >= 0 ? 'left' : 'right'}:50%;width:${w}%"></i></div>` : ''}
+    </div>`;
+}
+
+const RARITY = { common: 'Comune', uncommon: 'Non comune', rare: 'Rara', mythic: 'Mitica', special: 'Speciale', bonus: 'Bonus' };
+
+// Colori della scheda carta: quelli del mazzo, o quelli della carta se aperta fuori da un mazzo.
+function setSheetTint(deck, card) {
+  const panel = $('.sheet-panel', sheetEl);
+  const [c1, c2] = deckTint(deck ? deckIdentity(deck) : card.color_identity || []);
+  panel.style.setProperty('--c1', c1);
+  panel.style.setProperty('--c2', c2);
+  $('.sheet-amb', sheetEl).style.backgroundImage = card.art ? `url('${card.art}')` : '';
+}
+
+// Simbolo del set (Scryfall): molti set promo non hanno un file col loro codice, si prova senza la "p" iniziale;
+// se non c'è si nasconde. Il risultato resta in memoria.
+const setIconUrl = new Map();
+function loadSetIcons(root) {
+  root.querySelectorAll('[data-set]').forEach((el) => {
+    const code = el.dataset.set.toLowerCase();
+    const apply = (url) => { if (url) el.style.setProperty('--m', `url('${url}')`); else el.remove(); };
+    if (setIconUrl.has(code)) { apply(setIconUrl.get(code)); return; }
+    el.style.visibility = 'hidden';
+    const tries = [code, ...(code.length > 3 && code[0] === 'p' ? [code.slice(1)] : [])].map((c) => `https://svgs.scryfall.io/sets/${c}.svg`);
+    const next = () => {
+      const url = tries.shift();
+      if (!url) { setIconUrl.set(code, null); apply(null); return; }
+      const im = new Image();
+      im.onload = () => { setIconUrl.set(code, url); el.style.visibility = ''; apply(url); };
+      im.onerror = next;
+      im.src = url;
+    };
+    next();
+  });
 }
 
 const SORTS = [['inclusion', 'Più giocate'], ['synergy', 'Sinergia'], ['price', 'Prezzo']];
