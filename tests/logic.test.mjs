@@ -838,7 +838,7 @@ test('bracket: simulazione con seme (stessi numeri a ogni apertura), comandante 
   assert.equal(simulate({ deck, combos: [], games: 100 }).comboBy[10], 0);
 });
 
-test('bracket: bracket secondo le regole e problemi col bracket scelto', () => {
+test('bracket: bracket secondo le regole e la velocità', () => {
   const gc = (names) => names.map((name) => card({ name }));
   const base = { commanders: [card({ name: 'Boss' })], cards: [] };
   assert.equal(bracketReport(base, [], null).appLabel, '1–2');
@@ -857,8 +857,6 @@ test('bracket: bracket secondo le regole e problemi col bracket scelto', () => {
   // velocità: combo pronta entro il turno 6 in almeno il 25% delle partite = almeno 4
   const comboBy = [0, 0, 0, 0, 0, 0, CONFIG.BRACKET_FAST[1], 0.3, 0.4, 0.5, 0.6];
   assert.equal(bracketReport(base, [], { comboBy, cmdTurn: 4 }).mins.speed, 4);
-  // bracket scelto: quello che lo supera è un problema
-  const r = bracketReport({ ...base, bracket: 3, cards: gc(['Blood Moon', 'A', 'B']) }, [{ cards: ['A', 'B'], results: [] }], null);
-  assert.deepEqual(r.bad.sort(), ['mld', 'two']);
-  assert.deepEqual(bracketReport({ ...base, cards: gc(['Blood Moon']) }, [], null).bad, []);
+  // il bracket lo decide l'app: un vecchio campo bracket salvato nel mazzo non cambia niente
+  assert.equal(bracketReport({ ...base, bracket: 3, cards: gc(['Blood Moon']) }, [], null).app, 5);
 });

@@ -261,6 +261,7 @@ Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispa
 
 ## Idee non ancora fatte
 
+- **Bracket deciso dall'app (in attesa di approvazione):** scelta di Rabbit: niente bracket scelto dall'utente (via finestra, errori e bollino del bracket), bracket sempre visibile con "provvisorio" sotto/sopra le 100 carte. Bozzetto in `bozzetti/bracket-auto/` fatto con l'app vera già modificata sul ramo di sviluppo, non ancora su `main`: dopo l'approvazione va rilasciato come v36 (VERSION, APP_VERSION, storico, Funzioni presenti).
 - Bracket, rimandati: E pillola "B3" in home/testata; F carta "concordata al tavolo" che non conta; Idee con le carte del bracket scelto (pagine EDHREC per bracket); `functionsOf` non riconosce Goblin Matron/Recruiter come tutor.
 - Rifacimenti grafici nello stile nuovo, in quest'ordine: finestra di Completa su misura (ancora colori vecchi), poi finestre minori (mano di prova, menu ⋯ e del mazzo, import).
 - Possibile difetto da verificare: `renderList` chiama `listGestures` a ogni ridisegno nella stessa `#tab` (es. dopo una modifica dalla scheda carta), quindi i gesti si registrano più volte (la pressione lunga potrebbe aprire l'anteprima due volte). In Controlli è evitato con `data-gest`.

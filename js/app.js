@@ -512,7 +512,7 @@ let shownTab = null;
 let listScrollTo = null;
 
 function renderDeck(deck, tab) {
-  const errors = checkErrors(deck);
+  const errors = validate(deck).filter((c) => c.level === 'error').length;
   const first = shownDeck !== deck.id;
   const prevTab = first ? tab : shownTab;
   const prevY = window.scrollY;
@@ -520,8 +520,6 @@ function renderDeck(deck, tab) {
   shownTab = tab;
   // Ultima apertura: la home mette in copertina il mazzo usato per ultimo (senza toccare updatedAt).
   if (first) { deck.openedAt = Date.now(); store.saveDecks(); }
-  // Con un bracket scelto, combo e velocità servono già al bollino di Controlli: si preparano in sottofondo.
-  if (first && deck.bracket && deck.commanders.length) setTimeout(() => loadBracket(null, deck), 600);
   const [c1, c2] = deckTint(deckIdentity(deck));
   const art = deck.commanders[0]?.art;
   const ti = Math.max(0, TABS.findIndex(([k]) => k === tab));
@@ -538,7 +536,7 @@ function renderDeck(deck, tab) {
       <i id="tabs-mark"></i>
       <nav class="ptabs">
         <b class="pill" style="--i:${pi}"></b>
-        ${TABS.map(([k, label]) => `<a href="#/deck/${deck.id}/${k}" class="${k === tab ? 'on' : ''}">${label}${k === 'checks' ? `<span class="badge" ${errors ? '' : 'hidden'}>${errors}</span>` : ''}</a>`).join('')}
+        ${TABS.map(([k, label]) => `<a href="#/deck/${deck.id}/${k}" class="${k === tab ? 'on' : ''}">${label}${k === 'checks' && errors ? `<span class="badge">${errors}</span>` : ''}</a>`).join('')}
       </nav>
       <main id="tab" class="pad"></main>
     </div>`;
@@ -585,20 +583,6 @@ function renderDeck(deck, tab) {
 }
 
 // Ridisegna il mazzo mantenendo la posizione di scorrimento.
-// Bollino rosso della scheda Controlli: regole del formato + problemi del bracket scelto (v35).
-// Combo e velocità arrivano dopo (loadBracket): finché mancano, contano solo Game Changer, terre e turni extra.
-function checkErrors(deck) {
-  const n = validate(deck).filter((c) => c.level === 'error').length;
-  return n + (deck.bracket && deck.commanders.length ? bracketNow(deck).bad.length : 0);
-}
-function updateBadge(deck) {
-  const b = $('.ptabs a[href$="/checks"] .badge');
-  if (!b) return;
-  const n = checkErrors(deck);
-  b.textContent = n;
-  b.hidden = !n;
-}
-
 function refreshDeck(deck) {
   const y = window.scrollY;
   const m = location.hash.match(/^#\/deck\/[\w]+\/?(\w+)?/);
@@ -3266,6 +3250,7 @@ function checkRow(c, kind, sub = null) {
 const brData = new Map();
 const brOpen = new Set(); // sezioni delle combo aperte (chiuse all'inizio)
 // Resoconto del bracket coi dati che ci sono adesso (combo in memoria o nella cache EDHREC, velocità se aggiornata).
+// Il bracket lo decide l'app (v36): niente bracket scelto, niente problemi di bracket.
 function bracketNow(deck) {
   const bd = brData.get(deck.id);
   const combos = Array.isArray(bd?.combos) ? bd.combos : store.getEdhrec(`combos:${api.edhrecSlug(cmdNames(deck))}`);
@@ -3294,29 +3279,7 @@ async function loadBracket(el, deck) {
   await new Promise((r) => setTimeout(r, 30));
   const combos = Array.isArray(d.combos) ? deckCombos(now, d.combos) : [];
   d.speed = simulate({ deck: now, combos, games: CONFIG.BRACKET_GAMES });
-  if (el?.isConnected && el.querySelector('.kchecks')) renderChecks(el, now);
-  else if (location.hash.includes(`/deck/${now.id}`)) updateBadge(now);
-}
-
-function bracketPicker(deck) {
-  const app = bracketReport(deck, Array.isArray(brData.get(deck.id)?.combos) ? brData.get(deck.id).combos : null, brData.get(deck.id)?.speed).app;
-  const body = openSheet(`
-    <div class="sheet-head"><strong class="vp-title">Bracket del mazzo</strong><button class="icon-btn" data-close aria-label="Chiudi">${ICON.close}</button></div>
-    <p class="vp-note" style="margin-top:0">Quello in cui vuoi giocare il mazzo. Quello che lo supera diventa un problema da sistemare.</p>
-    <div class="bpick">${BRACKETS.slice(1).map((b) => `<button class="bopt ${b.n === deck.bracket ? 'sel' : ''}" data-b="${b.n}"><span class="bn">${b.n}</span>
-      <span class="ktx"><b>${b.name}</b><span>${b.it}</span><em>${b.rules}</em></span>${b.n === app || (app <= 2 && b.n <= 2) ? '<span class="tag">App</span>' : ''}</button>`).join('')}
-      <button class="bopt ${deck.bracket ? '' : 'sel'}" data-b="0"><span class="ktx"><b>Nessuno</b><span>solo il bracket secondo l'app, senza problemi da sistemare</span></span></button></div>`);
-  $('#sheet').style.setProperty('--c1', $('.deckpage')?.style.getPropertyValue('--c1') || '');
-  $('#sheet').style.setProperty('--c2', $('.deckpage')?.style.getPropertyValue('--c2') || '');
-  body.onclick = (e) => {
-    const b = e.target.closest('[data-b]');
-    if (!b) return;
-    const n = +b.dataset.b;
-    if (n) deck.bracket = n; else delete deck.bracket;
-    store.touch(deck);
-    closeSheet();
-    refreshDeck(deck);
-  };
+  if (el.isConnected && el.querySelector('.kchecks')) renderChecks(el, now);
 }
 
 function bracketHtml(deck, r, d) {
@@ -3326,7 +3289,10 @@ function bracketHtml(deck, r, d) {
   const [T, P] = CONFIG.BRACKET_FAST;
   const pct = (x) => Math.round(x * 100);
   const isApp = (n) => n === r.app || (r.app <= 2 && n <= 2);
-  const cell = (n) => `<div class="bcell ${isApp(n) ? 'app' : ''} ${n === r.mine ? 'mine' : ''}">${n === r.mine ? '<span class="bt">Scelto</span>' : ''}${isApp(n) && (n === r.app || n === 1) ? `<span class="bt${n === r.mine ? ' b2' : ''}">App</span>` : ''}<span class="bn">${n}</span><span class="bl">${B[n].name}</span></div>`;
+  // Sotto (o sopra) le 100 carte il bracket è provvisorio: può cambiare mentre si completa il mazzo.
+  const total = deckCount(deck);
+  const prov = total !== CONFIG.DECK_SIZE;
+  const cell = (n) => `<div class="bcell ${isApp(n) ? 'app' : ''} ${prov ? 'prov' : ''}">${isApp(n) && (n === r.app || n === 1) ? `<span class="bt">App</span>` : ''}<span class="bn">${n}</span><span class="bl">${B[n].name}</span></div>`;
 
   // Perché l'app dice quel bracket.
   const why = [];
@@ -3336,16 +3302,12 @@ function bracketHtml(deck, r, d) {
   if (r.mins.two === 4 && r.app === 4) why.push(`<b>${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} da 2 carte</b>, vietate fino al bracket 3`);
   if (r.mins.extra === 4 && r.app === 4) why.push(`<b>${r.extra.length} carte con turni extra</b>: fino al 3 al massimo una`);
   const speedWhy = r.mins.speed === 4 ? `${why.length ? 'Anche' : 'Per la velocità:'} <b>troppo veloce</b> per il bracket 3: combo pronta entro il turno ${T} nel ${pct(r.speed.comboBy[T])}% delle partite.` : '';
-  const verdict = `<div class="bverd"><div class="bv1">Secondo l'app: <b>${r.appLabel} · ${r.app <= 2 ? 'Exhibition o Battlecruiser' : B[r.app].name}</b></div>
+  const verdict = `<div class="bverd"><div class="bv1">Secondo l'app: <b>${r.appLabel} · ${r.app <= 2 ? 'Exhibition o Battlecruiser' : B[r.app].name}</b>${prov ? '<span class="bprov">provvisorio</span>' : ''}</div>
+    ${prov ? `<div class="bv2 bvp">${total < CONFIG.DECK_SIZE ? (CONFIG.DECK_SIZE - total === 1 ? 'Manca 1 carta' : `Mancano ${CONFIG.DECK_SIZE - total} carte`) : `${total - CONFIG.DECK_SIZE} carte di troppo`}: il bracket può cambiare mentre completi il mazzo.</div>` : ''}
     ${why.length || speedWhy ? `<div class="bv2">${why.length ? `Per le regole: ${why.join('; ')}.` : ''} ${speedWhy}</div>` : ''}
     <div class="bv2">${r.app <= 2 ? 'Nessun Game Changer, combo da 2 carte o distruzione di terre: 1 o 2 dipende dallo spirito del mazzo' : B[r.app].it}.${loading ? ' Cerco le combo su EDHREC…' : err ? ' EDHREC non risponde: senza combo e velocità.' : ''}</div></div>`;
-  const nBad = r.bad.length;
-  const mineRow = r.mine
-    ? `<button class="bmine" data-pick><span class="ktx"><b>Bracket scelto: ${r.mine} · ${B[r.mine].name}</b><span>${nBad ? `${nBad === 1 ? 'una cosa' : `${nBad} cose`} da sistemare per restare nel ${r.mine}` : 'il mazzo lo rispetta'}</span></span>${ICON.fwd}</button>`
-    : `<button class="bmine none" data-pick><span class="ktx"><b>Scegli il bracket del mazzo</b><span>quello in cui vuoi giocarlo: l'app ti dice cosa sistemare</span></span>${ICON.fwd}</button>`;
-
-  // Criteri: errore se superano il bracket scelto; senza bracket scelto neutri se alzano il bracket.
-  const st = (k) => (r.mine ? (r.mins[k] > r.mine ? 'err' : 'ok') : r.mins[k] > 1 ? 'info' : 'ok');
+  // Criteri: neutri se alzano il bracket (con la pillola del bracket minimo), spunta se no.
+  const st = (k) => (r.mins[k] > 1 ? 'info' : 'ok');
   const ic = (s) => (s === 'ok' ? CK.ok : s === 'err' ? CK.err : CK.info);
   const pill = (k) => (r.mins[k] > 1 ? `<span class="bmin">${r.mins[k] === 5 ? 'Bracket 5' : `Bracket ${r.mins[k]}+`}</span>` : '');
   const head = (k, title, detail, tog = false) => `<div class="krule ${st(k)} ${tog ? 'tog' : ''} ${brOpen.has(k) ? 'open' : ''}" ${tog ? `data-tog="${k}"` : ''}><span class="kic">${ic(st(k))}</span>
@@ -3355,14 +3317,13 @@ function bracketHtml(deck, r, d) {
   const byFront = (n) => deck.commanders.find((c) => front(c.name) === n) || deck.cards.find((c) => front(c.name) === n);
   const combo = (c) => `<button class="bcombo ${c.cards.length === 2 ? 'two' : ''}" data-combo="${esc(c.cards.join('|'))}"><span class="pcs">${c.cards.map((n) => `<img src="${esc(byFront(n)?.art || '')}" alt="" loading="lazy">`).join('')}</span>
     <span class="ctx"><b>${esc(c.cards.join(' + '))}</b><span>${esc(comboText(c.results))}</span></span></button>`;
-  const lim = { 1: 'nessuno', 2: 'nessuno', 3: 'fino a 3, niente mana veloce', 4: 'fino a 6, al massimo 3 di mana veloce', 5: 'senza limiti' };
   const comboWait = loading ? 'cerco le combo su EDHREC…' : err ? 'EDHREC non risponde' : null;
   const sec = (k, list) => `<div class="bsec ${brOpen.has(k) ? 'open' : ''}" data-sec="${k}"><div class="bcombos">${list.map(combo).join('')}</div></div>`;
   const crits = [
     { k: 'mld', html: head('mld', 'Distruzione di terre', r.mld.length ? `${r.mld.length === 1 ? 'una carta' : `${r.mld.length} carte`} · vietata fino al bracket 4` : 'nessuna carta') + rows('mld', r.mld) },
     { k: 'two', html: head('two', 'Combo da 2 carte', comboWait || (r.two.length ? `${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} · vietate fino al bracket 3` : 'nessuna'), r.two.length > 0)
       + (r.two.length ? sec('two', r.two) : '') },
-    { k: 'gc', html: head('gc', 'Game Changer', `${r.gc.length ? `${r.gc.length}${r.fast ? `, di cui ${r.fast} di mana veloce` : ''}` : 'nessuno'}${r.mine ? ` · nel ${r.mine}: ${lim[r.mine]}` : ''}`)
+    { k: 'gc', html: head('gc', 'Game Changer', `${r.gc.length ? `${r.gc.length}${r.fast ? `, di cui ${r.fast} di mana veloce` : ''}` : 'nessuno'}`)
       + rows('gc', [...r.gc].sort((a, b) => GC_CATS[a.cat].localeCompare(GC_CATS[b.cat])).map((x) => x.card), (c) => `${GC_CATS[gameChanger(c)]} · Game Changer`) },
     { k: 'extra', html: head('extra', 'Turni extra', r.extra.length ? `${r.extra.length === 1 ? 'una carta' : `${r.extra.length} carte`} · fino al bracket 3 al massimo una` : 'nessuna carta') + rows('extra', r.extra) },
   ];
@@ -3396,7 +3357,7 @@ function bracketHtml(deck, r, d) {
   return `<div class="spanel kbr">
     <div class="sp-h"><span class="st">Bracket</span><span class="r">regole Wizards, salvo accordi al tavolo</span></div>
     <div class="bscale">${[1, 2, 3, 4, 5].map(cell).join('')}</div>
-    ${verdict}${mineRow}
+    ${verdict}
     <div class="krules">${crits.map((x) => x.html).join('')}${more}${speed}</div>
   </div>`;
 }
@@ -3411,12 +3372,11 @@ function renderChecks(el, deck) {
   const hasBr = deck.commanders.length > 0;
   const bd = brData.get(deck.id);
   const br = hasBr ? bracketNow(deck) : null;
-  const nBr = br ? br.bad.length : 0;
-  const nBad = errs.length + nBr;
-  const brTxt = !br ? '' : br.mine ? (nBr ? ` · <b>${nBr}</b> fuori dal bracket ${br.mine}` : ` · bracket ${br.mine} rispettato`) : ` · secondo l'app <b>bracket ${br.appLabel}</b>`;
+  const nBad = errs.length;
+  const brTxt = br ? ` · <b>bracket ${br.appLabel}</b>${deckCount(deck) !== CONFIG.DECK_SIZE ? ' provvisorio' : ''}` : '';
   const hero = nBad
     ? `<div class="spanel khero bad"><span class="kbig">${CK.alert}</span><div><div class="kt">${nBad === 1 ? 'Un problema' : `${nBad} problemi`} da sistemare</div>
-        <div class="ks">${errs.length ? `<b>${okN}</b> ${okN === 1 ? 'regola rispettata' : 'regole rispettate'}` : 'Regole del formato rispettate'}${brTxt}${tipTxt}</div></div></div>`
+        <div class="ks"><b>${okN}</b> ${okN === 1 ? 'regola rispettata' : 'regole rispettate'}${brTxt}${tipTxt}</div></div></div>`
     : `<div class="spanel khero"><span class="kbig">${CK.shield}</span><div><div class="kt">Pronto da giocare</div>
         <div class="ks">Tutte le <b>${rules.length}</b> regole rispettate${brTxt}${tipTxt}</div></div></div>`;
   const FIX = {
@@ -3452,7 +3412,6 @@ function renderChecks(el, deck) {
     if (card) openCard(card, { deck, page, nav: { items: names, i: Math.max(0, names.indexOf(b.dataset.name)), get } });
   };
   el.onclick = (e) => {
-    if (e.target.closest('[data-pick]')) { bracketPicker(deck); return; }
     const tog = e.target.closest('[data-tog]');
     if (tog) {
       // Sezioni delle combo: chiuse all'inizio, si aprono toccando il titolo.
@@ -3505,7 +3464,6 @@ function renderChecks(el, deck) {
   };
   // Ridisegnando nella stessa scheda (es. dopo una modifica dalla scheda carta) i gesti restano quelli di prima.
   if (!el.dataset.gest) { el.dataset.gest = '1'; listGestures(el, deck, openFromRow); }
-  updateBadge(deck);
   if (hasBr) loadBracket(el, deck);
 }
 

@@ -279,7 +279,7 @@ export function simulate({ deck, combos, games = 2000, maxT = 10, seed = 1 }) {
 
 // ---------- resoconto per Controlli ----------
 // combos: combo EDHREC del comandante (null = non ancora scaricate o non disponibili); speed: risultato di simulate (o null).
-// → { gc: [{card, cat}], fast, mld, extra, two, more, speed, mins: { gc, extra, mld, two, speed }, app, appLabel, mine, bad: [chiavi] }
+// → { gc: [{card, cat}], fast, mld, extra, two, more, speed, mins: { gc, extra, mld, two, speed }, app, appLabel }
 export function bracketReport(deck, combos, speed) {
   const all = [...deck.commanders, ...deck.cards];
   const gc = all.filter(gameChanger).map((card) => ({ card, cat: gameChanger(card) }));
@@ -298,7 +298,5 @@ export function bracketReport(deck, combos, speed) {
     speed: speed && (speed.comboBy[T] || 0) >= P ? 4 : 1,
   };
   const app = Math.max(...Object.values(mins));
-  const mine = deck.bracket || 0;
-  const bad = mine ? Object.keys(mins).filter((k) => mins[k] > mine) : [];
-  return { gc, fast, mld, extra, two, more, speed, mins, app, appLabel: app <= 2 ? '1–2' : String(app), mine, bad };
+  return { gc, fast, mld, extra, two, more, speed, mins, app, appLabel: app <= 2 ? '1–2' : String(app) };
 }
