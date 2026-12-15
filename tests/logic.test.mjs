@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -526,4 +526,35 @@ test('pickItalian: testo italiano preso da un\'altra stampa se manca o è in ing
   assert.equal(it.printed_text, '{T}: Aggiungi {C}{C}.');
   // testo italiano già presente: resta
   assert.equal(pickItalian([p({ hires: true, printed_text: ita })]).printed_text, ita);
+});
+
+test('filterPrints: set, codice, numero, anno; più parole tutte richieste', () => {
+  const ps = [
+    { id: 'a', set: 'c21', set_name: 'Commander 2021', cn: '263', released: '2021-04-23' },
+    { id: 'b', set: 'ltc', set_name: 'Tales of Middle-earth Commander', cn: '284', released: '2023-06-23' },
+    { id: 'c', set: 'sld', set_name: 'Secret Lair Drop', cn: '1512', released: '2023-11-10' },
+  ];
+  assert.deepEqual(filterPrints(ps, '').map((p) => p.id), ['a', 'b', 'c']);
+  assert.deepEqual(filterPrints(ps, 'C21').map((p) => p.id), ['a']);
+  assert.deepEqual(filterPrints(ps, 'commander').map((p) => p.id), ['a', 'b']);
+  assert.deepEqual(filterPrints(ps, '2023').map((p) => p.id), ['b', 'c']);
+  assert.deepEqual(filterPrints(ps, 'commander 2023').map((p) => p.id), ['b']);
+  assert.deepEqual(filterPrints(ps, '#1512').map((p) => p.id), ['c']);
+});
+
+test('artGroups: un gruppo per illustrazione, copertina = stampa scelta, prezzo minimo', () => {
+  const ps = [
+    { id: 'a', illus: 'x', eur: '2.00' },
+    { id: 'b', illus: 'y', eur: null },
+    { id: 'c', illus: 'x', eur: '0.50' },
+    { id: 'd', illus: null, eur: '9.00' },
+  ];
+  const g = artGroups(ps, 'c');
+  assert.equal(g.length, 3);
+  assert.deepEqual(g[0].prints.map((p) => p.id), ['a', 'c']);
+  assert.equal(g[0].cover.id, 'c');
+  assert.equal(g[0].minEur, 0.5);
+  assert.equal(g[1].minEur, null);
+  assert.equal(g[2].key, 'd'); // senza illustrazione: gruppo a sé
+  assert.equal(artGroups(ps)[0].cover.id, 'a');
 });

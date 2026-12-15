@@ -80,6 +80,7 @@ export function slim(card) {
     img: img('normal'),
     img_small: img('small'),
     art: card.image_uris?.art_crop || faceImg(0, 'art_crop') || null,
+    illus: card.illustration_id || faces[0]?.illustration_id || null, // stesso disegno = stesso id
     img_back: card.image_uris ? null : faceImg(1, 'normal') || null,
     hires: !!card.highres_image,
     image_ok: card.image_status ? !['missing', 'placeholder'].includes(card.image_status) : true,

@@ -5,6 +5,7 @@ import * as store from './store.js';
 import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
+  filterPrints, artGroups,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import {
@@ -782,11 +783,14 @@ let cardSeq = 0;
 function openCard(card, ctx = {}) {
   const { deck, nav } = ctx;
   const seq = ++cardSeq;
-  const s = { shown: card, face: 0, prints: null, it: undefined, itLoading: false };
+  // pq: filtro delle stampe; pmode: 'all' (tutte) o 'art' (un riquadro per artwork); pArt: artwork aperto.
+  const s = { shown: card, face: 0, prints: null, it: undefined, itLoading: false, pq: '', pmode: 'all', pArt: null };
 
   const inDeck = () => deck?.cards.find((c) => c.name === card.name);
   const inMaybe = () => deck?.maybe.find((c) => c.name === card.name);
   const isCmd = () => deck?.commanders.some((c) => c.name === card.name);
+  // La carta è "tua" (nel mazzo, in forse o comandante): scegliere una stampa la salva.
+  const owned = () => !!(inDeck() || inMaybe() || isCmd());
   const lang = () => store.getSetting('lang');
 
   const loadItalian = async () => {
@@ -911,6 +915,7 @@ function openCard(card, ctx = {}) {
         <img src="${esc(img)}" alt="${esc(name)}">
         ${sh.img_back ? '<button class="flip" data-a="flip">⟲ Gira</button>' : ''}
       </div>
+      ${owned() ? '<button class="btn full restyle" data-a="restyle">🎨 Cambia stampa</button>' : ''}
       ${lang() === 'it' && s.itLoading ? '<p class="muted small center">Cerco la versione italiana…</p>' : ''}
       ${imgNote ? `<p class="muted small center">${esc(imgNote)}</p>` : ''}
       ${lang() === 'it' && s.it === null ? '<p class="note">Questa carta non è mai stata stampata in italiano: la vedi in inglese.</p>' : ''}
@@ -929,11 +934,19 @@ function openCard(card, ctx = {}) {
         <span class="${legal ? 'ok-text' : 'danger-text'}">${legal ? 'Legale in Commander' : 'Non legale in Commander'}</span></p>
       <div class="actions">${actions}</div>
       ${catsHtml()}
-      <h3 class="group">Stampe e artwork</h3>
+      <h3 class="group" id="prints-head">Stampe e artwork</h3>
+      ${owned() ? '<p class="muted small">Tocca una stampa per usarla nel mazzo: immagine e prezzo diventano quelli della stampa scelta.</p>' : ''}
       <div id="prints">${printsHtml()}</div>`, keep);
 
     body.onclick = onAction;
     body.onchange = onAction;
+    // Il filtro ridisegna solo la griglia, così la tastiera resta aperta.
+    body.oninput = (e) => {
+      if (!e.target.matches('[data-pq]')) return;
+      s.pq = e.target.value;
+      s.pArt = null;
+      $('#print-grid', body).innerHTML = gridHtml();
+    };
     if (nav) sheetSwipe = { can: canGo, go: goTo };
     // Dopo uno swipe la carta nuova entra dal lato giusto.
     if (!keep && ctx.slide) {
@@ -962,27 +975,86 @@ function openCard(card, ctx = {}) {
   const printsHtml = () => {
     if (s.prints === null) return '<button class="btn full" data-a="prints">Mostra tutte le stampe</button>';
     if (s.prints === 'loading') return '<p class="muted small">Carico le stampe…</p>';
-    return `<div class="grid">${s.prints.map((p, i) => `
-      <button class="grid-card print ${p.id === s.shown.id ? 'sel' : ''}" data-p="${i}">
-        <img loading="lazy" src="${esc(p.img_small || p.img)}" alt="">
-        <span class="price-tag">${euro(p.eur)}</span>
-        <span class="set-tag">${esc((p.set || '').toUpperCase())}</span>
-        ${(s.it?.itHi || []).some((x) => x[0] === p.set && x[1] === p.cn) ? '<span class="it-tag">IT</span>' : ''}
-      </button>`).join('')}</div>`;
+    const arts = artGroups(s.prints).length;
+    return `
+      <input class="input print-filter" type="search" data-pq placeholder="Filtra: set, codice, numero, anno" value="${esc(s.pq)}">
+      <div class="seg print-mode">
+        <button data-a="pmode-all" class="${s.pmode === 'all' ? 'active' : ''}">Tutte (${s.prints.length})</button>
+        <button data-a="pmode-art" class="${s.pmode === 'art' ? 'active' : ''}">Per artwork (${arts})</button>
+      </div>
+      <div id="print-grid">${gridHtml()}</div>`;
   };
+
+  const printTile = (p) => {
+    const sel = p.id === s.shown.id;
+    return `
+      <button class="grid-card print ${sel ? 'sel' : ''}" data-p="${s.prints.indexOf(p)}">
+        <span class="pimg">
+          <img loading="lazy" src="${esc(p.img_small || p.img)}" alt="">
+          <span class="price-tag">${euro(p.eur)}</span>
+          ${(s.it?.itHi || []).some((x) => x[0] === p.set && x[1] === p.cn) ? '<span class="it-tag">IT</span>' : ''}
+          ${sel ? `<span class="mine-tag">✓ ${owned() ? 'La tua' : 'Questa'}</span>` : ''}
+        </span>
+        <span class="print-cap"><b>${esc(p.set_name || '')}</b>${esc((p.set || '').toUpperCase())} #${esc(p.cn || '')} · ${esc((p.released || '').slice(0, 4))}</span>
+      </button>`;
+  };
+
+  // Griglia: tutte le stampe, gli artwork (un riquadro per disegno) o le stampe di un artwork aperto.
+  const gridHtml = () => {
+    const list = filterPrints(s.prints, s.pq);
+    if (!list.length) return '<p class="muted small">Nessuna stampa corrisponde al filtro.</p>';
+    if (s.pmode === 'art') {
+      const groups = artGroups(list, s.shown.id);
+      const open = groups.find((g) => g.key === s.pArt);
+      if (open) {
+        return `
+          <button class="btn small" data-a="art-back">← Tutti gli artwork</button>
+          <p class="muted small">${open.prints.length === 1 ? 'Una stampa' : `${open.prints.length} stampe`} con questo artwork: scegli quella che hai, il prezzo è della stampa.</p>
+          <div class="grid">${open.prints.map(printTile).join('')}</div>`;
+      }
+      return `<div class="grid">${groups.map((g) => {
+        const sel = g.prints.some((p) => p.id === s.shown.id);
+        return `
+          <button class="grid-card print ${sel ? 'sel' : ''}" data-art="${esc(g.key)}">
+            <span class="pimg">
+              <img loading="lazy" src="${esc(g.cover.img_small || g.cover.img)}" alt="">
+              ${sel ? `<span class="mine-tag">✓ ${owned() ? 'La tua' : 'Questa'}</span>` : ''}
+            </span>
+            <span class="print-cap"><b>${g.prints.length === 1 ? `${esc((g.cover.set || '').toUpperCase())} #${esc(g.cover.cn || '')}` : `${g.prints.length} stampe`}</b>${g.minEur === null ? 'prezzo n.d.' : `${g.prints.length > 1 ? 'da ' : ''}${euro(g.minEur)}`}</span>
+          </button>`;
+      }).join('')}</div>`;
+    }
+    return `<div class="grid">${list.map(printTile).join('')}</div>`;
+  };
+
+  const loadPrints = async () => {
+    s.prints = 'loading'; render();
+    try { s.prints = await api.prints(card.oracle_id); } catch (err) { s.prints = null; toast(`Errore: ${err.message}`); }
+    render();
+  };
+  const scrollToPrints = () => $('#prints-head', sheetEl)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   async function onAction(e) {
     const p = e.target.closest('[data-p]');
     if (p && e.type === 'click') {
       const print = s.prints[+p.dataset.p];
       s.shown = print;
+      s.face = 0;
       if (deck) {
         const entry = inDeck() || inMaybe();
         const ci = deck.commanders.findIndex((c) => c.name === card.name);
-        if (entry) { Object.assign(entry, print, { qty: entry.qty, foil: entry.foil }); store.touch(deck); toast('Stampa aggiornata'); }
-        else if (ci >= 0) { deck.commanders[ci] = print; store.touch(deck); toast('Stampa aggiornata'); }
+        // Prende tutto dalla stampa (immagine, set, prezzo normale e foil, link Cardmarket); restano quantità, foil e funzioni scelte a mano.
+        const done = `Stampa aggiornata: ${(print.set || '').toUpperCase()} #${print.cn} · ${euro(print.eur)}`;
+        if (entry) { Object.assign(entry, print, { qty: entry.qty, foil: entry.foil }); store.touch(deck); toast(done); afterChange(); }
+        else if (ci >= 0) { deck.commanders[ci] = print; store.touch(deck); toast(done); afterChange(); }
       }
       render();
+      return;
+    }
+    const art = e.target.closest('[data-art]')?.dataset.art;
+    if (art && e.type === 'click') {
+      s.pArt = art;
+      $('#print-grid', sheetEl).innerHTML = gridHtml();
       return;
     }
     const cat = e.target.closest('[data-cat]')?.dataset.cat;
@@ -1006,11 +1078,14 @@ function openCard(card, ctx = {}) {
       case 'en': store.setSetting('lang', 'en'); render(); break;
       case 'it': store.setSetting('lang', 'it'); if (s.it === undefined) await loadItalian(); render(); break;
       case 'flip': s.face = s.face ? 0 : 1; render(); break;
-      case 'prints':
-        s.prints = 'loading'; render();
-        try { s.prints = await api.prints(card.oracle_id); } catch (err) { s.prints = null; toast(`Errore: ${err.message}`); }
-        render();
+      case 'prints': await loadPrints(); break;
+      case 'restyle':
+        if (s.prints === null) { const go = loadPrints(); scrollToPrints(); await go; }
+        scrollToPrints();
         break;
+      case 'pmode-all': case 'pmode-art':
+        s.pmode = a === 'pmode-art' ? 'art' : 'all'; s.pArt = null; render(); break;
+      case 'art-back': s.pArt = null; $('#print-grid', sheetEl).innerHTML = gridHtml(); break;
       case 'add': addCard(deck, s.shown); render(); afterChange(); break;
       case 'plus': changeQty(deck, card.name, 1); render(); afterChange(); break;
       case 'minus':

@@ -306,3 +306,33 @@ export function functionsOf(card) {
   if (RE.counter.test(t)) out.push('counter');
   return out;
 }
+
+// ---------- stampe ----------
+// Filtro delle stampe per testo: nome o codice del set, numero di collezione, anno.
+export function filterPrints(prints, q) {
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return prints;
+  return prints.filter((p) => {
+    const hay = `${p.set_name || ''} ${p.set || ''} ${p.cn || ''} #${p.cn || ''} ${(p.released || '').slice(0, 4)}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+// Stampe raggruppate per illustrazione, nell'ordine in cui arrivano (dalla più recente).
+// Ogni gruppo: { key, prints, cover (la stampa scelta se è nel gruppo, se no la prima), minEur }.
+export function artGroups(prints, chosenId) {
+  const map = new Map();
+  prints.forEach((p) => {
+    const key = p.illus || p.id;
+    if (!map.has(key)) map.set(key, { key, prints: [] });
+    map.get(key).prints.push(p);
+  });
+  return [...map.values()].map((g) => {
+    const eurs = g.prints.map((p) => parseFloat(p.eur)).filter((n) => !Number.isNaN(n));
+    return {
+      ...g,
+      cover: g.prints.find((p) => p.id === chosenId) || g.prints[0],
+      minEur: eurs.length ? Math.min(...eurs) : null,
+    };
+  });
+}
