@@ -1,0 +1,31 @@
+body{font-family:Inter,Roboto,system-ui,sans-serif}
+h1,.st,.t1,.pk-n{font-family:Cinzel,Georgia,serif!important;letter-spacing:.3px}
+h1{font-size:28px;font-weight:700;line-height:1.12}.st{font-size:16.5px;font-weight:700}.t1{font-size:15.5px}
+.kpi b{font-weight:600;letter-spacing:-.5px}
+.cardwrap{position:relative}.cardwrap::before{content:"";position:absolute;inset:-18px;border-radius:30px;background:radial-gradient(closest-side,color-mix(in srgb,var(--c1) 55%,transparent),color-mix(in srgb,var(--c2) 25%,transparent) 60%,transparent);filter:blur(14px);animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.55;transform:scale(.94)}}
+.stack{width:100%;height:0;display:flex;flex-direction:column;border-radius:6px 6px 2px 2px;overflow:hidden;transition:height .8s cubic-bezier(.2,.8,.2,1) calc(var(--d) + 250ms);gap:1px}
+body.in .stack{height:var(--h)}.stack i{display:block;min-height:3px}
+.kR{background:linear-gradient(180deg,#f07a52,#d4532e)}.kG{background:linear-gradient(180deg,#5cc285,#2f8f58)}.kM{background:linear-gradient(180deg,#f0cf6d,#c79a32)}.kC{background:linear-gradient(180deg,#b5bac5,#8a909c)}
+.legend{display:flex;gap:12px;margin-top:9px;font-size:11px;color:var(--muted)}.legend i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:5px;vertical-align:0}
+.tabs{position:sticky}.tabs .pill{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--c1) 80%,#000 5%),color-mix(in srgb,var(--c2) 75%,#000 5%));box-shadow:0 4px 18px color-mix(in srgb,var(--c1) 35%,transparent);transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
+.tabs a{position:relative;z-index:1;transition:color .3s}.tabs a.on{background:none!important;box-shadow:none!important}
+.fan{display:flex;margin-right:6px}.fan img{width:24px;border-radius:2px;margin-left:-11px;box-shadow:0 2px 6px rgba(0,0,0,.6)}.fan img:nth-child(1){transform:rotate(-12deg) translateY(2px)}.fan img:nth-child(2){transform:rotate(-2deg)}.fan img:nth-child(3){transform:rotate(9deg) translateY(2px)}
+.rwrap{position:relative;border-bottom:1px solid var(--gline);overflow:hidden}.rwrap:last-child{border-bottom:0}.rwrap .crow{border-bottom:0;background:rgb(22,24,31)}
+body.in .rwrap .crow{transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.acts{position:absolute;right:0;top:0;bottom:0;display:flex}.acts span{width:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500}
+.acts svg,.pk-acts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.a1{background:#2d3442}.a2{background:#8a6a1f}.a3{background:#a8403a}
+.rwrap.swiped .crow{transform:translateX(-210px)}
+.peek{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(8,9,12,.55);backdrop-filter:blur(16px) saturate(1.2);opacity:0;pointer-events:none;transition:opacity .3s}
+body.peeking .peek{opacity:1}
+.pk-card{width:290px;transform:scale(.6) translateY(120px);transition:transform .45s cubic-bezier(.2,1.25,.4,1)}body.peeking .pk-card{transform:none}
+.pk-card img{width:100%;border-radius:14px;box-shadow:0 30px 60px rgba(0,0,0,.7),0 0 50px rgba(224,96,58,.35)}
+.pk-info{text-align:center}.pk-n{font-size:18px;font-weight:700}.pk-s{font-size:12.5px;color:var(--muted);margin-top:3px}
+.pk-acts{display:flex;gap:8px;background:rgba(30,33,42,.8);border:1px solid var(--gline);border-radius:18px;padding:6px;transform:translateY(20px);opacity:0;transition:.4s .12s}body.peeking .pk-acts{transform:none;opacity:1}
+.pk-acts span{width:72px;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;border-radius:12px}.pk-acts .d{color:#ff8a80}
+.cb .stack i{height:auto!important;width:100%;box-shadow:none;border-radius:0;transition:none;opacity:1}
+.cb .stack i.kR{background:linear-gradient(180deg,#f07a52,#d4532e)}.cb .stack i.kG{background:linear-gradient(180deg,#5cc285,#2f8f58)}.cb .stack i.kM{background:linear-gradient(180deg,#f0cf6d,#c79a32)}.cb .stack i.kC{background:linear-gradient(180deg,#b5bac5,#8a909c)}
+.stack{box-shadow:0 0 14px color-mix(in srgb,var(--c1) 30%,transparent)}
+.pk-card img{border-radius:4.75%/3.5%}
+body.scrolled .top{background:rgba(16,18,24,.93)}
