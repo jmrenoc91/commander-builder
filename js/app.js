@@ -2534,7 +2534,7 @@ function renderIdeas(el, deck) {
     const shown = shownCards();
     if (!shown) return '<p class="empty">Carico le carte…</p>';
     if (!shown.length) return `<p class="empty">${st.filter ? 'Nessuna carta con questo nome.' : 'Hai già tutte queste carte.'}</p>`;
-    return `<div class="igrid">${shown.map(card2).join('')}</div>`;
+    return `<div class="igrid">${shown.map((x) => card2(x)).join('')}</div>`;
   };
   const ctxText = () => {
     const page = main();
