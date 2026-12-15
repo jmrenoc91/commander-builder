@@ -217,9 +217,46 @@ Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` 
 
 Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispatchTouchEvent`: touchStart, touchMove, touchEnd).
 
+## Bracket: decisioni prese (lavoro in corso, niente ancora nell'app)
+
+**Regole** (versione beta di Wizards del 14 dicembre, foto mandate da Rabbit; "salvo accordi al tavolo"):
+- bracket 1 Exhibition e 2 Battlecruiser: niente Game Changer, 0–1 turni extra intenzionali, niente combo di due carte (loop, lock o vittoria), niente distruzione di massa delle terre. 1 e 2 non si distinguono con le regole (differenza = intento): l'app dice "1–2" o 2;
+- 3 Clash: 0–3 Game Changer, nessuna di mana veloce; 0–1 turni extra; niente combo di due carte; niente distruzione di terre;
+- 4 High-Power: 0–6 Game Changer, al massimo 3 di mana veloce; niente distruzione di terre (combo e turni extra liberi);
+- 5 Unlimited: nessuna restrizione (riquadro cEDH).
+- Turni attesi (solo aspettativa): circa 9, 8, 7, 5, qualsiasi.
+
+**Game Changer** (59, lista ufficiale Wizards, uguale a `is:gamechanger` di Scryfall, verificato), da scrivere nell'app con la categoria, nomi in italiano:
+- Disturbo (17): Aura Shards, Braids Cabal Minion, Cyclonic Rift, Drannith Magistrate, Farewell, Fierce Guardianship, Force of Will, Glacial Chasm, Grand Arbiter Augustin IV, Humility, Narset Parter of Veils, Notion Thief, Opposition Agent, Orcish Bowmasters, Teferi's Protection, Tergrid God of Fright, The Tabernacle at Pendrell Vale;
+- Tutor (15): Crop Rotation, Demonic Consultation, Demonic Tutor, Enlightened Tutor, Entomb, Gamble, Gifts Ungiven, Imperial Seal, Intuition, Mystical Tutor, Natural Order, Survival of the Fittest, Tainted Pact, Vampiric Tutor, Worldly Tutor;
+- Vantaggio di risorse (11): Bolas's Citadel, Field of the Dead, Griselbrand, Jeska's Will, Mana Drain, Necropotence, Rhystic Study, Seedborn Muse, Smothering Tithe, Sylvan Primordial, The One Ring;
+- Mana veloce (12, "Permanent Fast Mana", l'unica che conta nelle regole): Ancient Tomb, Chrome Mox, Gaea's Cradle, Gemstone Caverns, Grim Monolith, Lion's Eye Diamond, Mana Vault, Mishra's Workshop, Mox Amber, Mox Diamond, Mox Opal, Serra's Sanctum;
+- Pezzo di combo (4): Ad Nauseam, Displacer Kitten, Thassa's Oracle, Underworld Breach.
+
+**Come si riconosce il resto:**
+- turni extra: dal testo ("take an extra turn"), escluse le carte che li vietano (Stranglehold);
+- distruzione di massa delle terre: lista di circa 104 carte dall'etichetta Scryfall `otag:mass-land-denial` (da copiare nell'app); **Blood Moon, Back to Basics, Winter Orb e simili contano** (scelta di Rabbit, come Wizards);
+- combo: pagina EDHREC `json.edhrec.com/pages/combos/<slug>.json` (verificata: `container.json_dict.cardlists[]`, `cardviews[].name` = pezzi, `combo.results` = cosa fa, `combo.count`; le 100 combo più giocate col comandante, anche senza il comandante tra i pezzi). Contano solo quelle con tutti i pezzi nel mazzo. Da 2 carte = restrizione; da 3+ (anche col comandante) = mostrate come informazione (scelta di Rabbit);
+- Commander Spellbook (`backend.commanderspellbook.com`, aggiunto all'ambiente cloud): dati migliori (`/estimate-bracket` e `/find-my-combos`, POST JSON `{commanders:[{card,quantity}], main:[...]}`: combo con `definitelyTwoCard`, `speed`, `lock`, carte con `gameChanger`/`massLandDenial`/`extraTurn`), ma CORS solo per commanderspellbook.com: **dal telefono non funziona** senza un intermediario (es. worker Cloudflare che dovrebbe creare Rabbit). Per ora solo per prove dalla sandbox.
+
+**Bracket secondo l'app** = il più alto tra regole e velocità:
+- velocità stimata con una simulazione in solitario **sulle carte del mazzo** (EDHREC serve solo per sapere quali combo esistono): mulligan, terre, ramp dettagliato (scelta di Rabbit: rocce col mana giusto, creature dal turno dopo, entrate tappate, rituali solo per quel turno, stregonerie che mettono terre, terre in più a turno, riduttori di costo, Tesori), tutor verso il pezzo che manca, pescate → turno del comandante e turno in cui una combo è pronta;
+- regola calibrata su 80 mazzi medi EDHREC (16 comandanti × 5 bracket, `average-decks/<slug>/<exhibition|core|upgraded|optimized|cedh>.json`): combo pronta entro il turno 6 in almeno il 25% delle partite → almeno bracket 4 ("potrebbe essere troppo veloce per il bracket 3"); parametro proposto `BRACKET_FAST: [6, 0.25]`. Medie combo entro T6: B1 6%, B2 6%, B3 13%, B4 27%, B5 38%. La velocità non porta mai a 5;
+- prototipo e dati in `bozzetti/bracket/calibrazione/` (LEGGIMI, `mana.mjs` = modello del mana, `sim.mjs` = simulazione, da portare in `rules.js`); mazzi del bozzetto: Krenko 20% entro T6, Etali 30%, Tymna/Thrasios 66%;
+- limiti: vede solo combo (non i mazzi che vincono attaccando: per quelli solo il turno del comandante come informazione), solo combo note a EDHREC per quel comandante, niente interazione: numeri un po' ottimisti; oggi `functionsOf` non riconosce Goblin Matron/Recruiter come tutor (la simulazione usa una regex sua).
+
+**Da mettere nel bozzetto** (approvato da Rabbit, consigli A+B+C+D):
+- A. riquadro Bracket in Controlli sotto l'esito: scala 1–5, bracket secondo l'app con il motivo ("per le regole" o "troppo veloce"), nomi dei bracket in inglese con una riga in italiano;
+- B. voci Game Changer (con la categoria nella riga della carta, es. "Tutor · Game Changer"), Turni extra, Distruzione di terre, Combo (prima da 2 carte, poi le altre, con cosa fanno), Velocità stimata ("combo pronta entro il turno 6 nel N% delle partite", "comandante in campo in media al turno N");
+- C. bracket scelto per il mazzo (nuovo campo, compatibile coi mazzi vecchi): quello che lo supera diventa problema in rosso;
+- D. etichetta della categoria Game Changer nella scheda della carta.
+- Rimandati: E pillola "B3" in home/testata; F carta "concordata al tavolo" che non conta.
+- Bozzetto su Krenko (regole → 5 per Blood Moon + Howlsquad Heavy/Staff of Domination; bracket scelto 3 per mostrare i problemi) ed Etali (troppo veloce).
+- Collegamento possibile: EDHREC ha le pagine dei comandanti per bracket (`commanders/<slug>/<exhibition|core|upgraded|optimized|cedh>.json`), Idee potrebbe suggerire le carte del bracket scelto.
+
 ## Idee non ancora fatte
 
-- **Bracket (prossimo lavoro, deciso con Rabbit):** in Controlli, bracket 1–5 di Commander con le Game Changer e le altre regole da rispettare; da proporre con bozzetto.
+- **Bracket (prossimo lavoro):** vedi la sezione "Bracket: decisioni prese" qui sotto. Prossimo passo: bozzetto.
 - Rifacimenti grafici nello stile nuovo, in quest'ordine: finestra di Completa su misura (ancora colori vecchi), poi finestre minori (mano di prova, menu ⋯ e del mazzo, import).
 - Possibile difetto da verificare: `renderList` chiama `listGestures` a ogni ridisegno nella stessa `#tab` (es. dopo una modifica dalla scheda carta), quindi i gesti si registrano più volte (la pressione lunga potrebbe aprire l'anteprima due volte). In Controlli è evitato con `data-gest`.
 - Cerca: pressione lunga sulle carte con l'anteprima (come Idee); togliere una ricerca recente.
