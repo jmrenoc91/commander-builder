@@ -739,7 +739,8 @@ function openCard(card, ctx = {}) {
 
   const loadItalian = async () => {
     const cached = store.getItalian(card.oracle_id);
-    if (cached !== undefined) { s.it = cached; return; }
+    // Le voci salvate prima della v11 non sanno se l'immagine è nitida: si riscaricano.
+    if (cached !== undefined && (cached === null || 'hires' in cached)) { s.it = cached; return; }
     s.itLoading = true; render();
     try {
       const it = await api.italian(card.oracle_id);
@@ -758,7 +759,9 @@ function openCard(card, ctx = {}) {
     const name = useIt ? s.it.printed_name || sh.name : sh.name;
     const type = useIt ? s.it.printed_type_line || sh.type_line : sh.type_line;
     const text = useIt ? s.it.printed_text || sh.oracle_text : sh.oracle_text;
-    const img = useIt && s.it.image_ok ? (s.face && s.it.img_back) || s.it.img : (s.face && sh.img_back) || sh.img;
+    // Immagine italiana solo se nitida: le scansioni IT a bassa risoluzione non si leggono, meglio quella inglese.
+    const itBlurry = useIt && s.it.image_ok && !s.it.hires;
+    const img = useIt && s.it.image_ok && s.it.hires ? (s.face && s.it.img_back) || s.it.img : (s.face && sh.img_back) || sh.img;
     const entry = inDeck();
     const legal = sh.legal === 'legal';
 
@@ -804,6 +807,7 @@ function openCard(card, ctx = {}) {
         ${sh.img_back ? '<button class="flip" data-a="flip">⟲ Gira</button>' : ''}
       </div>
       ${lang() === 'it' && s.itLoading ? '<p class="muted small center">Cerco la versione italiana…</p>' : ''}
+      ${itBlurry ? '<p class="muted small center">Immagine in inglese: la scansione italiana è sfocata.</p>' : ''}
       ${lang() === 'it' && s.it === null ? '<p class="note">Questa carta non è mai stata stampata in italiano: la vedi in inglese.</p>' : ''}
       <div class="card-text">
         <div class="row space"><h2>${esc(name)}</h2><span class="cost">${manaHtml(sh.mana_cost)}</span></div>

@@ -81,6 +81,7 @@ export function slim(card) {
     img_small: img('small'),
     art: card.image_uris?.art_crop || faceImg(0, 'art_crop') || null,
     img_back: card.image_uris ? null : faceImg(1, 'normal') || null,
+    hires: !!card.highres_image,
     image_ok: card.image_status ? !['missing', 'placeholder'].includes(card.image_status) : true,
     eur: card.prices?.eur ?? null,
     eur_foil: card.prices?.eur_foil ?? null,
@@ -124,12 +125,12 @@ export function prints(oracleId) {
   return searchAll(`oracleid:${oracleId}`, { unique: 'prints', order: 'released', dir: 'desc' });
 }
 
-// La stampa italiana più recente con un'immagine vera, oppure null se non esiste.
+// La stampa italiana più recente nitida (alta risoluzione), poi una con un'immagine qualsiasi, oppure null se non esiste.
 export async function italian(oracleId) {
   const list = await searchAll(`oracleid:${oracleId} lang:it`, {
     unique: 'prints', order: 'released', dir: 'desc', include_multilingual: 'true',
   });
-  return list.find((c) => c.image_ok) || list[0] || null;
+  return list.find((c) => c.hires) || list.find((c) => c.image_ok) || list[0] || null;
 }
 
 // Nomi italiani di molte carte insieme: { oracle_id: nome italiano | null }.
