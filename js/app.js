@@ -1300,7 +1300,19 @@ function renderIdeas(el, deck) {
       st.error = edhError(e);
     }
     st.loading = false;
+    // Se durante il caricamento è stata scelta un'altra vista (o lista, o versione),
+    // i suoi dati potrebbero mancare ancora: li carico subito invece di restare su "Carico…".
+    if (!st.error && isHere() && missingData()) { ensure(); return; }
     draw();
+  };
+
+  // true se alla vista attuale mancano ancora i dati da EDHREC/Scryfall.
+  const missingData = () => {
+    if (!main()) return true;
+    if (st.view === 'smart') return !st.pool;
+    if (st.view === 'avg') return !st.avg;
+    const page = st.pages[st.sub];
+    return !page || !st.cards[`${st.sub}|${st.active}`];
   };
 
   const findCard = (name) => edhCards.get(name)

@@ -88,10 +88,9 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v9:** Completa su misura (obiettivi per funzione, esuberi, scambi suggeriti, anteprima); "Ramp" diviso in "Rocce di mana" (4-6) e "Altro ramp" (5-7) in tutta l'app. Le correzioni a mano salvate prima (`catsManual` con `ramp`) restano come sono.
 
-## Problemi noti (segnalati, non ancora corretti)
-
-- Idee: se si cambia vista (es. Mazzo medio) mentre un'altra sta ancora caricando, la nuova resta su "Carico…" finché non si esce e si rientra: `ensure()` non ricontrolla la vista dopo il caricamento.
-- `functionsOf`: le fetch land (es. Windswept Heath) contano come ramp perché cercano una terra e la mettono sul campo.
+- **v10:**
+  - fix della scheda Idee bloccata su "Carico…" quando si cambia vista durante un caricamento: a fine caricamento `ensure()` ricontrolla la vista attuale (`missingData()`);
+  - le terre che cercano terre (fetch land, Evolving Wilds) non contano più come ramp.
 
 ## Idee non ancora fatte
 

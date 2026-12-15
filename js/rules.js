@@ -284,7 +284,8 @@ export function functionsOf(card) {
   // (creature di mana, magie e permanenti che mettono terre) è "Altro ramp".
   const rock = !land && !spell && RE.manaAbility.test(t) && front.includes('artifact') && !front.includes('creature');
   const ramp = (!land && !spell && RE.manaAbility.test(t))
-    || (RE.landSearch.test(t) && /onto the battlefield/.test(t))
+    // Le terre che cercano terre (fetch land, Evolving Wilds) non sono ramp: si sacrificano.
+    || (!land && RE.landSearch.test(t) && /onto the battlefield/.test(t))
     || RE.landDrop.test(t);
   if (rock) out.push('rocks');
   else if (ramp) out.push('ramp');

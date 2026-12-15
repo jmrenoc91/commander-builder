@@ -260,6 +260,8 @@ test('funzioni riconosciute dal testo delle carte', () => {
    [C('Palladium Myr','Artifact Creature — Myr','{T}: Add {C}{C}.'), ['ramp']],
    [C("Wayfarer's Bauble",'Artifact','{2}, {T}, Sacrifice Wayfarer\'s Bauble: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.'), ['ramp']],
    [C('Birds of Paradise','Creature — Bird','Flying\n{T}: Add one mana of any color.'), ['ramp']],
+   [C('Windswept Heath','Land','{T}, Pay 1 life, Sacrifice Windswept Heath: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.'), []],
+   [C('Evolving Wilds','Land','{T}, Sacrifice Evolving Wilds: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.'), []],
    [C('Arbor Elf','Creature — Elf Druid','{T}: Untap target Forest.'), []],
    [C('Cultivate','Sorcery','Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.'), ['ramp']],
    [C('Three Visits','Sorcery','Search your library for a Forest card, put that card onto the battlefield, then shuffle.'), ['ramp']],
