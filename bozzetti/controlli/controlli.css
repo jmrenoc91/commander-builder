@@ -1,0 +1,37 @@
+/* Bozzetto di Controlli: riquadri come Stats, argento; rosso tenue solo per gli errori. */
+.kchecks { --err: #e46a6a; padding-top: 2px; }
+/* esito in alto */
+.khero { display: flex; align-items: center; gap: 14px; padding: 16px 16px; }
+.kbig { flex: none; width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.16), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.18);
+  box-shadow: 0 0 18px var(--ag-glow); }
+.kbig svg { width: 28px; height: 28px; fill: none; stroke: var(--ag2); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.khero.bad .kbig { border-color: color-mix(in srgb, var(--err) 55%, transparent); box-shadow: 0 0 18px color-mix(in srgb, var(--err) 30%, transparent);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--err) 26%, transparent), rgba(255,255,255,.03)); }
+.khero.bad .kbig svg { stroke: #ffb3b3; }
+.khero .kt { font-family: Cinzel, Georgia, serif; font-size: 19px; font-weight: 700; letter-spacing: .3px; line-height: 1.25; }
+.khero .ks { font-size: 12.5px; color: #aab0bd; margin-top: 4px; }
+.khero .ks b { color: #fff; font-weight: 650; }
+/* voci */
+.krules { display: grid; gap: 2px; }
+.krule { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 2px; }
+.krule + .krule { border-top: 1px solid rgba(255,255,255,.05); }
+.kic { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.08); }
+.kic svg { width: 15px; height: 15px; fill: none; stroke: var(--ag2); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.krule.err .kic { background: color-mix(in srgb, var(--err) 20%, transparent); border: 1px solid color-mix(in srgb, var(--err) 50%, transparent); }
+.krule.err .kic svg { stroke: #ff9c9c; }
+.krule.warn .kic { border: 1px solid rgba(255,255,255,.2); background: transparent; }
+.ktx { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ktx b { font-size: 14px; font-weight: 600; color: #fff; }
+.ktx span { font-size: 12.5px; color: var(--muted); }
+.krule.ok .ktx b { font-weight: 500; color: rgba(255,255,255,.86); }
+.krule.err .ktx span { color: #f0a3a3; }
+/* carte coinvolte: righe vere del Mazzo, in una cornice */
+.kcards { margin: 2px 0 8px 38px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.07); }
+.kcards .crow { height: 56px; }
+.kcards .rwrap:last-child .crow { border-bottom: 0; }
+.kfixes { display: flex; gap: 8px; margin: 0 0 10px 38px; }
+.kfix { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13px; font-weight: 600; color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c1) 75%, #000), color-mix(in srgb, var(--c2) 65%, #000)); border: 1px solid rgba(255,255,255,.18);
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.kfix svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
