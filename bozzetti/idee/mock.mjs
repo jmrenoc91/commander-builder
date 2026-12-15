@@ -157,6 +157,21 @@ await pg.evaluate(async ({ page }) => {
     sheet.classList.add('open');
   };
 
+  // Pannello delle categorie che esce dalla barra (al posto della finestra dal basso).
+  window.__pop = () => {
+    const pop = document.createElement('div');
+    pop.className = 'catpop';
+    pop.style.setProperty('--c1', bar.style.getPropertyValue('--c1')); pop.style.setProperty('--c2', bar.style.getPropertyValue('--c2'));
+    pop.innerHTML = page.lists.map((l, i) => {
+      const left = i === 3 ? rows.length : l.cards.filter((x) => !owned.has(x.name)).length;
+      return `<button class="cp ${i === 3 ? 'on' : ''} ${left ? '' : 'none'}"><span>${esc(l.title)}</span><b>${left || I.check}</b></button>`;
+    }).join('');
+    const dim = document.createElement('div');
+    dim.className = 'catdim';
+    document.body.append(dim, pop);
+    bar.classList.add('open');
+  };
+
   // Pannello Vista della scheda Idee (aperto solo per la seconda foto).
   const seg = (opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="${v === cur ? 'active' : ''}">${l}</button>`).join('')}</div>`;
   window.__vista = () => {
@@ -185,7 +200,7 @@ for (const [dy, name] of [[0, '6-in-cima'], [900, '6-giu']]) {
   await pg.waitForTimeout(900);
   await pg.screenshot({ path: `${dir}${name}.png` });
 }
-await pg.evaluate(() => window.__cats());
+await pg.evaluate(() => window.__pop());
 await pg.waitForTimeout(700);
-await pg.screenshot({ path: dir + '7-categorie.png' });
+await pg.screenshot({ path: dir + '8-categorie-barra.png' });
 await b.close();
