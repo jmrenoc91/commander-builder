@@ -512,7 +512,7 @@ let shownTab = null;
 let listScrollTo = null;
 
 function renderDeck(deck, tab) {
-  const errors = validate(deck).filter((c) => c.level === 'error').length;
+  const errors = checkErrors(deck);
   const first = shownDeck !== deck.id;
   const prevTab = first ? tab : shownTab;
   const prevY = window.scrollY;
@@ -520,6 +520,8 @@ function renderDeck(deck, tab) {
   shownTab = tab;
   // Ultima apertura: la home mette in copertina il mazzo usato per ultimo (senza toccare updatedAt).
   if (first) { deck.openedAt = Date.now(); store.saveDecks(); }
+  // Con un bracket scelto, combo e velocità servono già al bollino di Controlli: si preparano in sottofondo.
+  if (first && deck.bracket && deck.commanders.length) setTimeout(() => loadBracket(null, deck), 600);
   const [c1, c2] = deckTint(deckIdentity(deck));
   const art = deck.commanders[0]?.art;
   const ti = Math.max(0, TABS.findIndex(([k]) => k === tab));
@@ -536,7 +538,7 @@ function renderDeck(deck, tab) {
       <i id="tabs-mark"></i>
       <nav class="ptabs">
         <b class="pill" style="--i:${pi}"></b>
-        ${TABS.map(([k, label]) => `<a href="#/deck/${deck.id}/${k}" class="${k === tab ? 'on' : ''}">${label}${k === 'checks' && errors ? `<span class="badge">${errors}</span>` : ''}</a>`).join('')}
+        ${TABS.map(([k, label]) => `<a href="#/deck/${deck.id}/${k}" class="${k === tab ? 'on' : ''}">${label}${k === 'checks' ? `<span class="badge" ${errors ? '' : 'hidden'}>${errors}</span>` : ''}</a>`).join('')}
       </nav>
       <main id="tab" class="pad"></main>
     </div>`;
@@ -583,6 +585,20 @@ function renderDeck(deck, tab) {
 }
 
 // Ridisegna il mazzo mantenendo la posizione di scorrimento.
+// Bollino rosso della scheda Controlli: regole del formato + problemi del bracket scelto (v35).
+// Combo e velocità arrivano dopo (loadBracket): finché mancano, contano solo Game Changer, terre e turni extra.
+function checkErrors(deck) {
+  const n = validate(deck).filter((c) => c.level === 'error').length;
+  return n + (deck.bracket && deck.commanders.length ? bracketNow(deck).bad.length : 0);
+}
+function updateBadge(deck) {
+  const b = $('.ptabs a[href$="/checks"] .badge');
+  if (!b) return;
+  const n = checkErrors(deck);
+  b.textContent = n;
+  b.hidden = !n;
+}
+
 function refreshDeck(deck) {
   const y = window.scrollY;
   const m = location.hash.match(/^#\/deck\/[\w]+\/?(\w+)?/);
@@ -3249,6 +3265,12 @@ function checkRow(c, kind, sub = null) {
 // brData: id del mazzo → { combos: lista | null (in arrivo) | 'err', sig, speed }
 const brData = new Map();
 const brOpen = new Set(); // sezioni delle combo aperte (chiuse all'inizio)
+// Resoconto del bracket coi dati che ci sono adesso (combo in memoria o nella cache EDHREC, velocità se aggiornata).
+function bracketNow(deck) {
+  const bd = brData.get(deck.id);
+  const combos = Array.isArray(bd?.combos) ? bd.combos : store.getEdhrec(`combos:${api.edhrecSlug(cmdNames(deck))}`);
+  return bracketReport(deck, Array.isArray(combos) ? combos : null, bd?.sig === cardsSig(deck) ? bd.speed : null);
+}
 const cardsSig = (deck) => [...deck.commanders.map((c) => `${c.name}*`), ...deck.cards.map((c) => `${c.name}${c.qty}`)].sort().join('|');
 
 async function loadBracket(el, deck) {
@@ -3272,7 +3294,8 @@ async function loadBracket(el, deck) {
   await new Promise((r) => setTimeout(r, 30));
   const combos = Array.isArray(d.combos) ? deckCombos(now, d.combos) : [];
   d.speed = simulate({ deck: now, combos, games: CONFIG.BRACKET_GAMES });
-  if (el.isConnected && el.querySelector('.kchecks')) renderChecks(el, now);
+  if (el?.isConnected && el.querySelector('.kchecks')) renderChecks(el, now);
+  else if (location.hash.includes(`/deck/${now.id}`)) updateBadge(now);
 }
 
 function bracketPicker(deck) {
@@ -3298,7 +3321,7 @@ function bracketPicker(deck) {
 
 function bracketHtml(deck, r, d) {
   const B = BRACKETS;
-  const loading = !d || d.combos === null;
+  const loading = (!d || d.combos === null) && !store.getEdhrec(`combos:${api.edhrecSlug(cmdNames(deck))}`);
   const err = d?.combos === 'err';
   const [T, P] = CONFIG.BRACKET_FAST;
   const pct = (x) => Math.round(x * 100);
@@ -3387,7 +3410,7 @@ function renderChecks(el, deck) {
   // Bracket: solo con un comandante. Combo e velocità arrivano dopo (loadBracket ridisegna).
   const hasBr = deck.commanders.length > 0;
   const bd = brData.get(deck.id);
-  const br = hasBr ? bracketReport(deck, Array.isArray(bd?.combos) ? bd.combos : null, bd?.sig === cardsSig(deck) ? bd.speed : null) : null;
+  const br = hasBr ? bracketNow(deck) : null;
   const nBr = br ? br.bad.length : 0;
   const nBad = errs.length + nBr;
   const brTxt = !br ? '' : br.mine ? (nBr ? ` · <b>${nBr}</b> fuori dal bracket ${br.mine}` : ` · bracket ${br.mine} rispettato`) : ` · secondo l'app <b>bracket ${br.appLabel}</b>`;
@@ -3482,6 +3505,7 @@ function renderChecks(el, deck) {
   };
   // Ridisegnando nella stessa scheda (es. dopo una modifica dalla scheda carta) i gesti restano quelli di prima.
   if (!el.dataset.gest) { el.dataset.gest = '1'; listGestures(el, deck, openFromRow); }
+  updateBadge(deck);
   if (hasBr) loadBracket(el, deck);
 }
 
