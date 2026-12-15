@@ -136,7 +136,7 @@ export function prints(oracleId) {
 }
 
 // Versione della scelta della stampa italiana: le voci in cache con un'altra versione si riscaricano.
-export const ITALIAN_V = 4;
+export const ITALIAN_V = 5;
 
 // Parole inglesi frequenti nel testo delle regole e assenti in italiano: servono a riconoscere
 // le stampe italiane che su Scryfall hanno il testo in inglese (es. EOC). Niente "creature": è anche italiano.
@@ -146,6 +146,9 @@ const looksEnglish = (text, oracle) => text === oracle || (text.match(EN_WORDS) 
 // Tra le stampe italiane (già ridotte con slim, dalla più recente): nome, tipo e testo italiani dalla più
 // recente nitida, poi da una con un'immagine qualsiasi. Se a quella manca il tipo in italiano (Scryfall spesso non lo ha sulle stampe
 // nuove) o il testo italiano (vuoto o in inglese), li prende dalla stampa italiana più recente che li ha.
+// Se nessuna stampa ha il testo italiano (es. le carte nuove di EOE/EOC su Scryfall), printed_text è null
+// (la scheda mostra il testo oracle inglese, aggiornato e con i simboli) e textEn = true: la voce in cache
+// si riscarica ogni IT_RETRY_DAYS, così quando Scryfall aggiunge la traduzione l'app la trova.
 // null se la lista è vuota.
 export function pickItalian(list) {
   const best = list.find((c) => c.hires) || list.find((c) => c.image_ok) || list[0];
@@ -158,7 +161,8 @@ export function pickItalian(list) {
   return {
     ...best,
     printed_type_line: typed ? typed.printed_type_line : best.printed_type_line,
-    printed_text: texted ? texted.printed_text : best.printed_text,
+    printed_text: texted ? texted.printed_text : null,
+    textEn: !texted && !!best.oracle_text,
     // Stampe italiane per set e numero, per mostrare l'immagine IT solo della stampa di cui si vede il prezzo:
     // itHi = nitide [set, numero, immagine, retro], itLow = "set:numero" con scansione sfocata.
     itHi: list.filter((c) => c.image_ok && c.hires).map((c) => [c.set, c.cn, c.img, c.img_back]),

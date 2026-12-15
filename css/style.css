@@ -673,6 +673,7 @@ svg .f { fill: currentColor; stroke: none; }
 .sc-step b { min-width: 22px; text-align: center; font-weight: 600; }
 .sc-head .seg button.active { background: rgba(255,255,255,.14); box-shadow: none; }
 .sc-text i { color: var(--muted); }
+.sc-tnote { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; line-height: 1.45; color: var(--muted); }
 
 /* ---------- v23: sezione Token (pedine e segnalini di gioco) ---------- */
 /* stile diverso dalle carte del mazzo: riquadri tratteggiati con la carta intera accanto al nome */

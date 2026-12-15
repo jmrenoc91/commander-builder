@@ -1531,13 +1531,19 @@ function openCard(card, ctx = {}) {
   const loadItalian = async () => {
     const cached = store.getItalian(card.oracle_id);
     // Le voci salvate da versioni precedenti (senza immagine nitida o tipo italiano recuperato) si riscaricano.
-    if (cached !== undefined && (cached === null || cached.itv === api.ITALIAN_V)) { s.it = cached; return; }
+    // Quelle senza testo italiano si riprovano ogni IT_RETRY_DAYS: Scryfall può aggiungerlo più avanti.
+    const retry = cached?.textEn && Date.now() - (cached.t || 0) > CONFIG.IT_RETRY_DAYS * 864e5;
+    if (cached !== undefined && (cached === null || cached.itv === api.ITALIAN_V) && !retry) { s.it = cached; return; }
     s.itLoading = true; render();
     try {
       const it = await api.italian(card.oracle_id);
       store.setItalian(card.oracle_id, it);
       s.it = it;
-    } catch { s.it = undefined; toast('Traduzione non disponibile ora'); }
+    } catch {
+      // Senza rete si tiene la traduzione vecchia, se è della versione giusta.
+      s.it = cached?.itv === api.ITALIAN_V ? cached : undefined;
+      if (!s.it) toast('Traduzione non disponibile ora');
+    }
     s.itLoading = false;
   };
 
@@ -1603,6 +1609,9 @@ function openCard(card, ctx = {}) {
     const otherIt = useIt && !itHi && (s.it.itHi || []).length > 0;
     const imgNote = !useIt || itHi ? ''
       : `Immagine in inglese: ${itLow ? 'la scansione italiana di questa stampa è sfocata' : 'questa stampa non è uscita in italiano'}.${otherIt ? ` Le stampe con l'etichetta IT (in "${owned() ? 'Cambia stampa' : 'Vedi stampe'}") hanno l'immagine italiana.` : ''}`;
+    // Testo rimasto in inglese perché Scryfall non ha la traduzione (es. Edge of Eternities): lo si dice.
+    const textNote = useIt && s.it.textEn
+      ? '<p class="sc-tnote">Testo in inglese: Scryfall non ha ancora la traduzione italiana di questa carta. L\'app riprova da sola ogni tanto.</p>' : '';
     const entry = inDeck();
     const maybe = !entry && inMaybe();
     const cmd = isCmd();
@@ -1681,7 +1690,7 @@ function openCard(card, ctx = {}) {
         ${sh.cardmarket ? `<a class="sc-cm" href="${esc(sh.cardmarket)}" target="_blank" rel="noopener">${ICON.ext}<span>Cardmarket</span></a>` : ''}
       </div>
       ${entry ? '<p class="sc-hint">Tocca Normale o Foil per scegliere quale hai</p>' : ''}
-      ${text ? `<div class="sc-box sc-text">${textHtml(text).replace(/\(([^()]*)\)/g, '<i>($1)</i>')}</div>` : ''}
+      ${text ? `<div class="sc-box sc-text">${textHtml(text).replace(/\(([^()]*)\)/g, '<i>($1)</i>')}${textNote}</div>` : ''}
       ${edhBox(deck, sh)}
       ${catsHtml()}
       ${bar ? `<div class="sc-bar">${bar}</div>` : ''}`, keep);

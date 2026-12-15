@@ -24,6 +24,9 @@ export const CONFIG = {
   COLLECTION_BATCH: 75,
   // Quante traduzioni italiane tenere in cache sul dispositivo
   IT_CACHE_MAX: 600,
+  // Ogni quanti giorni riprovare a scaricare la traduzione delle carte che su Scryfall non hanno il testo
+  // italiano (es. Edge of Eternities): quando Scryfall lo aggiunge, l'app lo trova da sola
+  IT_RETRY_DAYS: 7,
   // Quante pedine e segnalini (sezione Token) tenere in cache sul dispositivo
   TOKEN_CACHE_MAX: 400,
 

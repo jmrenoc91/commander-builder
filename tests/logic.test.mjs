@@ -498,7 +498,7 @@ test('pickItalian: stampa nitida, tipo italiano preso da un\'altra stampa', () =
   const it = pickItalian(list);
   assert.equal(it.set, 'trc');
   assert.equal(it.printed_type_line, 'Artefatto');
-  assert.equal(it.itv, 4);
+  assert.equal(it.itv, 5);
   assert.deepEqual(it.itHi.map((x) => x[0]), ['trc', 'soc']);
   assert.deepEqual(it.itLow, ['eoc:1', 'old:1']);
   // tipo uguale a quello inglese (carte bifronte ridotte da slim) = mancante
@@ -526,6 +526,13 @@ test('pickItalian: testo italiano preso da un\'altra stampa se manca o è in ing
   assert.equal(it.printed_text, '{T}: Aggiungi {C}{C}.');
   // testo italiano già presente: resta
   assert.equal(pickItalian([p({ hires: true, printed_text: ita })]).printed_text, ita);
+  assert.equal(pickItalian([p({ hires: true, printed_text: ita })]).textEn, false);
+  // nessuna stampa col testo italiano (carte nuove di EOE): niente testo, segnata da riprovare
+  it = pickItalian([p({ set: 'eoe', hires: true, printed_text: 'Search your library for up to two basic land cards, reveal them.' })]);
+  assert.equal(it.printed_text, null);
+  assert.equal(it.textEn, true);
+  // carta senza testo (creatura vanilla): non manca niente
+  assert.equal(pickItalian([p({ oracle_text: '', printed_text: null, hires: true })]).textEn, false);
 });
 
 test('filterPrints: set, codice, numero, anno; più parole tutte richieste', () => {
