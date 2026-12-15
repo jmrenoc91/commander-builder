@@ -7,6 +7,8 @@ https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul 
 
 - **Lingua:** parlare in italiano. Commenti e testi dell'interfaccia in italiano; le carte restano in inglese, con il tasto IT per la traduzione.
 - **Spiegazioni:** spiegare ogni modifica al codice. Rabbit prova tutto dal telefono e nota subito le regressioni.
+- **Prima si discute, poi si modifica:** prima di qualsiasi modifica al codice, proporre a Rabbit idee e suggerimenti, con pro e contro, e aspettare il via. Vale anche per i bug trovati durante il lavoro: si segnalano e si propone la correzione, senza farla di propria iniziativa.
+- **Modifiche grafiche:** prima di farle, preparare un bozzetto che mostri il risultato finito. Di solito è uno screenshot a misura di telefono (Playwright, viewport circa 412×900, deviceScaleFactor 2) della pagina con la modifica applicata su dati realistici, inviato a Rabbit. Si procede solo dopo la sua approvazione.
 - **Rilascio:** commit e push diretti su `main` (`git -c push.negotiate=true push`). A ogni rilascio:
   - aumentare `VERSION` in `sw.js`;
   - aumentare `APP_VERSION` in `js/config.js`, il numero che compare nel menu ⋯ della home;
