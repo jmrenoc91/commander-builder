@@ -498,7 +498,7 @@ test('pickItalian: stampa nitida, tipo italiano preso da un\'altra stampa', () =
   const it = pickItalian(list);
   assert.equal(it.set, 'trc');
   assert.equal(it.printed_type_line, 'Artefatto');
-  assert.equal(it.itv, 2);
+  assert.equal(it.itv, 3);
   // tipo uguale a quello inglese (carte bifronte ridotte da slim) = mancante
   const dfc = pickItalian([p({ set: 'a', hires: true, printed_type_line: 'Artifact' }), p({ set: 'b', printed_type_line: 'Artefatto' })]);
   assert.equal(dfc.set, 'a');
@@ -506,4 +506,22 @@ test('pickItalian: stampa nitida, tipo italiano preso da un\'altra stampa', () =
   // nessuna stampa col tipo: resta com'è
   assert.equal(pickItalian([p({ hires: true })]).printed_type_line, null);
   assert.equal(pickItalian([]), null);
+});
+
+test('pickItalian: testo italiano preso da un\'altra stampa se manca o è in inglese', () => {
+  const p = (o) => ({ type_line: 'Sorcery', printed_type_line: 'Stregoneria', oracle_text: 'Search your library for up to two basic land cards.', hires: false, image_ok: true, ...o });
+  const ita = 'Passa in rassegna il tuo grimorio per trovare fino a due carte terra base.';
+  // testo inglese sulla stampa scelta (come EOC su Scryfall)
+  let it = pickItalian([p({ set: 'eoc', printed_text: 'Search your library for up to two basic land cards, reveal them.' }), p({ set: 'tdc', printed_text: ita })]);
+  assert.equal(it.set, 'eoc');
+  assert.equal(it.printed_text, ita);
+  // testo vuoto
+  it = pickItalian([p({ set: '7ed', hires: true, printed_text: null }), p({ set: 'cmr', printed_text: ita })]);
+  assert.equal(it.printed_text, ita);
+  // testo uguale all'oracle inglese
+  const sol = (o) => p({ oracle_text: '{T}: Add {C}{C}.', ...o });
+  it = pickItalian([sol({ hires: true, printed_text: '{T}: Add {C}{C}.' }), sol({ printed_text: '{T}: Aggiungi {C}{C}.' })]);
+  assert.equal(it.printed_text, '{T}: Aggiungi {C}{C}.');
+  // testo italiano già presente: resta
+  assert.equal(pickItalian([p({ hires: true, printed_text: ita })]).printed_text, ita);
 });

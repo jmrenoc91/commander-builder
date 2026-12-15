@@ -126,17 +126,31 @@ export function prints(oracleId) {
 }
 
 // Versione della scelta della stampa italiana: le voci in cache con un'altra versione si riscaricano.
-export const ITALIAN_V = 2;
+export const ITALIAN_V = 3;
+
+// Parole inglesi frequenti nel testo delle regole e assenti in italiano: servono a riconoscere
+// le stampe italiane che su Scryfall hanno il testo in inglese (es. EOC). Niente "creature": è anche italiano.
+const EN_WORDS = /\b(the|you|your|target|add|each|this|with|and|from|may|when|whenever|card|cards|player)\b/gi;
+const looksEnglish = (text, oracle) => text === oracle || (text.match(EN_WORDS) || []).length >= 2;
 
 // Tra le stampe italiane (già ridotte con slim, dalla più recente): la più recente nitida, poi una con
 // un'immagine qualsiasi. Se a quella manca il tipo in italiano (Scryfall spesso non lo ha sulle stampe
-// nuove), lo prende dalla stampa italiana più recente che ce l'ha. null se la lista è vuota.
+// nuove) o il testo italiano (vuoto o in inglese), li prende dalla stampa italiana più recente che li ha.
+// null se la lista è vuota.
 export function pickItalian(list) {
   const best = list.find((c) => c.hires) || list.find((c) => c.image_ok) || list[0];
   if (!best) return null;
   const hasType = (c) => c.printed_type_line && c.printed_type_line !== c.type_line;
   const typed = hasType(best) ? best : list.find(hasType);
-  return { ...best, printed_type_line: typed ? typed.printed_type_line : best.printed_type_line, itv: ITALIAN_V };
+  // Stesso ripiego per il testo, quando manca o è in inglese.
+  const hasText = (c) => c.printed_text && !looksEnglish(c.printed_text, c.oracle_text);
+  const texted = hasText(best) ? best : list.find(hasText);
+  return {
+    ...best,
+    printed_type_line: typed ? typed.printed_type_line : best.printed_type_line,
+    printed_text: texted ? texted.printed_text : best.printed_text,
+    itv: ITALIAN_V,
+  };
 }
 
 // La stampa italiana da mostrare (vedi pickItalian), oppure null se la carta non esiste in italiano.
