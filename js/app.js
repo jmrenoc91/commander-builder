@@ -5,7 +5,7 @@ import * as store from './store.js';
 import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
-  filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
+  filterPrints, artGroups, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
   tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo,
   SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith,
 } from './rules.js';
@@ -196,13 +196,14 @@ const tintStyle = (d) => { const [a, b] = deckTint(deckIdentity(d)); return `--c
 const cssUrl = (u) => `url('${esc(u).replace(/'/g, '%27')}')`;
 
 // Anello dello Stato del mazzo: pieno = massimo della fascia, la parte chiara del bordo è la fascia.
-const STATE_GRAD = { low: ['#f3c04f', '#e0803a'], ok: ['#6fe3a8', '#2fa38a'], high: ['#9ec5ff', '#4a7fd9'] };
+// v32: tutti in argento, lo stato lo dice l'etichetta sotto (spunta, −N, +N).
+const STATE_GRAD = ['#f2f4f8', '#7d8697'];
 function stateRing(x, i) {
   const r = 21;
   const C = 2 * Math.PI * r;
   const full = x.range[1];
   const b0 = x.range[0] / full;
-  const [a, b] = STATE_GRAD[x.st];
+  const [a, b] = STATE_GRAD;
   return `<button class="sring ${x.st}" data-ring="${x.key}" style="--d:${250 + i * 80}ms" aria-label="${x.label}: ${x.n}">
     <svg viewBox="0 0 54 54"><defs><linearGradient id="sg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
       <circle cx="27" cy="27" r="${r}" class="tr"/>
@@ -604,8 +605,6 @@ function euroParts(v) {
   return [Math.floor(cents / 100), `,${String(cents % 100).padStart(2, '0')} €`];
 }
 
-const CURVE_KEYS = ['C', 'M', 'W', 'U', 'B', 'R', 'G']; // dall'alto in basso nelle barre impilate
-const CURVE_NAMES = { W: 'Bianco', U: 'Blu', B: 'Nero', R: 'Rosso', G: 'Verde', M: 'Multicolore', C: 'Incolore' };
 const RINGS = [['land', 'Terre'], ['rocks', 'Rocce'], ['ramp', 'Ramp'], ['draw', 'Pescate'], ['removal', 'Rimozioni'], ['wipe', 'Wipe']];
 const RING_C = 2 * Math.PI * 17;
 
@@ -642,10 +641,9 @@ function deckHeadHtml(deck) {
 }
 
 function dashHtml(deck, s) {
-  const cols = colorCurve(deck);
-  const tot = (b) => CURVE_KEYS.reduce((a, k) => a + b[k], 0);
-  const max = Math.max(1, ...cols.map(tot));
-  const used = CURVE_KEYS.filter((k) => cols.some((b) => b[k])).reverse();
+  // v32: curva divisa solo tra creature (argento chiaro) e altre magie (grafite).
+  const { cre, oth } = typeCurve(deck, 6);
+  const max = Math.max(1, ...cre.map((n, i) => n + oth[i]));
   const { categories } = functionCounts(deck, catsOf);
   const byKey = Object.fromEntries(categories.map((c) => [c.key, c]));
   const ring = ([key, label], i) => {
@@ -663,16 +661,16 @@ function dashHtml(deck, s) {
     <div class="glass dash">
       <div class="dlab">Curva di mana <span>media ${s.avgMv.toFixed(1).replace('.', ',')}</span></div>
       <div class="curve2">
-        ${cols.map((b, i) => `
+        ${cre.map((n, i) => `
           <div class="cb">
-            <em>${tot(b)}</em>
-            <div class="stack" style="--h:${Math.max(3, (tot(b) / max) * 100)}%;--d:${i * 70}ms">
-              ${CURVE_KEYS.filter((k) => b[k]).map((k) => `<i class="k${k}" style="flex:${b[k]}"></i>`).join('')}
+            <em>${n + oth[i]}</em>
+            <div class="stack" style="--h:${Math.max(3, ((n + oth[i]) / max) * 100)}%;--d:${i * 70}ms">
+              ${oth[i] ? `<i class="ko" style="flex:${oth[i]}"></i>` : ''}${n ? `<i class="kc" style="flex:${n}"></i>` : ''}
             </div>
             <span>${i === 6 ? '6+' : i}</span>
           </div>`).join('')}
       </div>
-      <div class="legend">${used.map((k) => `<span><i class="k${k}"></i>${CURVE_NAMES[k]}</span>`).join('')}</div>
+      <div class="legend"><span><i class="kc"></i>Creature</span><span><i class="ko"></i>Altre magie</span></div>
       <div class="rings">${RINGS.map(ring).join('')}</div>
     </div>`;
 }
@@ -2216,106 +2214,142 @@ function pickDeck(card) {
   };
 }
 
-// ---------- statistiche ----------
+// ---------- statistiche (v32, dal bozzetto in bozzetti/stats/) ----------
+// Tutte le barre in argento; la curva distingue solo creature e altre magie.
 const COLOR_HEX = { W: '#f3ead2', U: '#4f8fd6', B: '#8c7a8f', R: '#e0553f', G: '#3f9d5a', C: '#a9a9a9' };
-
-function bars(items, max) {
-  return items.map(([label, n, color]) => `
-    <div class="hbar">
-      <span class="hbar-label">${label}</span>
-      <span class="hbar-track"><span class="hbar-fill" style="width:${max ? (n / max) * 100 : 0}%;${color ? `background:${color}` : ''}"></span></span>
-      <span class="hbar-n">${n}</span>
-    </div>`).join('');
-}
+const STAT_LABEL = { land: 'Terre', rocks: 'Rocce', ramp: 'Ramp', draw: 'Pescate', removal: 'Rimozioni', wipe: 'Wipe' };
+let statsOpen = null; // funzione con le carte aperte (una alla volta)
+const statsTypes = new Map(); // id del mazzo → tipi medi EDHREC (null = non disponibili)
+const fmt2 = (n) => n.toFixed(2).replace('.', ',');
+// Etichetta di stato: −N sotto, +N sopra, spunta se dentro.
+const chip = (d) => (d === 0 ? ICON.check : d < 0 ? `−${-d}` : `+${d}`);
 
 function renderStats(el, deck) {
+  if (!deck.cards.length) { el.innerHTML = '<p class="empty">Aggiungi delle carte per vedere le statistiche.</p>'; return; }
   const s = stats(deck);
-  const maxCurve = Math.max(1, ...s.curve);
-  const typeItems = [...TYPE_ORDER, 'Other'].filter((t) => s.types[t]).map((t) => [TYPE_NAMES[t], s.types[t]]);
-  const pipItems = [...COLORS, 'C'].filter((c) => s.colorPips[c]).map((c) => [`${sym(`{${c}}`)} ${COLOR_NAMES[c]}`, s.colorPips[c], COLOR_HEX[c]]);
+  const state = deckState(deck, catsOf);
+  const priced = s.total - s.missingPrices;
+  const cre = s.types.Creature || 0;
+  const first = !el.querySelector('.stats');
 
-  el.innerHTML = `
-    <div class="tiles">
-      <div class="tile"><span class="muted small">Carte</span><strong>${s.total}</strong></div>
-      <div class="tile"><span class="muted small">Terre</span><strong>${s.lands}</strong></div>
-      <div class="tile"><span class="muted small">Valore medio di mana</span><strong>${s.avgMv.toFixed(2)}</strong></div>
-      <div class="tile"><span class="muted small">Valore</span><strong>${euro(s.value)}</strong></div>
+  const tiles = `<div class="spanel stiles">
+    <div class="stile"><b>${fmt2(s.avgMv)}</b><span>Costo medio</span><em>terre escluse</em></div>
+    <div class="stile"><b>${s.lands}</b><span>Terre</span><em>fascia ${CONFIG.LANDS_RANGE.join('–')}</em></div>
+    <div class="stile"><b>${cre}</b><span>Creature</span><em>${s.total ? Math.round((cre / s.total) * 100) : 0}% del mazzo</em></div>
+    <div class="stile"><b>${priced ? Math.round(s.value / priced) : 0}<small> €</small></b><span>A carta</span><em>in media</em></div>
+  </div>`;
+
+  const { cre: cc, oth } = typeCurve(deck);
+  const maxC = Math.max(1, ...cc.map((n, i) => n + oth[i]));
+  const top = Math.ceil(maxC / 5) * 5;
+  const h = (v) => (v / top) * 130;
+  const curve = `<div class="spanel">
+    <div class="sp-h"><span class="st">Curva di mana</span><span class="r">terre escluse</span></div>
+    <div class="cwrap">
+      ${Array.from({ length: top / 5 + 1 }, (_, i) => `<i class="gl" style="bottom:${h(i * 5)}px"></i>`).join('')}
+      <i class="avg" style="left:${((s.avgMv + 0.5) / 8) * 100}%"><span>media ${fmt2(s.avgMv)}</span></i>
+      <div class="scurve">${cc.map((n, i) => `<div class="cc" style="--d:${i * 60}ms"><span class="n">${n + oth[i] || ''}</span>${oth[i] ? `<span class="cs o" style="height:${h(oth[i])}px"></span>` : ''}${n ? `<span class="cs c" style="height:${h(n)}px"></span>` : ''}</div>`).join('')}</div>
     </div>
-    ${functionsHtml(deck)}
-    <h3 class="group">Curva di mana <span class="muted small">(terre escluse)</span></h3>
-    <div class="curve">
-      ${s.curve.map((n, i) => `
-        <div class="col">
-          <span class="n">${n || ''}</span>
-          <span class="bar" style="height:${(n / maxCurve) * 100}%"></span>
-          <span class="lbl">${i === 7 ? '7+' : i}</span>
-        </div>`).join('')}
-    </div>
-    <h3 class="group">Tipi</h3>
-    ${typeItems.length ? bars(typeItems, Math.max(...typeItems.map((x) => x[1]))) : '<p class="empty">—</p>'}
-    <h3 class="group">Simboli di mana nei costi</h3>
-    ${pipItems.length ? bars(pipItems, Math.max(...pipItems.map((x) => x[1]))) : '<p class="empty">—</p>'}
-    ${manaBaseHtml(deck)}
-    <h3 class="group">Le carte più care</h3>
-    <div class="rows">
-      ${s.expensive.map((c) => `<div class="card-row static"><span class="name ellipsis">${esc(c.name)}</span><span class="price">${euro(c.price)}</span></div>`).join('') || '<p class="empty">—</p>'}
-    </div>
-    ${s.missingPrices ? `<p class="muted small">${s.missingPrices} carte senza prezzo Cardmarket non sono nel totale.</p>` : ''}
-    <p class="muted small">Prezzi aggiornati: ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT')}</p>`;
-  // Il link ai consigli apre la scheda Idee direttamente sulla vista "Consigli".
-  el.onclick = (e) => { if (e.target.closest('[data-a="smart"]')) nextIdeasView = 'smart'; };
+    <div class="cx">${cc.map((_, i) => `<span>${i === 7 ? '7+' : i}</span>`).join('')}</div>
+    <div class="slegend"><span><i class="c"></i>Creature <b>${cc.reduce((x, y) => x + y)}</b></span><span><i class="o"></i>Altre magie <b>${oth.reduce((x, y) => x + y)}</b></span></div>
+  </div>`;
+
+  el.innerHTML = `<div class="stats${first ? ' grow' : ''}">${tiles}${statsFuncsHtml(deck, state)}${curve}<div id="st-types">${statsTypesHtml(deck, s)}</div>${statsColorsHtml(deck)}
+    <p class="sfoot">${s.missingPrices ? `${s.missingPrices} carte senza prezzo Cardmarket non sono nel valore.<br>` : ''}Prezzi aggiornati ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>`;
+  // Entrata: le barre crescono da zero la prima volta che si apre la scheda.
+  if (first) requestAnimationFrame(() => requestAnimationFrame(() => el.querySelector('.stats')?.classList.remove('grow')));
+  loadStatsTypes(el, deck);
+
+  el.onclick = (e) => {
+    const fb = e.target.closest('.fb[data-k]');
+    if (fb) { statsOpen = statsOpen === fb.dataset.k ? null : fb.dataset.k; renderStats(el, deck); return; }
+    const fc = e.target.closest('.fcard');
+    if (fc) {
+      const names = [...fc.parentElement.querySelectorAll('.fcard')].map((x) => x.dataset.name);
+      const get = (n) => deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n);
+      openCard(get(fc.dataset.name), { deck, nav: { items: names, i: names.indexOf(fc.dataset.name), get } });
+      return;
+    }
+    if (e.target.closest('.fmore')) { nextIdeasView = 'smart'; location.hash = `#/deck/${deck.id}/ideas`; }
+  };
 }
 
-function functionsHtml(deck) {
+function statsFuncsHtml(deck, state) {
   const { categories } = functionCounts(deck, catsOf);
-  if (!deck.cards.length) return '';
-  const maxN = Math.max(12, ...categories.map((c) => c.count));
-  const label = { low: 'pochi', high: 'tanti', ok: 'ok', none: '' };
-  return `
-    <h3 class="group">Funzioni <span class="muted small">(obiettivo tipico in grigio)</span></h3>
-    <div class="funcs">
-      ${categories.map((c) => `
-        <details class="func ${c.status}">
-          <summary>
-            <span class="func-label">${esc(c.label)}</span>
-            <span class="hbar-track">
-              ${c.range ? `<span class="func-target" style="left:${(c.range[0] / maxN) * 100}%;width:${((c.range[1] - c.range[0]) / maxN) * 100}%"></span>` : ''}
-              <span class="hbar-fill" style="width:${(c.count / maxN) * 100}%"></span>
-            </span>
-            <span class="func-n">${c.count}${c.range ? `<span class="muted small">/${c.range[0]}-${c.range[1]}</span>` : ''}</span>
-            ${label[c.status] && c.status !== 'ok' ? `<span class="func-st">${label[c.status]}</span>` : ''}
-          </summary>
-          <div class="small muted">${c.cards.length ? c.cards.map((x) => esc(displayName(x))).join(' · ') : 'Nessuna carta.'}</div>
-        </details>`).join('')}
-    </div>
-    ${deck.commanders.length && categories.some((c) => c.status === 'low')
-    ? `<a class="btn small" href="#/deck/${deck.id}/ideas" data-a="smart">Cosa aggiungere? Consigli da EDHREC →</a>` : ''}`;
+  const byKey = Object.fromEntries(categories.map((c) => [c.key, c]));
+  // Ogni barra ha la sua scala: la fascia sta a circa due terzi, così le funzioni piccole non spariscono accanto alle terre.
+  const scale = (x) => Math.max(x.n, x.range[1] * 1.5);
+  const cards = (key) => {
+    const list = key === 'land' ? deck.cards.filter((c) => mainType(c) === 'Land') : byKey[key]?.cards || [];
+    return `<div class="fcards">${list.length ? list.map((c) => `<button class="fcard" data-name="${esc(c.name)}"><img src="${esc(c.art || c.img)}" alt="" loading="lazy"><span>${esc(displayName(c).split(',')[0])}</span></button>`).join('') : '<p class="snote">Nessuna carta.</p>'}</div>`;
+  };
+  const row = (key, label, bar, v, sg, cls) => `<button class="fb ${cls} ${statsOpen === key ? 'open' : ''}" data-k="${key}">
+      <span class="l">${esc(label)}</span><span class="t">${bar}</span><span class="v">${v}</span><span class="sg">${sg}</span>${ICON.chev}
+    </button>${statsOpen === key ? cards(key) : ''}`;
+  const main = state.map((x) => row(x.key, STAT_LABEL[x.key],
+    `<span class="band" style="left:${(x.range[0] / scale(x)) * 100}%;width:${((x.range[1] - x.range[0]) / scale(x)) * 100}%"></span><span class="f" style="width:${(x.n / scale(x)) * 100}%"></span>`,
+    `<b>${x.n}</b> / ${x.range[0]}–${x.range[1]}`, chip(x.st === 'low' ? -x.diff : x.st === 'high' ? x.diff : 0), x.st)).join('');
+  const extra = categories.filter((c) => !c.range).map((c) => row(c.key, c.label,
+    `<span class="f" style="width:${(c.count / Math.max(c.count, 10)) * 100}%"></span>`, `<b>${c.count}</b>`, '', 'none')).join('');
+  const inBand = state.filter((x) => x.st === 'ok').length;
+  const low = state.filter((x) => x.st === 'low').map((x) => STAT_LABEL[x.key]);
+  return `<div class="spanel">
+    <div class="sp-h"><span class="st">Funzioni</span><span class="r"><b>${inBand} su ${state.length}</b> nella fascia tipica</span></div>
+    <div class="fbars">${main}${extra ? `<div class="fsep"></div>${extra}` : ''}</div>
+    ${low.length && deck.commanders.length ? `<button class="fmore"><span>Da rinforzare: <b>${low.join(', ')}</b></span>${ICON.fwd}</button>` : ''}
+  </div>`;
 }
 
-function manaBaseHtml(deck) {
+// Tipi: contro il mazzo medio EDHREC se la pagina del comandante c'è, altrimenti solo i conteggi.
+function statsTypesHtml(deck, s) {
+  const avg = statsTypes.get(deck.id);
+  const cmp = avg ? typeComparison(deck, avg).filter((r) => TYPE_NAMES[r.type] && (r.mine || r.avg)) : [];
+  const rows = cmp.length ? cmp.sort((a, b) => b.mine - a.mine || b.avg - a.avg).map((r) => ({ label: TYPE_NAMES[r.type], mine: r.mine, avg: r.avg }))
+    : [...TYPE_ORDER, 'Other'].filter((t) => s.types[t]).map((t) => ({ label: TYPE_NAMES[t], mine: s.types[t] })).sort((a, b) => b.mine - a.mine);
+  if (!rows.length) return '';
+  const max = Math.max(1, ...rows.flatMap((r) => [r.mine, r.avg || 0]));
+  const sg = (r) => { const d = r.mine - r.avg; return chip(Math.abs(d) <= 1 ? 0 : d); };
+  return `<div class="spanel">
+    <div class="sp-h"><span class="st">Tipi</span><span class="r">${cmp.length ? 'contro la media EDHREC' : `su ${s.total} carte`}</span></div>
+    <div class="tbars">${rows.map((r) => `<div class="tb2 ${r.avg != null ? 'avg' : ''}"><span class="l">${r.label}</span>
+      <span class="t"><span class="f" style="width:${(r.mine / max) * 100}%"></span>${r.avg != null ? `<i class="tk" style="left:${(r.avg / max) * 100}%"></i>` : ''}</span>
+      <span class="v">${r.mine}${r.avg != null ? `<small>/ ${r.avg}</small>` : ''}</span>${r.avg != null ? `<span class="sg">${sg(r)}</span>` : ''}</div>`).join('')}</div>
+    ${cmp.length ? '<p class="snote">La lineetta bianca è la media dei mazzi EDHREC con questo comandante.</p>' : ''}
+  </div>`;
+}
+
+// Scarica (o prende dalla cache) la pagina EDHREC del comandante e ridisegna solo il riquadro dei Tipi.
+async function loadStatsTypes(el, deck) {
+  if (!deck.commanders.length || statsTypes.has(deck.id)) return;
+  statsTypes.set(deck.id, null);
+  try {
+    const page = await edhPage(deck);
+    if (!page.types) return;
+    statsTypes.set(deck.id, page.types);
+  } catch { statsTypes.delete(deck.id); return; }
+  const box = el.querySelector('#st-types');
+  if (box && el.isConnected) box.innerHTML = statsTypesHtml(store.getDeck(deck.id) || deck, stats(store.getDeck(deck.id) || deck));
+}
+
+function statsColorsHtml(deck) {
   const mb = manaBase(deck);
   if (!mb.length) return '';
+  const head = '<div class="sp-h"><span class="st">Colori</span><span class="r">costi contro terre</span></div>';
   // Le carte salvate con la prima versione non sanno che mana producono: le aggiorno da Scryfall.
-  if ([...deck.cards].some((c) => !Array.isArray(c.produced_mana))) {
+  if (deck.cards.some((c) => !Array.isArray(c.produced_mana))) {
     refreshPrices(deck, false);
-    return '<h3 class="group">Base di mana</h3><p class="muted small">Calcolo le fonti di mana…</p>';
+    return `<div class="spanel">${head}<p class="snote">Calcolo le fonti di mana…</p></div>`;
   }
-  const pct = (x) => `${Math.round(x * 100)}%`;
-  return `
-    <h3 class="group">Base di mana <span class="muted small">(simboli nei costi contro terre che producono il colore)</span></h3>
-    <div class="manabase">
-      ${mb.map((m) => `
-        <div class="mb-row ${m.short ? 'short' : ''}">
-          <div class="mb-head">${sym(`{${m.color}}`)} <strong>${COLOR_NAMES[m.color]}</strong>
-            <span class="muted small">${m.landSources} terre · ${m.otherSources} altre fonti</span></div>
-          <div class="hbar"><span class="hbar-label small">Simboli ${pct(m.pipShare)}</span>
-            <span class="hbar-track"><span class="hbar-fill" style="width:${m.pipShare * 100}%;background:${COLOR_HEX[m.color]}"></span></span></div>
-          <div class="hbar"><span class="hbar-label small">Terre ${pct(m.landShare)}</span>
-            <span class="hbar-track"><span class="hbar-fill" style="width:${m.landShare * 100}%;background:${COLOR_HEX[m.color]};opacity:.6"></span></span></div>
-          ${m.short ? '<div class="small danger-text">Poche terre per quanto lo usi.</div>' : ''}
-        </div>`).join('')}
-    </div>
-    <p class="muted small">Le terre che cercano altre terre (es. Evolving Wilds) non risultano come fonti.</p>`;
+  const pct = (x) => Math.round(x * 100);
+  return `<div class="spanel">${head}
+    ${mb.map((m) => `<div class="mcol" style="--mc:${COLOR_HEX[m.color]}">
+      <div class="mc-h"><span class="halo">${sym(`{${m.color}}`)}</span><b>${COLOR_NAMES[m.color]}</b>${m.short ? `<span class="warn">Poche terre</span>` : `<span class="ok">${ICON.check}Coperto</span>`}</div>
+      <div class="mbar"><span>Nei costi</span><span class="t"><span class="f" style="width:${pct(m.pipShare)}%"></span></span><span class="v"><b>${pct(m.pipShare)}%</b> · ${m.pips} simb.</span></div>
+      <div class="mbar"><span>Terre</span><span class="t"><span class="f light" style="width:${pct(m.landShare)}%"></span></span><span class="v"><b>${pct(m.landShare)}%</b> · ${m.landSources} terre</span></div>
+      <div class="mbar"><span>Altre fonti</span><span></span><span class="v"><b>${m.otherSources}</b> carte</span></div>
+    </div>`).join('')}
+    <p class="snote">Le terre che cercano altre terre (es. Evolving Wilds) non contano come fonti.</p>
+  </div>`;
 }
 
 // ---------- idee da EDHREC ----------

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -588,6 +588,22 @@ test('colorCurve: terre escluse, 6+ in fondo, multicolore e incolore', () => {
   assert.equal(c[3].M, 1);
   assert.equal(c[6].C, 1);
   assert.equal(c[0].C, 0); // le terre non contano
+});
+
+test('typeCurve: creature e altre magie, terre escluse, ultima colonna = N+', () => {
+  const deck = { commanders: [], cards: [
+    card({ name: 'Bolt', cmc: 1, type_line: 'Instant', qty: 2 }),
+    card({ name: 'Elf', cmc: 1, type_line: 'Creature — Elf' }),
+    card({ name: 'Emrakul', cmc: 15, type_line: 'Creature — Eldrazi' }),
+    card({ name: 'Forest', type_line: 'Basic Land — Forest', qty: 10 }),
+  ] };
+  const { cre, oth } = typeCurve(deck);
+  assert.equal(cre.length, 8);
+  assert.equal(oth[1], 2);
+  assert.equal(cre[1], 1);
+  assert.equal(cre[7], 1);
+  assert.equal(cre[0] + oth[0], 0); // le terre non contano
+  assert.equal(typeCurve(deck, 6).cre[6], 1);
 });
 
 test('deckTint: due colori, uno solo, incolore', () => {

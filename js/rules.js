@@ -357,6 +357,18 @@ export function colorCurve(deck) {
   return cols;
 }
 
+// v32: curva divisa solo tra creature e altre magie (terre escluse); colonne 0..last-1 e last+.
+export function typeCurve(deck, last = 7) {
+  const cre = Array(last + 1).fill(0);
+  const oth = Array(last + 1).fill(0);
+  deck.cards.forEach((c) => {
+    const t = mainType(c);
+    if (t === 'Land') return;
+    (t === 'Creature' ? cre : oth)[Math.min(last, Math.floor(c.cmc || 0))] += c.qty || 1;
+  });
+  return { cre, oth };
+}
+
 // Due colori per sfumature e accenti, dall'identità del mazzo (ordine WUBRG):
 // un colore = lo stesso più scuro come secondo, nessuno = grigio.
 const TINT = { W: '#c9b37a', U: '#3f7fd0', B: '#7d5f8f', R: '#e0603a', G: '#3fa66b', C: '#8f96a6' };
