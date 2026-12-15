@@ -1,7 +1,7 @@
 // Test delle funzioni pure: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slim, edhrecSlug, collection, search } from '../js/api.js';
+import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
 import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf } from '../js/rules.js';
@@ -485,4 +485,25 @@ test('Completa su misura: esuberi e scambi', () => {
   assert.deepEqual(on.add.map((a) => a.card.name), ['Draw Top']);
   // Sol Ring (95%) non entra: rocce all'obiettivo. Resta come scambio per la roccia meno giocata rimasta.
   assert.deepEqual(on.swaps.map((s) => [s.key, s.out.name, s.in.name]), [['rocks', 'Rock Draw', 'Sol Ring']]);
+});
+
+test('pickItalian: stampa nitida, tipo italiano preso da un\'altra stampa', () => {
+  const p = (o) => ({ type_line: 'Artifact', printed_type_line: null, hires: false, image_ok: true, ...o });
+  const list = [
+    p({ set: 'eoc' }),
+    p({ set: 'trc', hires: true }),
+    p({ set: 'soc', hires: true, printed_type_line: 'Artefatto' }),
+    p({ set: 'old', printed_type_line: 'Artefatto vecchio' }),
+  ];
+  const it = pickItalian(list);
+  assert.equal(it.set, 'trc');
+  assert.equal(it.printed_type_line, 'Artefatto');
+  assert.equal(it.itv, 2);
+  // tipo uguale a quello inglese (carte bifronte ridotte da slim) = mancante
+  const dfc = pickItalian([p({ set: 'a', hires: true, printed_type_line: 'Artifact' }), p({ set: 'b', printed_type_line: 'Artefatto' })]);
+  assert.equal(dfc.set, 'a');
+  assert.equal(dfc.printed_type_line, 'Artefatto');
+  // nessuna stampa col tipo: resta com'è
+  assert.equal(pickItalian([p({ hires: true })]).printed_type_line, null);
+  assert.equal(pickItalian([]), null);
 });

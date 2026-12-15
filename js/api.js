@@ -125,12 +125,26 @@ export function prints(oracleId) {
   return searchAll(`oracleid:${oracleId}`, { unique: 'prints', order: 'released', dir: 'desc' });
 }
 
-// La stampa italiana più recente nitida (alta risoluzione), poi una con un'immagine qualsiasi, oppure null se non esiste.
+// Versione della scelta della stampa italiana: le voci in cache con un'altra versione si riscaricano.
+export const ITALIAN_V = 2;
+
+// Tra le stampe italiane (già ridotte con slim, dalla più recente): la più recente nitida, poi una con
+// un'immagine qualsiasi. Se a quella manca il tipo in italiano (Scryfall spesso non lo ha sulle stampe
+// nuove), lo prende dalla stampa italiana più recente che ce l'ha. null se la lista è vuota.
+export function pickItalian(list) {
+  const best = list.find((c) => c.hires) || list.find((c) => c.image_ok) || list[0];
+  if (!best) return null;
+  const hasType = (c) => c.printed_type_line && c.printed_type_line !== c.type_line;
+  const typed = hasType(best) ? best : list.find(hasType);
+  return { ...best, printed_type_line: typed ? typed.printed_type_line : best.printed_type_line, itv: ITALIAN_V };
+}
+
+// La stampa italiana da mostrare (vedi pickItalian), oppure null se la carta non esiste in italiano.
 export async function italian(oracleId) {
   const list = await searchAll(`oracleid:${oracleId} lang:it`, {
     unique: 'prints', order: 'released', dir: 'desc', include_multilingual: 'true',
   });
-  return list.find((c) => c.hires) || list.find((c) => c.image_ok) || list[0] || null;
+  return pickItalian(list);
 }
 
 // Nomi italiani di molte carte insieme: { oracle_id: nome italiano | null }.

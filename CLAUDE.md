@@ -55,7 +55,7 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - ordine di riempimento: esuberi (esce una carta solo se nessuna sua voce scende sotto l'obiettivo, dalla meno giocata) → terre (mazzo senza terre: prima le base del mazzo medio con le loro quantità; poi non base sinergiche, poi più giocate; poi altre base a giro) → funzioni sotto l'obiettivo (più giocate) → posti liberi (sinergia ≥ `FILL_SYNERGY_MIN`, poi più giocate, saltando le carte di voci già all'obiettivo);
   - passo 2: anteprima con tabella Ora/Agg./Dopo/Obiettivo, Escono, Possibili scambi (tua carta meno giocata contro una della stessa funzione con almeno `FILL_SWAP_GAP` punti in più, solo suggerimento), Entrano per motivo;
   - candidate: le prime `FILL_POOL` carte della pagina EDHREC più il mazzo medio; obiettivi tenuti finché la scheda Idee è aperta.
-- **Scheda carta:** EN/IT (stampa italiana nitida se c'è, altrimenti immagine inglese col testo italiano), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
+- **Scheda carta:** EN/IT (stampa italiana nitida se c'è, altrimenti immagine inglese col testo italiano; tipo italiano preso da un'altra stampa IT se manca), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
 - **Menu del mazzo:** mano di prova, rinomina, condividi (`navigator.share`), esporta, aggiorna prezzi, elimina.
 
 ## Storico
@@ -98,6 +98,11 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - nella scheda carta, se la stampa IT scelta è sfocata, si mostra l'immagine inglese con la nota "Immagine in inglese: la scansione italiana è sfocata."; nome, tipo e testo restano in italiano;
   - le voci di `cb.it` salvate prima (senza `hires`) vengono riscaricate quando si apre la carta.
 
+- **v12:** tipo in italiano sempre presente:
+  - Scryfall spesso non ha `printed_type_line` sulle stampe IT recenti (quelle nitide scelte dalla v11, es. Sol Ring TRC mostrava "Artifact");
+  - `pickItalian()` in `api.js` (pura, testata): immagine dalla stampa scelta, tipo dalla stampa IT più recente che lo ha (un tipo uguale a quello inglese conta come mancante); nessuna richiesta in più;
+  - le voci di `cb.it` hanno `itv` (= `ITALIAN_V`, ora 2): quelle con un'altra versione vengono riscaricate quando si apre la carta.
+
 ## Idee non ancora fatte
 
 - Collezione/binder: carte possedute e mancanti per ogni mazzo.
@@ -105,4 +110,4 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 - Mazzo medio raggruppato per tipo, con "ne hai X su Y" per tipo.
 - Se EDHREC non ha il mazzo medio (comandanti nuovissimi): costruirne uno dalle carte più giocate rispettando i conteggi medi per tipo.
 - Completa su misura: salvare gli obiettivi per mazzo o come preset personale; toccare una carta in "Restano fuori"/scambi per scambiarla.
-- Tipo in italiano mancante per alcune stampe (es. Sol Ring TRC mostra "Artifact"): Scryfall non ha `printed_type_line`, si potrebbe prendere da un'altra stampa IT.
+- Testo in italiano: alcune stampe IT (es. EOC) hanno il testo in inglese; si potrebbe prendere da un'altra stampa IT come per il tipo (oggi raro, perché si scelgono stampe nitide).

@@ -739,8 +739,8 @@ function openCard(card, ctx = {}) {
 
   const loadItalian = async () => {
     const cached = store.getItalian(card.oracle_id);
-    // Le voci salvate prima della v11 non sanno se l'immagine è nitida: si riscaricano.
-    if (cached !== undefined && (cached === null || 'hires' in cached)) { s.it = cached; return; }
+    // Le voci salvate da versioni precedenti (senza immagine nitida o tipo italiano recuperato) si riscaricano.
+    if (cached !== undefined && (cached === null || cached.itv === api.ITALIAN_V)) { s.it = cached; return; }
     s.itLoading = true; render();
     try {
       const it = await api.italian(card.oracle_id);
