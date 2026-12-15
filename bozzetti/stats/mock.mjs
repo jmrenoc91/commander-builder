@@ -8,20 +8,22 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const dir = new URL('.', import.meta.url).pathname;
 const decks = JSON.parse(fs.readFileSync(dir + '../home/decks.json'));
 const css = fs.readFileSync(dir + 'stats.css', 'utf8');
+const DECK = process.env.DECK || 'etali'; // es. DECK=krenk per un altro mazzo
+const SFX = DECK === 'etali' ? '' : '-' + DECK;
 
 const b = await chromium.launch();
 const pg = await b.newPage({ viewport: { width: 412, height: 900 }, deviceScaleFactor: 2 });
 await pg.goto('http://localhost:8123/index.html');
 await pg.evaluate((d) => localStorage.setItem('cb.decks', JSON.stringify(d)), decks);
 await pg.reload(); await pg.waitForTimeout(1000);
-await pg.evaluate(() => { location.hash = '#/deck/etali/stats'; });
+await pg.evaluate((id) => { location.hash = `#/deck/${id}/stats`; }, DECK);
 await pg.waitForSelector('.curve', { timeout: 30000 });
 await pg.addStyleTag({ content: css });
 
-await pg.evaluate(async () => {
+await pg.evaluate(async (DECK) => {
   const R = await import('/js/rules.js');
   const { CONFIG } = await import('/js/config.js');
-  const deck = JSON.parse(localStorage.getItem('cb.decks')).find((d) => d.id === 'etali');
+  const deck = JSON.parse(localStorage.getItem('cb.decks')).find((d) => d.id === DECK);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const eur = (v) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(v);
   const sym = (t) => `<img class="sym" src="https://svgs.scryfall.io/card-symbols/${t.replace('/', '')}.svg" alt="">`;
@@ -45,7 +47,7 @@ await pg.evaluate(async () => {
   const priced = s.total - s.missingPrices;
   const tiles = `<div class="spanel stiles">
     <div class="stile"><b>${fmt(s.avgMv)}</b><span>Costo medio</span><em>terre escluse</em></div>
-    <div class="stile"><b>${s.lands}</b><span>Terre</span><em class="low">fascia 35–38</em></div>
+    <div class="stile"><b>${s.lands}</b><span>Terre</span><em class="${state[0].st}">fascia ${CONFIG.LANDS_RANGE.join('–')}</em></div>
     <div class="stile"><b>${s.types.Creature || 0}</b><span>Creature</span><em>${Math.round(((s.types.Creature || 0) / s.total) * 100)}% del mazzo</em></div>
     <div class="stile"><b>${Math.round(s.value / priced)}<small> €</small></b><span>A carta</span><em>in media</em></div>
   </div>`;
@@ -64,12 +66,12 @@ await pg.evaluate(async () => {
     return `<button class="fb ${x.st} ${x.key === open ? 'open' : ''}">
       <span class="l">${LAB[x.key]}</span>
       <span class="t"><span class="band" style="left:${(x.range[0] / scale(x)) * 100}%;width:${((x.range[1] - x.range[0]) / scale(x)) * 100}%"></span><span class="f" style="width:${(x.n / scale(x)) * 100}%"></span></span>
-      <span class="v"><b>${x.n}</b> / ${x.range[0]}–${x.range[1]}</span>${I.chev}
+      <span class="v"><b>${x.n}</b> / ${x.range[0]}–${x.range[1]}</span><span class="sg">${lbl || I.ok}</span>${I.chev}
     </button>${x.key === open ? fcards(x.key) : ''}`;
   };
   const extra = categories.filter((c) => !c.range).map((c) => `<button class="fb none">
       <span class="l">${esc(c.label)}</span><span class="t"><span class="f" style="width:${(c.count / Math.max(c.count, 10)) * 100}%"></span></span>
-      <span class="v"><b>${c.count}</b></span>${I.chev}</button>`).join('');
+      <span class="v"><b>${c.count}</b></span><span></span>${I.chev}</button>`).join('');
   const inBand = state.filter((x) => x.st === 'ok').length;
   const low = state.filter((x) => x.st === 'low').map((x) => LAB[x.key]);
   const funcs = `<div class="spanel">
@@ -124,14 +126,19 @@ await pg.evaluate(async () => {
 
   const foot = `<p class="sfoot">${s.missingPrices} carte senza prezzo Cardmarket non sono nel valore.<br>Prezzi aggiornati ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>`;
   document.querySelector('#tab').innerHTML = tiles + funcs + curve + tipi + colori + foot;
-});
+}, DECK);
 
 await pg.waitForLoadState('networkidle'); await pg.waitForTimeout(900);
 const y = await pg.evaluate(() => document.querySelector('#tab').getBoundingClientRect().top + scrollY - 120);
 const H = await pg.evaluate(() => document.querySelector('#tab').scrollHeight);
 let n = 1;
+for (const [v, name] of [['fa', '5-funzioni-A'], ['fb3', '6-funzioni-B']]) {
+  await pg.evaluate((v) => { document.querySelector('#tab').classList.remove('fa', 'fb3'); document.querySelector('#tab').classList.add(v); }, v);
+  await pg.evaluate((v) => scrollTo(0, v), y); await pg.waitForTimeout(500);
+  await pg.screenshot({ path: `${dir}${name}${SFX}.png` });
+}
 for (let dy = 0; dy < H; dy += 700) {
   await pg.evaluate((v) => scrollTo(0, v), y + dy); await pg.waitForTimeout(500);
-  await pg.screenshot({ path: `${dir}${n++}-stats.png` });
+  if (DECK === 'etali') await pg.screenshot({ path: `${dir}${n++}-stats.png` });
 }
 await b.close();

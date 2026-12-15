@@ -121,3 +121,31 @@
 .mbar .t { height: 10px; border-radius: 0 5px 5px 0; }
 .mbar .f { border-radius: 0 5px 5px 0; background: linear-gradient(90deg, color-mix(in srgb, var(--mc) 75%, #000), var(--mc)); box-shadow: 0 0 10px color-mix(in srgb, var(--mc) 35%, transparent); }
 .mbar .f.light { opacity: 1; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mc) 55%, #000) 0 4px, color-mix(in srgb, var(--mc) 35%, #000) 4px 7px); box-shadow: none; }
+
+/* --- giro 3: colori delle funzioni uguali per tutti i mazzi, al posto di giallo e azzurro --- */
+.fb { grid-template-columns: 66px 1fr auto 30px 14px; gap: 8px; }
+.fb .sg { justify-self: end; min-width: 28px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; background: rgba(255,255,255,.07); color: #cfd3db; }
+.fb .sg svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* A: un solo colore (oro antico), lo stato lo dicono l'etichetta e il numero */
+.fa .fb .f, .fa .fb.low .f, .fa .fb.high .f { background: linear-gradient(90deg, #9c7431, #e9c77a); box-shadow: 0 0 10px rgba(233,199,122,.28); }
+.fa .fb .v b, .fa .fb.low .v b, .fa .fb.high .v b { color: #fff; }
+.fa .fb.ok .sg { color: #e9c77a; background: rgba(233,199,122,.14); }
+.fa .fb.low .sg, .fa .fb.high .sg { color: #fff; background: rgba(255,255,255,.1); }
+.fa .stile em.low { color: #e9c77a; }
+.fa .fmore { background: rgba(233,199,122,.07); border-color: rgba(233,199,122,.3); }
+.fa .fmore b, .fa .fmore svg { color: #e9c77a; stroke: #e9c77a; }
+/* B: tre stati (nella fascia verde acqua, sotto rosa, sopra viola), validati per i daltonici */
+.fb3 .fb.ok .f { background: linear-gradient(90deg, #1c7f86, #4cc6cf); box-shadow: 0 0 10px rgba(39,167,176,.35); }
+.fb3 .fb.low .f { background: linear-gradient(90deg, #b04866, #f08aa3); box-shadow: 0 0 10px rgba(228,111,140,.35); }
+.fb3 .fb.high .f { background: linear-gradient(90deg, #7356c9, #b9a2f5); box-shadow: 0 0 10px rgba(162,130,234,.35); }
+.fb3 .fb.ok .v b, .fb3 .fb.ok .sg { color: #5fd3db; }
+.fb3 .fb.low .v b, .fb3 .fb.low .sg { color: #f59ab0; }
+.fb3 .fb.high .v b, .fb3 .fb.high .sg { color: #c3b0f8; }
+.fb3 .fb.ok .sg { background: rgba(39,167,176,.14); }
+.fb3 .fb.low .sg { background: rgba(228,111,140,.14); }
+.fb3 .fb.high .sg { background: rgba(162,130,234,.15); }
+.fb3 .stile em.low { color: #f59ab0; }
+.fb3 .fmore { background: rgba(228,111,140,.07); border-color: rgba(228,111,140,.3); }
+.fb3 .fmore b { color: #f59ab0; }
+.fb3 .fmore svg { stroke: #f59ab0; }
