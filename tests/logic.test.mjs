@@ -6,7 +6,7 @@ import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
 import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
-import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, deckCombos, comboText, manaInfo, simulate, bracketReport, GAME_CHANGERS } from '../js/bracket.js';
+import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, deckCombos, comboText, manaInfo, simulate, bracketReport, GAME_CHANGERS } from '../js/bracket.js';
 
 const card = (o) => ({
   id: o.name, oracle_id: o.name, name: o.name, mana_cost: '', cmc: 0, type_line: 'Instant',
@@ -859,4 +859,23 @@ test('bracket: bracket secondo le regole e la velocità', () => {
   assert.equal(bracketReport(base, [], { comboBy, cmdTurn: 4 }).mins.speed, 4);
   // il bracket lo decide l'app: un vecchio campo bracket salvato nel mazzo non cambia niente
   assert.equal(bracketReport({ ...base, bracket: 3, cards: gc(['Blood Moon']) }, [], null).app, 5);
+});
+
+test('parseSpellbook: combo da Commander Spellbook (v37)', () => {
+  const card = (name) => ({ card: { name } });
+  const json = { results: { included: [
+    { uses: [card('Food Chain'), card('Squee, the Immortal')], produces: [{ feature: { name: 'Infinite colored mana that can only be spent to cast creature spells' } }], popularity: 100, manaNeeded: '' },
+    { uses: [card('Dualcaster Mage'), card('Twinflame')], produces: [{ feature: { name: 'Infinite creature tokens with haste' } }], popularity: 900, manaNeeded: '{2}{R}{R}{R}' },
+    { uses: [card('Etali, Primal Conqueror // Etali, Primal Sickness'), card('Solo')], produces: [], popularity: 5 },
+    { uses: [card('Solo')], produces: [], popularity: 1000 },
+  ], almostIncluded: [{ uses: [card('A'), card('B')] }] } };
+  const list = parseSpellbook(json);
+  // solo le combo complete con almeno 2 pezzi, dalle più giocate, nomi con la sola faccia davanti
+  assert.deepEqual(list.map((c) => c.cards), [['Dualcaster Mage', 'Twinflame'], ['Food Chain', 'Squee, the Immortal'], ['Etali, Primal Conqueror', 'Solo']]);
+  assert.equal(list[0].mana, '{2}{R}{R}{R}');
+  assert.equal(comboText(list[0].results), 'Pedine infinite con rapidità');
+  // stesso formato delle combo EDHREC: deckCombos le filtra allo stesso modo
+  const deck = { commanders: [{ name: 'Etali, Primal Conqueror // Etali, Primal Sickness' }], cards: [{ name: 'Solo' }, { name: 'Food Chain' }] };
+  assert.equal(deckCombos(deck, list).length, 1);
+  assert.deepEqual(parseSpellbook(null), []);
 });
