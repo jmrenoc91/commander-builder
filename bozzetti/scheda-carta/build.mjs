@@ -31,7 +31,7 @@ function page({ c, owned, foil, qty, nav, edh, cats, manual, lang }) {
 <link rel="stylesheet" href="sheet.css"></head>
 <body style="--c1:#e0603a;--c2:#3fa66b">
 <div class="behind"></div>
-<div class="sheet ${owned ? '' : 'with-bar'}">
+<div class="sheet with-bar">
   <div class="amb" style="background-image:url(${c.art})"></div>
   <div class="grip"></div>
   <div class="head">
@@ -62,13 +62,14 @@ function page({ c, owned, foil, qty, nav, edh, cats, manual, lang }) {
       <span class="tag">${c.rarity === 'mythic' ? 'Mitica' : 'Rara'}</span>
     </div>
 
-    <div class="glass box otext">${text(c.oracle_text)}</div>
-
     <div class="glass box prices">
       <div class="pt ${owned && !foil ? 'sel' : ''}"><span>Normale</span><b>${eur(c.eur)}</b>${owned && !foil ? '<em>nel mazzo</em>' : ''}</div>
       <div class="pt ${owned && foil ? 'sel' : ''}"><span>Foil</span><b>${eur(c.eur_foil)}</b>${owned && foil ? '<em>nel mazzo</em>' : ''}</div>
       <a class="cm">${I.ext}<span>Cardmarket</span></a>
     </div>
+    ${owned ? '<p class="hint">Tocca Normale o Foil per scegliere quale hai</p>' : ''}
+
+    <div class="glass box otext">${text(c.oracle_text)}</div>
 
     <div class="glass box edh">
       <div class="lab">EDHREC <span>con Etali, Primal Conqueror</span></div>
@@ -78,18 +79,6 @@ function page({ c, owned, foil, qty, nav, edh, cats, manual, lang }) {
     </div>
 
     ${owned ? `
-    <div class="glass box deckbox">
-      <div class="lab">Nel mazzo</div>
-      <div class="qrow">
-        <div class="stepper"><button>${I.minus}</button><b>${qty}</b><button disabled>${I.plus}</button></div>
-        <label class="switch"><span>Foil</span><i class="${foil ? 'on' : ''}"></i></label>
-      </div>
-      <div class="acts">
-        <button>${I.maybe}<span>Forse</span></button>
-        <button>${I.crown}<span>Comandante</span></button>
-        <button class="danger">${I.trash}<span>Togli</span></button>
-      </div>
-    </div>
     <div class="glass box funcs">
       <div class="lab">Funzione nel mazzo <span>${manual ? 'scelta da te' : 'riconosciuta dal testo'}</span></div>
       <div class="chips">${CATS.map((k) => `<b class="${cats.includes(k) ? 'on' : ''}">${k}</b>`).join('')}</div>
@@ -97,7 +86,13 @@ function page({ c, owned, foil, qty, nav, edh, cats, manual, lang }) {
     </div>` : ''}
     <div class="end"></div>
   </div>
-  ${owned ? '' : `
+  ${owned ? `
+  <div class="bar-bottom deckbar">
+    <div class="stepper"><button>${I.minus}</button><b>${qty}</b><button disabled>${I.plus}</button></div>
+    <button class="ia">${I.maybe}<span>Forse</span></button>
+    <button class="ia">${I.crown}<span>Comandante</span></button>
+    <button class="ia danger">${I.trash}<span>Togli</span></button>
+  </div>` : `
   <div class="bar-bottom">
     <button class="add">${I.plus}Aggiungi al mazzo</button>
     <button class="sec glass">${I.maybe}Forse</button>

@@ -2,7 +2,7 @@
 <link rel="stylesheet" href="sheet.css"></head>
 <body style="--c1:#e0603a;--c2:#3fa66b">
 <div class="behind"></div>
-<div class="sheet ">
+<div class="sheet with-bar">
   <div class="amb" style="background-image:url(https://cards.scryfall.io/art_crop/front/a/9/a9738cda-adb1-47fb-9f4c-ecd930228c4d.jpg?1791803835)"></div>
   <div class="grip"></div>
   <div class="head">
@@ -33,13 +33,14 @@
       <span class="tag">Mitica</span>
     </div>
 
-    <div class="glass box otext"><p>Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.</p><p><b>Dash</b> <img class="sym" src="https://svgs.scryfall.io/card-symbols/1.svg" alt=""><img class="sym" src="https://svgs.scryfall.io/card-symbols/R.svg" alt=""> <i>(You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)</i></p></div>
-
     <div class="glass box prices">
       <div class="pt "><span>Normale</span><b>34,58 €</b></div>
       <div class="pt sel"><span>Foil</span><b>54,81 €</b><em>nel mazzo</em></div>
       <a class="cm"><svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8"/><path d="M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4"/></svg><span>Cardmarket</span></a>
     </div>
+    <p class="hint">Tocca Normale o Foil per scegliere quale hai</p>
+
+    <div class="glass box otext"><p>Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.</p><p><b>Dash</b> <img class="sym" src="https://svgs.scryfall.io/card-symbols/1.svg" alt=""><img class="sym" src="https://svgs.scryfall.io/card-symbols/R.svg" alt=""> <i>(You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)</i></p></div>
 
     <div class="glass box edh">
       <div class="lab">EDHREC <span>con Etali, Primal Conqueror</span></div>
@@ -49,18 +50,6 @@
     </div>
 
     
-    <div class="glass box deckbox">
-      <div class="lab">Nel mazzo</div>
-      <div class="qrow">
-        <div class="stepper"><button><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><b>1</b><button disabled><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
-        <label class="switch"><span>Foil</span><i class="on"></i></label>
-      </div>
-      <div class="acts">
-        <button><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg><span>Forse</span></button>
-        <button><svg viewBox="0 0 24 24"><path d="M4 18h16M5 15L4 7l5 4 3-6 3 6 5-4-1 8z"/></svg><span>Comandante</span></button>
-        <button class="danger"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg><span>Togli</span></button>
-      </div>
-    </div>
     <div class="glass box funcs">
       <div class="lab">Funzione nel mazzo <span>scelta da te</span></div>
       <div class="chips"><b class="">Rocce di mana</b><b class="on">Altro ramp</b><b class="">Pescate</b><b class="">Rimozioni</b><b class="">Board wipe</b><b class="">Tutor</b><b class="">Counter</b></div>
@@ -69,6 +58,12 @@
     <div class="end"></div>
   </div>
   
+  <div class="bar-bottom deckbar">
+    <div class="stepper"><button><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><b>1</b><button disabled><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <button class="ia"><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg><span>Forse</span></button>
+    <button class="ia"><svg viewBox="0 0 24 24"><path d="M4 18h16M5 15L4 7l5 4 3-6 3 6 5-4-1 8z"/></svg><span>Comandante</span></button>
+    <button class="ia danger"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg><span>Togli</span></button>
+  </div>
 </div>
 <script>
 // Nell'app la carta segue giroscopio e dito; qui un movimento automatico (fermo negli screenshot con ?still).
