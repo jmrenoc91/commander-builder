@@ -2683,9 +2683,14 @@ function renderIdeas(el, deck) {
   // La griglia segue il dito; lo scorrimento verticale resta al browser.
   let swallowUntil = 0;
   let sw = null;
+  // Il dito può partire anche sotto la griglia (categoria vuota o con poche carte):
+  // vale tutta la scheda dal titolo della categoria in giù, tranne la barra e il pannello delle categorie.
   el.ontouchstart = (e) => {
-    const g = e.target.closest('#ig');
-    sw = g && e.touches.length === 1 && st.view === 'cards'
+    const g = $('#ig', el);
+    const head = $('.ihead', el);
+    const ok = g && head && !e.target.closest('.catbar, .catpop')
+      && (g.contains(e.target) || e.touches[0]?.clientY >= head.getBoundingClientRect().top);
+    sw = ok && e.touches.length === 1 && st.view === 'cards'
       ? { x: e.touches[0].clientX, y: e.touches[0].clientY, g, horiz: null } : null;
   };
   el.ontouchmove = (e) => {
