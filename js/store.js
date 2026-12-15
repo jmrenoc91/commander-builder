@@ -1,7 +1,7 @@
 // Salvataggio locale (localStorage) di mazzi, impostazioni e traduzioni italiane.
 import { CONFIG } from './config.js';
 
-const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', edh: 'cb.edh2', tok: 'cb.tok' };
+const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', edh: 'cb.edh2', tok: 'cb.tok', sb: 'cb.sb' };
 
 function load(key, fallback) {
   try {
@@ -29,6 +29,7 @@ let itCache = load(KEYS.it, {});
 let itNames = load(KEYS.itn, {});
 let edh = load(KEYS.edh, {});
 let toks = load(KEYS.tok, {});
+let sb = load(KEYS.sb, {});
 
 export const getDecks = () => decks;
 export const getDeck = (id) => decks.find((d) => d.id === id) || null;
@@ -61,6 +62,7 @@ export function touch(deck) {
 export function deleteDeck(id) {
   decks = decks.filter((d) => d.id !== id);
   saveDecks();
+  if (sb[id]) { delete sb[id]; save(KEYS.sb, sb); }
 }
 
 export const getSetting = (k) => settings[k];
@@ -136,4 +138,11 @@ export function setTokens(list) {
   const keys = Object.keys(toks);
   if (keys.length > CONFIG.TOKEN_CACHE_MAX) keys.slice(0, keys.length - CONFIG.TOKEN_CACHE_MAX).forEach((k) => delete toks[k]);
   save(KEYS.tok, toks);
+}
+
+// Combo da Commander Spellbook salvate per mazzo (v37): id del mazzo → { sig: carte del mazzo, t, list }.
+export const getSpellbook = (id) => sb[id] || null;
+export function setSpellbook(id, v) {
+  sb[id] = { ...v, t: Date.now() };
+  if (!save(KEYS.sb, sb)) { sb = { [id]: sb[id] }; save(KEYS.sb, sb); }
 }

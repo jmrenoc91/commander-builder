@@ -67,6 +67,11 @@ export const CONFIG = {
   // (calibrato su 80 mazzi medi EDHREC, bozzetti/bracket/calibrazione/), e quante partite simulare.
   BRACKET_FAST: [6, 0.25],
   BRACKET_GAMES: 2000,
+  // Combo da Commander Spellbook (v37) attraverso il ponte Cloudflare (ponte/worker.js): si richiedono quando cambiano
+  // le carte del mazzo o dopo SPELLBOOK_CACHE_DAYS giorni; se il ponte non risponde entro SPELLBOOK_TIMEOUT_MS si usa EDHREC.
+  SPELLBOOK_BASE: 'https://cb-spellbook.j-minotti.workers.dev',
+  SPELLBOOK_CACHE_DAYS: 7,
+  SPELLBOOK_TIMEOUT_MS: 15000,
 
   // Mano iniziale della mano di prova
   HAND_SIZE: 7,

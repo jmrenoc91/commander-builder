@@ -1,7 +1,7 @@
 // Accesso all'API di Scryfall, con coda per rispettare il limite di richieste.
 import { CONFIG } from './config.js';
 import { edhrecSlug, parsePage, parseAverageDeck } from './edhrec.js';
-import { parseCombos } from './bracket.js';
+import { parseCombos, parseSpellbook } from './bracket.js';
 
 const [GAP_MS, RETRY_MS] = CONFIG.API_GAP_MS;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -228,6 +228,18 @@ export async function edhrecCombos(commanderNames) {
     if (/non trovata/.test(e.message)) return [];
     throw e;
   }
+}
+
+// Combo del mazzo da Commander Spellbook (v37), attraverso il ponte Cloudflare: [{ cards, results, count, mana }].
+export async function spellbookCombos(deck) {
+  const row = (c) => ({ card: c.name, quantity: c.qty || 1 });
+  const res = await fetch(`${CONFIG.SPELLBOOK_BASE}/find-my-combos/`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ commanders: deck.commanders.map(row), main: deck.cards.map(row) }),
+    signal: AbortSignal.timeout(CONFIG.SPELLBOOK_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`Errore Spellbook ${res.status}`);
+  return parseSpellbook(await res.json());
 }
 
 export async function named(name, fuzzy = false) {

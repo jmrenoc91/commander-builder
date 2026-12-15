@@ -64,6 +64,16 @@ export function parseCombos(json) {
     .map((x) => ({ cards: (x.cardviews || []).map((v) => front(v.name)).filter(Boolean), results: x.combo?.results || [], count: x.combo?.count || 0 }))
     .filter((c) => c.cards.length >= 2);
 }
+// Combo da Commander Spellbook (v37, /find-my-combos attraverso il ponte): results.included = combo con tutti i pezzi
+// nel mazzo; uses[].card.name = pezzi, produces[].feature.name = cosa fa (stesse frasi di EDHREC), popularity = mazzi,
+// manaNeeded = mana per farla partire. Dalle più giocate.
+export function parseSpellbook(json) {
+  return (json?.results?.included || [])
+    .map((x) => ({ cards: (x.uses || []).map((u) => front(u.card?.name)).filter(Boolean), results: (x.produces || []).map((p) => p.feature?.name).filter(Boolean),
+      count: x.popularity || 0, mana: x.manaNeeded || '' }))
+    .filter((c) => c.cards.length >= 2)
+    .sort((a, b) => b.count - a.count);
+}
 // Solo le combo con tutti i pezzi nel mazzo (comandanti compresi).
 export function deckCombos(deck, combos) {
   const names = new Set([...deck.commanders, ...deck.cards].map((c) => front(c.name)));

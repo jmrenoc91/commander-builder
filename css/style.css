@@ -1169,3 +1169,5 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .krule.tog .bmin { margin-left: auto; }
 .bsec { display: none; }
 .bsec.open { display: block; }
+/* Bracket: da dove vengono le combo (v37) */
+.bsrc { font-size: 11.5px; color: var(--muted); margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,.06); }

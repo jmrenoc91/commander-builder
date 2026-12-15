@@ -3245,15 +3245,18 @@ function checkRow(c, kind, sub = null) {
 }
 
 // ---------- bracket (v34, dal bozzetto in bozzetti/bracket/) ----------
-// Combo EDHREC del comandante (cache come le pagine EDHREC) e velocità simulata, per mazzo.
-// brData: id del mazzo → { combos: lista | null (in arrivo) | 'err', sig, speed }
+// Combo del mazzo e velocità simulata, per mazzo. Combo da Commander Spellbook (v37), salvate per mazzo (cb.sb) e
+// richieste di nuovo quando cambiano le carte o dopo SPELLBOOK_CACHE_DAYS; se Spellbook non risponde e non c'è niente
+// di salvato, le combo più giocate col comandante secondo EDHREC (come nella v34).
+// brData: id del mazzo → { combos: lista | null (in arrivo) | 'err', src: 'sb' | 'edh', at, csig (carte delle combo),
+//   loading, tried (ultima richiesta a Spellbook), failed (Spellbook non risponde), sig (carte della simulazione), speed }
 const brData = new Map();
 const brOpen = new Set(); // sezioni delle combo aperte (chiuse all'inizio)
 // Resoconto del bracket coi dati che ci sono adesso (combo in memoria o nella cache EDHREC, velocità se aggiornata).
 // Il bracket lo decide l'app (v36): niente bracket scelto, niente problemi di bracket.
 function bracketNow(deck) {
   const bd = brData.get(deck.id);
-  const combos = Array.isArray(bd?.combos) ? bd.combos : store.getEdhrec(`combos:${api.edhrecSlug(cmdNames(deck))}`);
+  const combos = Array.isArray(bd?.combos) ? bd.combos : store.getSpellbook(deck.id)?.list || store.getEdhrec(`combos:${api.edhrecSlug(cmdNames(deck))}`);
   return bracketReport(deck, Array.isArray(combos) ? combos : null, bd?.sig === cardsSig(deck) ? bd.speed : null);
 }
 const cardsSig = (deck) => [...deck.commanders.map((c) => `${c.name}*`), ...deck.cards.map((c) => `${c.name}${c.qty}`)].sort().join('|');
@@ -3261,19 +3264,40 @@ const cardsSig = (deck) => [...deck.commanders.map((c) => `${c.name}*`), ...deck
 async function loadBracket(el, deck) {
   let d = brData.get(deck.id);
   if (!d) {
-    d = { combos: null, sig: null, speed: null };
+    d = { combos: null, src: null, at: 0, csig: null, loading: false, tried: null, failed: false, sig: null, speed: null };
+    const saved = store.getSpellbook(deck.id);
+    if (saved) Object.assign(d, { combos: saved.list, src: 'sb', at: saved.t, csig: saved.sig });
     brData.set(deck.id, d);
-    const key = `combos:${api.edhrecSlug(cmdNames(deck))}`;
-    let list = store.getEdhrec(key);
-    if (!list) {
-      try { list = await api.edhrecCombos(cmdNames(deck)); store.setEdhrec(key, list); } catch { list = 'err'; }
-    }
-    d.combos = list;
   }
-  if (d.combos === null) return; // un altro caricamento è in corso
-  const now = store.getDeck(deck.id) || deck;
-  const sig = cardsSig(now);
-  if (d.sig === sig) return;
+  if (d.loading) return; // un altro caricamento è in corso
+  let now = store.getDeck(deck.id) || deck;
+  let sig = cardsSig(now);
+  const old = d.src !== 'sb' || d.csig !== sig || Date.now() - d.at > CONFIG.SPELLBOOK_CACHE_DAYS * 864e5;
+  if (old && d.tried !== sig) {
+    d.loading = true;
+    d.tried = sig;
+    try {
+      const list = await api.spellbookCombos(now);
+      Object.assign(d, { combos: list, src: 'sb', at: Date.now(), csig: sig, failed: false });
+      store.setSpellbook(deck.id, { sig, list });
+    } catch {
+      d.failed = true;
+      // Niente di salvato: le combo di EDHREC. Con combo salvate si tengono quelle (deckCombos toglie le carte uscite).
+      if (!Array.isArray(d.combos)) {
+        const key = `combos:${api.edhrecSlug(cmdNames(now))}`;
+        let list = store.getEdhrec(key);
+        if (!list) {
+          try { list = await api.edhrecCombos(cmdNames(now)); store.setEdhrec(key, list); } catch { list = 'err'; }
+        }
+        Object.assign(d, { combos: list, src: list === 'err' ? null : 'edh' });
+      }
+    }
+    d.loading = false;
+    d.sig = null; // combo nuove: si rifà la simulazione
+    now = store.getDeck(deck.id) || deck;
+    sig = cardsSig(now);
+  }
+  if (d.combos === null || d.sig === sig) return;
   d.sig = sig;
   // La simulazione dura poco (circa 100 ms): parte dopo il disegno, per non bloccare l'apertura della scheda.
   await new Promise((r) => setTimeout(r, 30));
@@ -3284,8 +3308,11 @@ async function loadBracket(el, deck) {
 
 function bracketHtml(deck, r, d) {
   const B = BRACKETS;
-  const loading = (!d || d.combos === null) && !store.getEdhrec(`combos:${api.edhrecSlug(cmdNames(deck))}`);
+  const saved = store.getSpellbook(deck.id);
+  const loading = (!d || d.combos === null) && !saved && !store.getEdhrec(`combos:${api.edhrecSlug(cmdNames(deck))}`);
   const err = d?.combos === 'err';
+  const src = d?.src || (saved ? 'sb' : 'edh');
+  const srcName = src === 'sb' ? 'Spellbook' : 'EDHREC';
   const [T, P] = CONFIG.BRACKET_FAST;
   const pct = (x) => Math.round(x * 100);
   const isApp = (n) => n === r.app || (r.app <= 2 && n <= 2);
@@ -3305,7 +3332,7 @@ function bracketHtml(deck, r, d) {
   const verdict = `<div class="bverd"><div class="bv1">Secondo l'app: <b>${r.appLabel} · ${r.app <= 2 ? 'Exhibition o Battlecruiser' : B[r.app].name}</b>${prov ? '<span class="bprov">provvisorio</span>' : ''}</div>
     ${prov ? `<div class="bv2 bvp">${total < CONFIG.DECK_SIZE ? (CONFIG.DECK_SIZE - total === 1 ? 'Manca 1 carta' : `Mancano ${CONFIG.DECK_SIZE - total} carte`) : `${total - CONFIG.DECK_SIZE} carte di troppo`}: il bracket può cambiare mentre completi il mazzo.</div>` : ''}
     ${why.length || speedWhy ? `<div class="bv2">${why.length ? `Per le regole: ${why.join('; ')}.` : ''} ${speedWhy}</div>` : ''}
-    <div class="bv2">${r.app <= 2 ? 'Nessun Game Changer, combo da 2 carte o distruzione di terre: 1 o 2 dipende dallo spirito del mazzo' : B[r.app].it}.${loading ? ' Cerco le combo su EDHREC…' : err ? ' EDHREC non risponde: senza combo e velocità.' : ''}</div></div>`;
+    <div class="bv2">${r.app <= 2 ? 'Nessun Game Changer, combo da 2 carte o distruzione di terre: 1 o 2 dipende dallo spirito del mazzo' : B[r.app].it}.${loading ? ' Cerco le combo su Commander Spellbook…' : err ? ' Spellbook ed EDHREC non rispondono: senza combo e velocità.' : ''}</div></div>`;
   // Criteri: neutri se alzano il bracket (con la pillola del bracket minimo), spunta se no.
   const st = (k) => (r.mins[k] > 1 ? 'info' : 'ok');
   const ic = (s) => (s === 'ok' ? CK.ok : s === 'err' ? CK.err : CK.info);
@@ -3317,7 +3344,7 @@ function bracketHtml(deck, r, d) {
   const byFront = (n) => deck.commanders.find((c) => front(c.name) === n) || deck.cards.find((c) => front(c.name) === n);
   const combo = (c) => `<button class="bcombo ${c.cards.length === 2 ? 'two' : ''}" data-combo="${esc(c.cards.join('|'))}"><span class="pcs">${c.cards.map((n) => `<img src="${esc(byFront(n)?.art || '')}" alt="" loading="lazy">`).join('')}</span>
     <span class="ctx"><b>${esc(c.cards.join(' + '))}</b><span>${esc(comboText(c.results))}</span></span></button>`;
-  const comboWait = loading ? 'cerco le combo su EDHREC…' : err ? 'EDHREC non risponde' : null;
+  const comboWait = loading ? 'cerco le combo su Commander Spellbook…' : err ? 'Spellbook ed EDHREC non rispondono' : null;
   const sec = (k, list) => `<div class="bsec ${brOpen.has(k) ? 'open' : ''}" data-sec="${k}"><div class="bcombos">${list.map(combo).join('')}</div></div>`;
   const crits = [
     { k: 'mld', html: head('mld', 'Distruzione di terre', r.mld.length ? `${r.mld.length === 1 ? 'una carta' : `${r.mld.length} carte`} · vietata fino al bracket 4` : 'nessuna carta') + rows('mld', r.mld) },
@@ -3339,9 +3366,9 @@ function bracketHtml(deck, r, d) {
   const sps = st('speed');
   const spHead = (detail) => `<div class="krule ${sps === 'ok' ? 'info' : sps}"><span class="kic">${sps === 'err' ? CK.err : CK.info}</span><div class="ktx"><b>Velocità stimata</b><span>${detail}</span></div>${pill('speed')}</div>`;
   const cmdT = sp?.cmdTurn ? `Comandante in campo in media al <b>turno ${Math.round(sp.cmdTurn)}</b>.` : '';
-  if (err) speed = spHead('servono le combo di EDHREC, che ora non risponde') + (cmdT ? `<div class="bspeed"><div class="bnote">${cmdT}</div></div>` : '');
+  if (err) speed = spHead('servono le combo, ma Spellbook ed EDHREC non rispondono') + (cmdT ? `<div class="bspeed"><div class="bnote">${cmdT}</div></div>` : '');
   else if (!sp) speed = spHead('calcolo…');
-  else if (!r.two.length && !r.more.length) speed = spHead('nessuna combo nota a EDHREC con queste carte') + (cmdT ? `<div class="bspeed"><div class="bnote">${cmdT}</div></div>` : '');
+  else if (!r.two.length && !r.more.length) speed = spHead(`nessuna combo nota a ${srcName} con queste carte`) + (cmdT ? `<div class="bspeed"><div class="bnote">${cmdT}</div></div>` : '');
   else {
     const by = sp.comboBy.slice(1);
     const max = Math.max(...by, P * 2);
@@ -3354,11 +3381,17 @@ function bracketHtml(deck, r, d) {
         ${cmdT} Senza interazione degli avversari: stima un po' ottimista.</div></div>`;
   }
 
+  // Da dove vengono le combo e quando sono state controllate.
+  const at = d?.at || saved?.t;
+  const srcNote = loading || err ? '' : src === 'sb'
+    ? `<div class="bsrc">Combo da Commander Spellbook · controllate ${timeAgo(at)}${d?.loading ? ' · aggiorno…' : d?.failed ? ' · ora non risponde' : ''}</div>`
+    : `<div class="bsrc">Spellbook non risponde: combo più giocate col comandante secondo EDHREC.</div>`;
   return `<div class="spanel kbr">
     <div class="sp-h"><span class="st">Bracket</span><span class="r">regole Wizards, salvo accordi al tavolo</span></div>
     <div class="bscale">${[1, 2, 3, 4, 5].map(cell).join('')}</div>
     ${verdict}
     <div class="krules">${crits.map((x) => x.html).join('')}${more}${speed}</div>
+    ${srcNote}
   </div>`;
 }
 
