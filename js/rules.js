@@ -478,3 +478,42 @@ export function tokenGroups(deck, getToken) {
     .sort((a, b) => rank(a.t) - rank(b.t) || tokenName(a.t).localeCompare(tokenName(b.t)));
   return { tokens, game, missing: [...missing], unknown };
 }
+
+// ---------- home (v30) ----------
+// Ultima attività sul mazzo: apertura o modifica, la più recente.
+export const deckActivity = (d) => Math.max(d.openedAt || 0, d.updatedAt || 0);
+
+// Ordine dei mazzi nella home: 'recent' (ultima attività), 'name', 'value' (dal più caro).
+export function sortDecks(decks, sort = 'recent') {
+  const list = [...decks];
+  if (sort === 'name') return list.sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }));
+  if (sort === 'value') return list.sort((a, b) => stats(b).value - stats(a).value);
+  return list.sort((a, b) => deckActivity(b) - deckActivity(a));
+}
+
+// Stato del mazzo per la home: terre e funzioni con fascia tipica.
+// st = 'low' sotto il minimo, 'high' sopra il massimo, 'ok' nella fascia; diff = quante ne mancano o avanzano.
+const STATE_LABEL = { land: 'Terre', rocks: 'Rocce', ramp: 'Ramp', draw: 'Pescate', removal: 'Rimozioni', wipe: 'Wipe' };
+export function deckState(deck, catsOf) {
+  const { categories } = functionCounts(deck, catsOf);
+  const items = [{ key: 'land', n: stats(deck).lands, range: CONFIG.LANDS_RANGE },
+    ...categories.filter((c) => c.range && STATE_LABEL[c.key]).map((c) => ({ key: c.key, n: c.count, range: c.range }))];
+  return items.map((x) => {
+    const st = x.n < x.range[0] ? 'low' : x.n > x.range[1] ? 'high' : 'ok';
+    return { ...x, label: STATE_LABEL[x.key], st, diff: st === 'low' ? x.range[0] - x.n : st === 'high' ? x.n - x.range[1] : 0 };
+  });
+}
+
+// "adesso", "5 min fa", "1 ora fa", "3 ore fa", "ieri", "4 giorni fa", oltre un mese la data ("12 ott").
+export function timeAgo(t, now = Date.now()) {
+  if (!t) return '';
+  const min = Math.floor((now - t) / 60000);
+  if (min < 1) return 'adesso';
+  if (min < 60) return `${min} min fa`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return h === 1 ? '1 ora fa' : `${h} ore fa`;
+  const days = Math.floor((new Date(now).setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+  if (days <= 1) return 'ieri';
+  if (days <= 30) return `${days} giorni fa`;
+  return new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+}

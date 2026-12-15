@@ -35,7 +35,7 @@ https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul 
 
 ### Modello dati del mazzo
 
-`{ id, name, commanders: [carta], cards: [carta + qty, foil, catsManual?], maybe: [carta], createdAt, updatedAt, pricesAt }`
+`{ id, name, commanders: [carta], cards: [carta + qty, foil, catsManual?], maybe: [carta], createdAt, updatedAt, openedAt?, pricesAt }` (`openedAt` dalla v30)
 
 La carta ha `tok` (id delle pedine) dalla v23: le carte salvate prima non ce l'hanno e `ensureTokens` lo scarica una volta sola.
 
@@ -43,7 +43,13 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 ## Funzioni presenti
 
-- **Home:** mazzi, nuovo mazzo, import lista, ricerca globale, menu ⋯ con backup/ripristino e numero di versione.
+- **Home** (v30, dal bozzetto in `bozzetti/home/`: `decks.mjs` prepara i mazzi, `mock3.mjs` + `home*.css` → screenshot):
+  - copertina col mazzo usato per ultimo (`deckActivity` = max di `openedAt` e `updatedAt`; `openedAt` si salva in `renderDeck` all'apertura, senza toccare `updatedAt`): arte del comandante a tutta larghezza dietro al titolo, etichetta "Aperto/Modificato N fa" (`timeAgo`), pips, nome in Cinzel, carte e valore, pulsante "Continua" nei colori del mazzo, carta del comandante in 3D (`.cardwrap`/`.card3d` della testata, quindi giroscopio, dito e riflesso; partner a ventaglio); la stessa arte sfocata dietro la pagina;
+  - pannello "Stato del mazzo" (`deckState` in `rules.js`): anelli Terre/Rocce/Ramp/Pescate/Rimozioni/Wipe, anello pieno = massimo della fascia, parte chiara del bordo = fascia, verde nella fascia, giallo sotto, azzurro sopra, etichetta spunta/−N/+N; "N su 6 nella fascia tipica"; riga "Da rinforzare: …" → Idee › Consigli del mazzo (`nextIdeasView`); toccando un anello si apre la lista per funzione su quella sezione (come la testata). Il pannello non c'è se il mazzo non ha carte;
+  - barra "Cerca una carta" (ricerca globale), "Altri mazzi" con ordinamento Recenti/Nome/Valore (impostazione `homeSort`, menu `.h-pop`, `sortDecks`); righe di vetro con arte del comandante che sfuma (due arti con taglio diagonale per i partner), linea dei colori, nome, comandante, pips, "N/100" (giallo e barra di avanzamento se incompleto), prezzo, "N fa";
+  - barra fissa in basso con Nuovo mazzo e Importa lista; senza mazzi: tre carte a ventaglio e "Il tuo primo mazzo";
+  - entrata animata (testo, carta, anelli che si riempiono, righe in cascata) solo alla prima apertura dell'app (`homeIntroDone`), niente con `prefers-reduced-motion`;
+  - menu ⋯ con backup/ripristino e numero di versione (finestra ancora nello stile vecchio).
 - **Testata del mazzo** (v19, su tutte le schede): arte del comandante con parallasse e la stessa arte sfocata dietro tutta la pagina (`.ambient`); barra in alto trasparente che scorrendo diventa scura con nome e "100/100 · prezzo"; pips, nome del mazzo in Cinzel (toccandolo si rinomina), carte e valore con conteggio animato; carta del comandante in 3D (giroscopio e dito, riflesso foil, alone che respira; due carte con i partner; toccandola si apre la scheda). Riquadro di vetro con curva di mana a barre impilate per colore della carta (`colorCurve`) e anelli Terre/Rocce/Ramp/Pescate/Rimozioni/Wipe pieni fino al minimo della fascia, gialli se sotto (terre: `LANDS_RANGE`); toccando un anello si apre la lista per funzione su quella sezione. Colori del mazzo in `--c1`/`--c2` (`deckTint`). Schede a pillola ferme in alto con indicatore che scivola. Entrata animata solo all'apertura del mazzo (classi `intro`/`in`), niente animazioni con `prefers-reduced-motion`. Il riquadro non c'è se il mazzo non ha carte.
 - **Mazzo:**
   - barra con "Filtra nel mazzo" (nomi EN e IT, `matchWords`, nasconde righe e sezioni senza ridisegnare), mano di prova e pannello Vista (Lingua, Lista/Immagini, Per tipo/Per funzione, Ordina Costo/Nome/Prezzo = impostazione `sort`, interruttore Sezione Forse = `showMaybe`);
@@ -174,6 +180,8 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v29:** fix delle rimozioni riconosciute dal testo: Tinder Wall era tra le rimozioni per "deals 2 damage to target creature it's blocking". `RE.combatOnly` toglie dal testo i bersagli legati al combattimento della carta stessa ("target creature it's blocking / that's blocking it / blocking it / blocking or blocked by") prima dei controlli di rimozione. Su Scryfall cambiano 11 carte Commander (Tinder Wall, Flowstone Salamander, Godo's Irregulars, Goblin Javelineer, Goblin Snowman, Arc Spitter, Cromat, Urborg Panther, Sisters of Stone Death, Steadfast Armasaur). Scelta di Rabbit: le magie "target creature that blocked this turn" (Sizzling Barrage, You Cannot Pass!, Time to Reflect) restano rimozioni.
 
+- **v30:** nuova home (vedi "Funzioni presenti"), dal bozzetto in `bozzetti/home/`. Scelte di Rabbit: variante "copertina" (scartato il carosello dei comandanti), in copertina il mazzo aperto per ultimo, ordinamento degli altri mazzi, pannello "Stato del mazzo" ad anelli con fascia e colori di stato (scartate le barre, da tenere in mente per Stats). Tolte le emoji della barra in alto della home. Ordine dei rifacimenti grafici deciso con Rabbit: home → Cerca → Stats → Controlli → Completa su misura → finestre minori (mano di prova, menu, import). Gli anelli della testata del mazzo restano quelli di prima (verdi/gialli): portare lì i colori di stato è un'idea da proporre.
+
 - **v25:** testo delle carte senza traduzione su Scryfall:
   - verificato su tutte le stampe IT dal 2024: solo Edge of Eternities (EOE, 300 su 316) e EOE Commander (EOC, 162 su 167) hanno su Scryfall il testo italiano in inglese, e spesso niente tipo italiano. Per le ristampe basta il ripiego della v13; le carte nuove di quei set non hanno nessun testo italiano. Gatherer e MTGJSON non sono usabili dall'app; scartata la traduzione automatica;
   - `pickItalian` mette `printed_text: null` e `textEn: true` quando nessuna stampa ha il testo italiano: la scheda mostra l'oracle inglese (aggiornato, con il trattino giusto) e la nota "Testo in inglese: Scryfall non ha ancora la traduzione…" in fondo al riquadro del testo (`.sc-tnote`, bozzetto approvato);
@@ -182,13 +190,14 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 ## Nuovo aspetto della scheda Mazzo (v19–v21, completato)
 
-Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`); la cartella non fa parte dell'app. Regole di stile chieste da Rabbit, da rispettare anche nei lavori futuri: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni, nome nell'anteprima). Le altre parti dell'app (home, Cerca, Stats, Controlli, finestra di Completa su misura) hanno ancora l'aspetto vecchio, a parte i caratteri: rifarle è un possibile lavoro futuro, con bozzetto.
+Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`); la cartella non fa parte dell'app. Regole di stile chieste da Rabbit, da rispettare anche nei lavori futuri: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni, nome nell'anteprima). Le altre parti dell'app (Cerca, Stats, Controlli, finestra di Completa su misura; la home è rifatta dalla v30) hanno ancora l'aspetto vecchio, a parte i caratteri: rifarle è un possibile lavoro futuro, con bozzetto.
 
 Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispatchTouchEvent`: touchStart, touchMove, touchEnd).
 
 ## Idee non ancora fatte
 
-- Finestra di Completa su misura (obiettivi e anteprima) nello stile nuovo.
+- Rifacimenti grafici nello stile nuovo, in quest'ordine: Cerca, Stats (lì le barre con la fascia del bozzetto `bozzetti/home/9-barre.png`), Controlli, finestra di Completa su misura, finestre minori (mano di prova, menu ⋯ e del mazzo, import, ricerca globale con la freccia "←").
+- Home: pressione lunga su un mazzo con Rinomina/Duplica/Elimina (proposta, non scelta per ora).
 
 - Vista "Pile" della lista (carte impilate per tipo, 2 colonne): rimandata da Rabbit, prima serve un bozzetto.
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -681,4 +681,37 @@ test('tokenGroups: raggruppa per pedina, ordina, esclude Forse, segnala dati man
   assert.equal(tokenSub({ name: 'Copy', type_line: 'Token' }), 'Copia di un permanente');
   assert.equal(tokenSub({ name: 'Elspeth Emblem', type_line: 'Emblem — Elspeth' }), 'Emblema');
   assert.equal(tokenSub({ name: 'The Ring // The Ring Tempts You', type_line: 'Emblem // Card' }), "L'Anello");
+});
+
+test('home: ultima attività, ordine dei mazzi, tempo trascorso', () => {
+  const card = (name, price, qty = 1) => ({ name, type_line: 'Artifact', oracle_text: '', prices: { eur: String(price) }, qty });
+  const a = { name: 'Zeta', commanders: [], cards: [card('A', 10)], updatedAt: 100, openedAt: 500 };
+  const b = { name: 'alfa', commanders: [], cards: [card('B', 50)], updatedAt: 300 };
+  const c = { name: 'Beta', commanders: [], cards: [], updatedAt: 200 };
+  assert.equal(deckActivity(a), 500);
+  assert.equal(deckActivity(b), 300);
+  assert.deepEqual(sortDecks([a, b, c]).map((d) => d.name), ['Zeta', 'alfa', 'Beta']);
+  assert.deepEqual(sortDecks([a, b, c], 'name').map((d) => d.name), ['alfa', 'Beta', 'Zeta']);
+  const now = new Date(2026, 5, 10, 12, 0).getTime();
+  assert.equal(timeAgo(now - 20e3, now), 'adesso');
+  assert.equal(timeAgo(now - 5 * 60e3, now), '5 min fa');
+  assert.equal(timeAgo(now - 3600e3, now), '1 ora fa');
+  assert.equal(timeAgo(now - 5 * 3600e3, now), '5 ore fa');
+  assert.equal(timeAgo(new Date(2026, 5, 9, 9, 0).getTime(), now), 'ieri');
+  assert.equal(timeAgo(new Date(2026, 5, 6, 9, 0).getTime(), now), '4 giorni fa');
+  assert.equal(timeAgo(0, now), '');
+});
+
+test('home: stato del mazzo con fasce tipiche', () => {
+  const land = { name: 'Mountain', type_line: 'Basic Land — Mountain', oracle_text: '({T}: Add {R}.)', qty: 36 };
+  const draw = { name: 'Harmonize', type_line: 'Sorcery', oracle_text: 'Draw three cards.', qty: 13 };
+  const deck = { commanders: [], cards: [land, draw] };
+  const st = deckState(deck, (c) => (c.name === 'Harmonize' ? ['draw'] : []));
+  const by = Object.fromEntries(st.map((x) => [x.key, x]));
+  assert.deepEqual(st.map((x) => x.label), ['Terre', 'Rocce', 'Ramp', 'Pescate', 'Rimozioni', 'Wipe']);
+  assert.equal(by.land.st, 'ok');
+  assert.equal(by.draw.st, 'high');
+  assert.equal(by.draw.diff, 1);
+  assert.equal(by.removal.st, 'low');
+  assert.equal(by.removal.diff, 8);
 });

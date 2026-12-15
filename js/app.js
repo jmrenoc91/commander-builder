@@ -6,7 +6,7 @@ import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
   filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
-  tokenGroups, tokenName, tokenImg, tokenSub,
+  tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import {
@@ -183,36 +183,141 @@ function route() {
 window.addEventListener('hashchange', route);
 
 // ---------- home ----------
+// v30: copertina con il mazzo usato per ultimo (arte, carta 3D, Stato del mazzo), poi gli altri mazzi.
+const HOME_SORTS = [['recent', 'Recenti'], ['name', 'Nome'], ['value', 'Valore']];
+const EMPTY_FAN = [
+  'https://cards.scryfall.io/normal/front/f/c/fc817e07-c1f3-469f-9cf7-0945dea7400f.jpg',
+  'https://cards.scryfall.io/normal/front/a/7/a73297d2-580c-4174-a427-265f6916d09f.jpg',
+  'https://cards.scryfall.io/normal/front/7/9/795df2ee-fbfc-4961-852c-e3ec50cc52da.jpg',
+];
+let homeIntroDone = false; // l'entrata animata si vede solo la prima volta che si apre l'app
+const tintStyle = (d) => { const [a, b] = deckTint(deckIdentity(d)); return `--c1:${a};--c2:${b}`; };
+const cssUrl = (u) => `url('${esc(u).replace(/'/g, '%27')}')`;
+
+// Anello dello Stato del mazzo: pieno = massimo della fascia, la parte chiara del bordo è la fascia.
+const STATE_GRAD = { low: ['#f3c04f', '#e0803a'], ok: ['#6fe3a8', '#2fa38a'], high: ['#9ec5ff', '#4a7fd9'] };
+function stateRing(x, i) {
+  const r = 21;
+  const C = 2 * Math.PI * r;
+  const full = x.range[1];
+  const b0 = x.range[0] / full;
+  const [a, b] = STATE_GRAD[x.st];
+  return `<button class="sring ${x.st}" data-ring="${x.key}" style="--d:${250 + i * 80}ms" aria-label="${x.label}: ${x.n}">
+    <svg viewBox="0 0 54 54"><defs><linearGradient id="sg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+      <circle cx="27" cy="27" r="${r}" class="tr"/>
+      <circle cx="27" cy="27" r="${r}" class="band" stroke-dasharray="${C * (1 - b0) - 2} ${C}" stroke-dashoffset="${-C * b0}"/>
+      ${x.n ? `<circle cx="27" cy="27" r="${r}" class="fg" stroke="url(#sg${i})" stroke-dasharray="${C} ${C}" style="--p:${C * (1 - Math.min(1, x.n / full))};--c:${C}"/>` : ''}</svg>
+    <b>${x.n}</b><span class="l">${x.label}</span>
+    <span class="d">${x.st === 'ok' ? ICON.check : x.st === 'low' ? `−${x.diff}` : `+${x.diff}`}</span>
+  </button>`;
+}
+
+function homeCover(d, top) {
+  const cm = d.commanders.slice(0, 2);
+  const art = cm[0]?.art;
+  const v = stats(d).value;
+  const items = d.cards.length ? deckState(d, catsOf) : [];
+  const good = items.filter((x) => x.st !== 'low').length;
+  const lows = items.filter((x) => x.st === 'low');
+  const when = d.openedAt && d.openedAt >= (d.updatedAt || 0) ? `Aperto ${timeAgo(d.openedAt)}` : `Modificato ${timeAgo(d.updatedAt)}`;
+  return `
+    <section class="cover ${art ? '' : 'noart'}" style="${tintStyle(d)}">
+      ${art ? `<div class="cv-art" style="background-image:${cssUrl(art)}"></div>` : ''}
+      ${top}
+      <div class="cv-body">
+        <a class="cv-txt" href="#/deck/${d.id}/list">
+          <span class="lab">${when}</span>
+          <span class="pips">${identityHtml(deckIdentity(d))}</span>
+          <h2>${esc(d.name)}</h2>
+          <span class="kp"><b>${deckCount(d)}</b>/${CONFIG.DECK_SIZE} carte${v ? ` · <b>${euro(v)}</b>` : ''}</span>
+          <span class="go">Continua${ICON.fwd}</span>
+        </a>
+        ${cm.length ? `
+        <a class="cardwrap ${cm.length > 1 ? 'two' : ''}" href="#/deck/${d.id}/list" aria-label="${esc(d.name)}">
+          ${cm.map((c, i) => `<span class="card3d ${i ? 'second' : ''}"><img src="${esc(c.img)}" alt=""><span class="c-foil"></span><span class="glare"></span></span>`).reverse().join('')}
+        </a>` : ''}
+      </div>
+      ${items.length ? `
+      <div class="state glass" data-deck="${d.id}">
+        <div class="sh"><b>Stato del mazzo</b><span><em>${good} su ${items.length}</em> nella fascia tipica</span></div>
+        <div class="rr">${items.map(stateRing).join('')}</div>
+        ${lows.length ? `<button class="fix" data-a="fix"><span>Da rinforzare: <b>${lows.map((x) => x.label).join(', ')}</b></span>${ICON.fwd}</button>`
+          : '<div class="fix good"><span><b>Tutto nella fascia tipica</b></span></div>'}
+      </div>` : ''}
+    </section>`;
+}
+
+function homeTile(d, i) {
+  const n = deckCount(d);
+  const v = stats(d).value;
+  const arts = d.commanders.slice(0, 2).map((c) => `<i style="background-image:${cssUrl(c.art)}"></i>`).join('');
+  return `<a class="dtile glass" href="#/deck/${d.id}/list" style="${tintStyle(d)};--d:${i * 60}ms">
+    <span class="arts ${arts ? '' : 'none'}">${arts}</span>
+    <i class="edge" style="background:${edgeColor({ color_identity: deckIdentity(d) })}"></i>
+    <span class="when">${timeAgo(deckActivity(d))}</span>
+    <span class="in">
+      <span class="nm">${esc(d.name)}</span>
+      <span class="cm">${esc(d.commanders.map((c) => frontFace(c.name)).join(' + ') || 'Senza comandante')}</span>
+      <span class="ft"><span class="pips">${identityHtml(deckIdentity(d))}</span>
+        <span class="tag ${n < CONFIG.DECK_SIZE ? 'warn' : ''}">${n}/${CONFIG.DECK_SIZE}</span>${v ? `<span class="tag">${euro(v)}</span>` : ''}</span>
+    </span>
+    ${n > 0 && n < CONFIG.DECK_SIZE ? `<span class="bar"><i style="width:${(n / CONFIG.DECK_SIZE) * 100}%"></i></span>` : ''}
+  </a>`;
+}
+
 function renderHome() {
   const decks = store.getDecks();
+  const sort = store.getSetting('homeSort') || 'recent';
+  // In copertina il mazzo usato per ultimo; sotto gli altri, nell'ordine scelto.
+  const hero = sortDecks(decks, 'recent')[0];
+  const rest = sortDecks(decks.filter((d) => d !== hero), sort);
+  const total = decks.reduce((a, d) => a + stats(d).value, 0);
+  const top = `
+    <header class="h-top">
+      <h1>Commander Builder<small>${decks.length ? `${decks.length === 1 ? '1 mazzo' : `${decks.length} mazzi`}${total ? ` · ${euro(total)}` : ''}` : 'Nessun mazzo'}</small></h1>
+      <button class="rbtn glass" id="home-menu" aria-label="Menu">${ICON.more}</button>
+    </header>`;
+  const intro = !homeIntroDone && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  homeIntroDone = true;
   app.innerHTML = `
-    <header class="top">
-      <h1 class="grow">Commander Builder</h1>
-      <a class="icon-btn" href="#/search" aria-label="Cerca carte">🔍</a>
-      <button class="icon-btn" id="home-menu" aria-label="Menu">⋯</button>
-    </header>
-    <main class="pad">
-      <div class="row gap">
-        <button class="btn primary grow" id="new">+ Nuovo mazzo</button>
-        <button class="btn grow" id="import">Importa lista</button>
-      </div>
-      ${decks.length ? '' : '<p class="empty">Nessun mazzo. Creane uno o importa una lista da Moxfield/Archidekt.</p>'}
-      <div class="decks">
-        ${decks.map((d) => {
-          const v = stats(d).value;
-          const art = d.commanders[0]?.art;
-          return `<a class="deck-tile" href="#/deck/${d.id}">
-            <div class="art" ${art ? `style="background-image:url('${esc(art)}')"` : ''}></div>
-            <div class="info">
-              <strong>${esc(d.name)}</strong>
-              <span class="muted">${esc(d.commanders.map((c) => c.name).join(' + ') || 'Senza comandante')}</span>
-              <span class="row gap-s">${identityHtml(deckIdentity(d))}<span class="muted">${deckCount(d)}/${CONFIG.DECK_SIZE} · ${euro(v)}</span></span>
-            </div>
-          </a>`;
-        }).join('')}
-      </div>
-    </main>`;
+    <div class="home ${intro ? 'intro' : ''}">
+      ${hero?.commanders[0]?.art ? `<div class="ambient" style="background-image:${cssUrl(hero.commanders[0].art)}"></div>` : ''}
+      ${hero ? homeCover(hero, top) : `${top}
+        <div class="h-empty glass">
+          <div class="fan">${EMPTY_FAN.map((u, i) => `<img src="${u}" style="--r:${(i - 1) * 12}deg" alt="">`).join('')}</div>
+          <h2>Il tuo primo mazzo</h2>
+          <p>Crea un mazzo partendo dal comandante, oppure importa una lista da Moxfield, Archidekt o ManaBox.</p>
+        </div>`}
+      <a class="h-search glass" href="#/search">${ICON.search}Cerca una carta</a>
+      ${rest.length ? `
+        <div class="h-sh"><span class="st">Altri mazzi</span><span class="sn">${rest.length}</span><span class="grow"></span>
+          <button class="sort" id="home-sort">${HOME_SORTS.find(([k]) => k === sort)[1]}${ICON.chev}</button></div>
+        <div class="h-list">${rest.map(homeTile).join('')}</div>` : ''}
+      <div class="h-bar glass"><button class="main" id="new">${ICON.plus}Nuovo mazzo</button><button class="sec" id="import">${ICON.download}Importa lista</button></div>
+    </div>`;
 
+  heroTilt.reset();
+  if (intro) {
+    const page = $('.home');
+    page.getBoundingClientRect();
+    requestAnimationFrame(() => page.classList.add('in'));
+    setTimeout(() => { if (page.isConnected) page.classList.remove('intro', 'in'); }, CONFIG.INTRO_MS[1] + 1200);
+  }
+
+  $('.home').onclick = (e) => {
+    const ring = e.target.closest('[data-ring]')?.dataset.ring;
+    if (ring && hero) {
+      // Come gli anelli della testata: lista per funzione, aperta su quella sezione.
+      store.setSetting('group', 'func');
+      listScrollTo = ring;
+      location.hash = `#/deck/${hero.id}/list`;
+      return;
+    }
+    if (e.target.closest('[data-a="fix"]') && hero) {
+      nextIdeasView = 'smart';
+      location.hash = `#/deck/${hero.id}/ideas`;
+    }
+  };
   $('#new').onclick = async () => {
     const name = await dialog({ title: 'Nuovo mazzo', input: '', ok: 'Crea' });
     if (name === null) return;
@@ -221,6 +326,35 @@ function renderHome() {
   };
   $('#import').onclick = importFlow;
   $('#home-menu').onclick = homeMenu;
+  const sb = $('#home-sort');
+  if (sb) sb.onclick = () => homeSortMenu(sb);
+}
+
+// Scelta dell'ordine degli altri mazzi: piccolo menu sotto il pulsante, si chiude toccando fuori.
+function homeSortMenu(btn) {
+  if ($('.h-pop')) return;
+  const cur = store.getSetting('homeSort') || 'recent';
+  const pop = document.createElement('div');
+  pop.className = 'h-pop glass';
+  pop.innerHTML = HOME_SORTS.map(([k, l]) => `<button data-s="${k}" class="${k === cur ? 'on' : ''}">${l}${k === cur ? ICON.check : ''}</button>`).join('');
+  const r = btn.getBoundingClientRect();
+  pop.style.top = `${r.bottom + window.scrollY + 6}px`;
+  pop.style.right = `${document.documentElement.clientWidth - r.right}px`;
+  $('.home').appendChild(pop);
+  const close = (e) => {
+    if (e && pop.contains(e.target) && !e.target.closest('[data-s]')) return;
+    document.removeEventListener('click', close, true);
+    const k = e?.target.closest?.('[data-s]')?.dataset.s;
+    pop.remove();
+    if (k && k !== cur) {
+      e.stopPropagation();
+      store.setSetting('homeSort', k);
+      const y = window.scrollY;
+      renderHome();
+      window.scrollTo(0, y);
+    }
+  };
+  setTimeout(() => document.addEventListener('click', close, true));
 }
 
 // ---------- backup ----------
@@ -363,6 +497,7 @@ const ICON = {
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   crown: '<svg viewBox="0 0 24 24"><path d="M4 18h16M5 15L4 7l5 4 3-6 3 6 5-4-1 8z"/></svg>',
   ext: '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8"/><path d="M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4"/></svg>',
+  download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3"/></svg>',
   flip: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/></svg>',
 };
 
@@ -379,6 +514,8 @@ function renderDeck(deck, tab) {
   const prevY = window.scrollY;
   shownDeck = deck.id;
   shownTab = tab;
+  // Ultima apertura: la home mette in copertina il mazzo usato per ultimo (senza toccare updatedAt).
+  if (first) { deck.openedAt = Date.now(); store.saveDecks(); }
   const [c1, c2] = deckTint(deckIdentity(deck));
   const art = deck.commanders[0]?.art;
   const ti = Math.max(0, TABS.findIndex(([k]) => k === tab));
