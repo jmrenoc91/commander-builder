@@ -1054,3 +1054,31 @@ select.ipick { width: auto; max-width: 58%; padding: 8px 10px; border-radius: 10
 @media (prefers-reduced-motion: reduce) {
   .fb .f, .tb2 .f, .mbar .f, .cc .cs { transition: none; }
 }
+
+/* ---------- v32: pillole in argento scuro dappertutto, scritte e barre in argento ---------- */
+:root { --silver: #dfe3ea;
+  --pill-bg: linear-gradient(135deg, #6f7787, #3f4552);
+  --pill-sh: inset 0 0 0 1px rgba(255,255,255,.24), inset 0 1px 0 rgba(255,255,255,.3), 0 4px 14px rgba(0,0,0,.35); }
+/* pillole scelte (schede, viste, filtri, categorie, funzioni, interruttori) */
+.ptabs .pill, .iseg .ipill, .tpill.on, .cp.on, .sc-chips button.on, .cb-name, .seg button.active, .sc-head .seg button.active {
+  background: var(--pill-bg); box-shadow: var(--pill-sh); border-color: transparent; color: #fff; }
+.switch.on { background: var(--pill-bg); border-color: rgba(255,255,255,.24); }
+.switch.on i { background: #f2f4f8; }
+/* etichette a pillola (Modificato…, quantità, N carte, ×3, La tua, Forse) */
+.cv-txt .lab, .gqty, .tkn, .avq, .qty-badge, .mine-tag, .maybe-tag {
+  background: var(--pill-bg); box-shadow: var(--pill-sh); color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.gdots i.on { background: var(--silver); }
+/* barre */
+.dtile .bar i, .sc-bar1 i, .sc-bar1 i.pos, .avbar i { background: linear-gradient(90deg, var(--ag1), var(--ag2)); }
+.sc-bar1 i.neg { background: linear-gradient(90deg, #5a616f, #8d95a4); }
+/* scritte: argento al posto di verde, giallo, arancio e rosso; le negative in grigio */
+a, .sc-link, .sc-pt em, .step button, .step.changed b { color: var(--silver); }
+.state .fix.good b, .dtile .tag.warn, .sc-sv b.pos, .inum .pos, .vp-note .pos { color: var(--silver); }
+.sc-sv b.neg { color: var(--muted); }
+.home .h-pop svg { color: var(--silver); }
+.ipct.none { color: var(--muted); }
+.sc-tag.ok, .sc-tag.bad { color: #fff; background: var(--pill-bg); box-shadow: var(--pill-sh); }
+.sc-tag.bad { font-weight: 700; }
+.sc-pt.sel { border-color: rgba(223,227,234,.55); background: rgba(223,227,234,.08); }
+.print.sel img { outline-color: var(--silver); }
+input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
