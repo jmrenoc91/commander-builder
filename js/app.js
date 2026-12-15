@@ -66,27 +66,32 @@ function openSheet(html, keepScroll = false) {
   return $('.sheet-body', sheetEl);
 }
 
-// Passo in più nella cronologia dentro la scheda (pagina delle stampe): col tasto indietro
-// si chiama sheetBack invece di chiudere la scheda.
-let sheetBack = null;
+// Passi in più nella cronologia dentro la scheda (pagina delle stampe, carta aperta da una pedina):
+// col tasto indietro si chiama l'ultimo passo invece di chiudere la scheda. Ogni passo ha la sua voce
+// nella cronologia (pushSheetStep), così indietro torna di un passo alla volta.
+let sheetBacks = [];
+function pushSheetStep(back) {
+  history.pushState({ sheet: true, step: sheetBacks.length + 1 }, '');
+  sheetBacks.push(back);
+}
 
 function hideSheet() {
   sheetOpen = false;
-  sheetBack = null;
+  sheetBacks = [];
   sheetEl.classList.remove('open');
   document.body.classList.remove('noscroll');
 }
 
 function closeSheet() {
   if (!sheetOpen) return;
-  const steps = sheetBack ? 2 : 1;
+  const steps = 1 + sheetBacks.length; // la ✕ chiude tutto: si tolgono anche i passi in più
   hideSheet();
   history.go(-steps);
 }
 
 window.addEventListener('popstate', () => {
   if (!sheetOpen) return;
-  if (sheetBack) { const back = sheetBack; sheetBack = null; back(); return; }
+  if (sheetBacks.length) { sheetBacks.pop()(); return; }
   hideSheet();
 });
 
@@ -1107,7 +1112,18 @@ function openToken(deck, items, i, slide = 0) {
         const names = g.by.map((c) => c.name);
         const get = (n) => deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n);
         const card = get(by);
-        if (card) openCard(card, { deck, nav: { items: names, i: names.indexOf(by), get } });
+        if (!card) return;
+        // Col tasto indietro si torna alla pedina, ritrovata nel mazzo com'è adesso (se nel frattempo
+        // hai tolto la carta, la pedina può non esserci più: allora si chiude la scheda).
+        pushSheetStep(() => {
+          const { tokens, game } = tokenGroups(deck, store.getToken);
+          const fresh = [...tokens, ...game];
+          const key = (x) => x.t.oracle_id || x.t.name; // stessa pedina anche se ora viene da un'altra stampa
+          const now = items.map((x) => fresh.find((f) => key(f) === key(x))).filter(Boolean);
+          const j = now.findIndex((x) => key(x) === key(g));
+          if (j >= 0) openToken(deck, now, j); else closeSheet();
+        });
+        openCard(card, { deck, nav: { items: names, i: names.indexOf(by), get } });
         return;
       }
       const a = e.target.closest('[data-a]')?.dataset.a;
@@ -1712,8 +1728,7 @@ function openCard(card, ctx = {}) {
   };
   const openPrints = () => {
     s.page = 'prints'; s.top = true;
-    history.pushState({ sheet: true, prints: true }, '');
-    sheetBack = () => { s.page = 'card'; s.top = true; render(); };
+    pushSheetStep(() => { s.page = 'card'; s.top = true; render(); });
     if (s.prints === null) loadPrints(); else render();
   };
 
@@ -1810,7 +1825,7 @@ function openCard(card, ctx = {}) {
         if (entry) { Object.assign(entry, print, { qty: entry.qty, foil: entry.foil, tok }); store.touch(deck); toast(done); afterChange(); }
         else if (ci >= 0) { deck.commanders[ci] = { ...print, tok }; store.touch(deck); toast(done); afterChange(); }
       }
-      // Scelta fatta: si torna alla carta (il tasto indietro della cronologia chiama sheetBack).
+      // Scelta fatta: si torna alla carta (il tasto indietro della cronologia chiama l'ultimo passo di sheetBacks).
       if (s.page === 'prints') history.back(); else render();
       return;
     }
