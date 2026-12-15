@@ -41,6 +41,8 @@ let sheetOpen = false;
 // keepScroll: ridisegna il contenuto senza tornare in cima (es. cambio quantità).
 function openSheet(html, keepScroll = false) {
   const body = $('.sheet-body', sheetEl);
+  sheetSwipe = null; // chi vuole lo swipe (la scheda carta) lo reimposta dopo
+  body.style.transform = '';
   const y = body.scrollTop;
   body.innerHTML = html;
   body.scrollTop = keepScroll && sheetOpen ? y : 0;
@@ -66,6 +68,42 @@ function closeSheet() {
 }
 
 window.addEventListener('popstate', () => { if (sheetOpen) hideSheet(); });
+
+// Swipe orizzontale nella scheda: sheetSwipe(+1) carta dopo, sheetSwipe(-1) carta prima.
+// Lo scorrimento verticale resta al browser; il contenuto segue il dito finché il gesto è orizzontale.
+let sheetSwipe = null;
+{
+  const body = $('.sheet-body', sheetEl);
+  let t0 = null;
+  let horiz = null;
+  const reset = () => { body.style.transition = 'transform .15s ease-out'; body.style.transform = ''; };
+  body.addEventListener('touchstart', (e) => {
+    t0 = sheetSwipe && e.touches.length === 1 && !e.target.closest('input, textarea, select')
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    horiz = null;
+  }, { passive: true });
+  body.addEventListener('touchmove', (e) => {
+    if (!t0) return;
+    const dx = e.touches[0].clientX - t0.x;
+    const dy = e.touches[0].clientY - t0.y;
+    if (horiz === null && Math.hypot(dx, dy) > 10) horiz = Math.abs(dx) > Math.abs(dy) * CONFIG.SWIPE_RATIO;
+    if (!horiz) return;
+    // Ai bordi della lista il contenuto si sposta poco, per far capire che non c'è altro.
+    const free = sheetSwipe.can(dx < 0 ? 1 : -1);
+    body.style.transition = 'none';
+    body.style.transform = `translateX(${dx * (free ? 0.6 : 0.15)}px)`;
+  }, { passive: true });
+  const end = (e) => {
+    if (!t0) return;
+    const dx = (e.changedTouches[0]?.clientX ?? t0.x) - t0.x;
+    const go = horiz && e.type === 'touchend' && Math.abs(dx) >= CONFIG.SWIPE_MIN_PX && sheetSwipe?.can(dx < 0 ? 1 : -1);
+    t0 = null;
+    if (go) sheetSwipe.go(dx < 0 ? 1 : -1);
+    else if (horiz) reset();
+  };
+  body.addEventListener('touchend', end);
+  body.addEventListener('touchcancel', end);
+}
 sheetEl.addEventListener('click', (e) => { if (e.target === sheetEl || e.target.closest('[data-close]')) closeSheet(); });
 
 // ---------- finestre di dialogo ----------
@@ -575,7 +613,9 @@ function renderList(el, deck) {
     if (!b) return;
     const list = { cmd: deck.commanders, card: deck.cards, maybe: deck.maybe }[b.dataset.kind];
     const card = list.find((c) => c.name === b.dataset.name);
-    if (card) openCard(card, { deck });
+    // Le carte nell'ordine in cui si vedono (con i doppioni della vista per funzione): servono allo swipe.
+    const btns = [...el.querySelectorAll('[data-name]')];
+    if (card) openCard(card, { deck, nav: { names: btns.map((x) => x.dataset.name), i: btns.indexOf(b) } });
   };
 
   ensureItalianNames(deck);
@@ -728,8 +768,12 @@ function renderGlobalSearch() {
 }
 
 // ---------- scheda carta ----------
+// Ogni apertura ha un numero: i caricamenti finiti dopo uno swipe o dopo la chiusura non ridisegnano più.
+let cardSeq = 0;
+
 function openCard(card, ctx = {}) {
-  const { deck } = ctx;
+  const { deck, nav } = ctx;
+  const seq = ++cardSeq;
   const s = { shown: card, face: 0, prints: null, it: undefined, itLoading: false };
 
   const inDeck = () => deck?.cards.find((c) => c.name === card.name);
@@ -750,8 +794,37 @@ function openCard(card, ctx = {}) {
     s.itLoading = false;
   };
 
+  // Swipe tra le carte della lista: si saltano quelle tolte dal mazzo nel frattempo.
+  const findCard = (n) => deck && (deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n)
+    || deck.maybe.find((c) => c.name === n));
+  const target = (dir) => {
+    if (!nav) return -1;
+    for (let j = nav.i + dir; j >= 0 && j < nav.names.length; j += dir) if (findCard(nav.names[j])) return j;
+    return -1;
+  };
+  const goTo = (dir) => {
+    const j = target(dir);
+    if (j < 0) return false;
+    openCard(findCard(nav.names[j]), { ...ctx, nav: { ...nav, i: j }, slide: dir });
+    return true;
+  };
+  // Dopo aver tolto la carta: si passa alla successiva (o alla precedente se era l'ultima), altrimenti si chiude.
+  const leave = () => {
+    refreshDeck(deck);
+    if (nav && !findCard(card.name)) {
+      const before = nav.names.slice(0, nav.i).filter((n) => n === card.name).length;
+      const names = nav.names.filter((n) => n !== card.name);
+      let i = nav.i - before; // ora punta alla carta che seguiva quella tolta
+      let dir = 1;
+      if (i >= names.length) { i = names.length - 1; dir = -1; }
+      if (i >= 0 && findCard(names[i])) { openCard(findCard(names[i]), { ...ctx, nav: { names, i }, slide: dir }); return; }
+    }
+    closeSheet();
+  };
+
   let firstRender = true;
   const render = () => {
+    if (seq !== cardSeq || (!firstRender && !sheetOpen)) return;
     const keep = !firstRender;
     firstRender = false;
     const sh = s.shown;
@@ -805,6 +878,11 @@ function openCard(card, ctx = {}) {
           <button data-a="en" class="${lang() !== 'it' ? 'active' : ''}">EN</button>
           <button data-a="it" class="${lang() === 'it' ? 'active' : ''}">IT</button>
         </div>
+        ${nav && nav.names.length > 1 ? `<div class="card-nav">
+          <button class="icon-btn" data-a="prev" ${target(-1) < 0 ? 'disabled' : ''} aria-label="Carta precedente">‹</button>
+          <span class="muted small">${nav.i + 1} / ${nav.names.length}</span>
+          <button class="icon-btn" data-a="next" ${target(1) < 0 ? 'disabled' : ''} aria-label="Carta successiva">›</button>
+        </div>` : ''}
         <button class="icon-btn" data-close>✕</button>
       </div>
       <div class="card-img">
@@ -834,6 +912,15 @@ function openCard(card, ctx = {}) {
 
     body.onclick = onAction;
     body.onchange = onAction;
+    if (nav) sheetSwipe = { can: (dir) => target(dir) >= 0, go: goTo };
+    // Dopo uno swipe la carta nuova entra dal lato giusto.
+    if (!keep && ctx.slide) {
+      body.style.transition = 'none';
+      body.style.transform = `translateX(${ctx.slide * 40}%)`;
+      body.offsetWidth; // forza il ricalcolo prima dell'animazione
+      body.style.transition = 'transform .18s ease-out';
+      body.style.transform = '';
+    }
   };
 
   // Categorie della carta nel mazzo: tocco per aggiungere/togliere, da quel momento valgono le mie.
@@ -892,6 +979,8 @@ function openCard(card, ctx = {}) {
     if (a !== 'foil' && e.type !== 'click') return;
 
     switch (a) {
+      case 'prev': goTo(-1); break;
+      case 'next': goTo(1); break;
       case 'en': store.setSetting('lang', 'en'); render(); break;
       case 'it': store.setSetting('lang', 'it'); if (s.it === undefined) await loadItalian(); render(); break;
       case 'flip': s.face = s.face ? 0 : 1; render(); break;
@@ -904,7 +993,7 @@ function openCard(card, ctx = {}) {
       case 'plus': changeQty(deck, card.name, 1); render(); afterChange(); break;
       case 'minus':
         changeQty(deck, card.name, -1);
-        if (!inDeck()) { closeSheet(); refreshDeck(deck); return; }
+        if (!inDeck()) { leave(); return; }
         render(); afterChange(); break;
       case 'foil': inDeck().foil = e.target.checked; store.touch(deck); render(); afterChange(); break;
       case 'cmd':
@@ -916,7 +1005,7 @@ function openCard(card, ctx = {}) {
       case 'pick': pickDeck(s.shown); break;
       case 'cats-auto': delete (inDeck() || inMaybe()).catsManual; store.touch(deck); render(); afterChange(); break;
       case 'maybe': addMaybe(deck, inDeck() || s.shown); render(); afterChange(); break;
-      case 'unmaybe': removeMaybe(deck, card.name); closeSheet(); refreshDeck(deck); break;
+      case 'unmaybe': removeMaybe(deck, card.name); leave(); break;
       default: break;
     }
   }

@@ -165,9 +165,13 @@ h1, h2, h3 { margin: 0; }
 }
 .sheet.open .sheet-panel { transform: none; }
 .sheet-grip { width: 42px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 2px; flex-shrink: 0; }
-.sheet-body { overflow-y: auto; padding: 4px 16px calc(20px + var(--safe-bottom)); overscroll-behavior: contain; }
+.sheet-body { touch-action: pan-y; overflow-y: auto; padding: 4px 16px calc(20px + var(--safe-bottom)); overscroll-behavior: contain; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0 8px; }
 
+.card-nav { display: flex; align-items: center; gap: 2px; }
+.card-nav .icon-btn { font-size: 26px; line-height: 1; }
+.card-nav .icon-btn:disabled { opacity: .25; }
+.card-nav span { min-width: 56px; text-align: center; }
 .card-img { position: relative; max-width: 320px; margin: 0 auto; }
 .card-img img { width: 100%; border-radius: 14px; display: block; aspect-ratio: 488 / 680; background: var(--surface-2); }
 .flip { position: absolute; right: 8px; top: 40%; background: rgba(0,0,0,.75); color: #fff; padding: 8px 12px; border-radius: 18px; font-size: 13px; font-weight: 600; }

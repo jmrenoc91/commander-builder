@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '14',
+  APP_VERSION: '15',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -13,6 +13,10 @@ export const CONFIG = {
   SEARCH_DEBOUNCE_MS: 400,
   // Dopo quante ore i prezzi del mazzo vengono aggiornati da soli all'apertura
   PRICE_REFRESH_HOURS: 24,
+  // Swipe nella scheda carta: spostamento minimo del dito in pixel, e quante volte deve essere
+  // più orizzontale che verticale (più alto = meno cambi di carta per sbaglio mentre si scorre)
+  SWIPE_MIN_PX: 60,
+  SWIPE_RATIO: 1.5,
   // Durata dei messaggi a comparsa (toast)
   TOAST_MS: 2200,
 

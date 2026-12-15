@@ -56,6 +56,7 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - passo 2: anteprima con tabella Ora/Agg./Dopo/Obiettivo, Escono, Possibili scambi (tua carta meno giocata contro una della stessa funzione con almeno `FILL_SWAP_GAP` punti in più, solo suggerimento), Entrano per motivo;
   - candidate: le prime `FILL_POOL` carte della pagina EDHREC più il mazzo medio; obiettivi tenuti finché la scheda Idee è aperta.
 - **Scheda carta:** EN/IT (immagine sempre della stampa del prezzo: italiana se quella stampa esiste in IT nitida, altrimenti inglese con nota; etichetta IT nelle stampe; nome, tipo e testo italiani sotto, presi da un'altra stampa IT se mancano), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
+- **Swipe tra le carte** (solo aprendo una carta dalla lista del mazzo): swipe orizzontale su tutta la scheda o frecce ‹ › con contatore "3 / 99"; segue l'ordine della lista visibile (con i doppioni della vista per funzione), si ferma alla prima/ultima. Se togli l'ultima copia o togli da Forse si passa alla carta successiva. Soglie in `config.js` (`SWIPE_MIN_PX`, `SWIPE_RATIO`). `cardSeq` evita che un caricamento finito dopo lo swipe (o dopo la chiusura) ridisegni la carta vecchia.
 - **Menu del mazzo:** mano di prova, rinomina, condividi (`navigator.share`), esporta, aggiorna prezzi, elimina.
 
 ## Storico
@@ -117,7 +118,11 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - corregge la v11, che mostrava l'immagine della stampa IT nitida più recente anche con il prezzo di un'altra stampa;
   - scartata l'idea di disegnare il testo italiano sopra l'immagine inglese: mostrava carte inesistenti con il prezzo di un'altra stampa.
 
+- **v15:** swipe avanti/indietro nella scheda carta aperta dalla lista del mazzo, frecce e contatore nell'intestazione; togliendo una carta si passa alla successiva invece di chiudere. Corretto anche un difetto: in IT, chiudendo la scheda prima che arrivasse la traduzione, la scheda si riapriva.
+
 ## Idee non ancora fatte
+
+- Swipe anche dai risultati di Cerca e dalle Idee.
 
 - Collezione/binder: carte possedute e mancanti per ogni mazzo.
 - Combo da EDHREC (`/pages/combos/<slug>.json`).
