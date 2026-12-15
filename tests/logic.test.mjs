@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -714,4 +714,19 @@ test('home: stato del mazzo con fasce tipiche', () => {
   assert.equal(by.draw.diff, 1);
   assert.equal(by.removal.st, 'low');
   assert.equal(by.removal.diff, 8);
+});
+
+test('cerca: query, ricerche recenti, mazzi che contengono la carta', () => {
+  const etali = { commanders: [{ name: 'Etali', color_identity: ['R'] }], cards: [{ name: 'Sol Ring', qty: 1 }] };
+  const f = { cmdOnly: false, identity: true, legal: true };
+  assert.equal(searchQuery({ q: ' dragon ', type: 'creature', filters: f }, etali), 'dragon t:creature id<=r legal:commander');
+  assert.equal(searchQuery({ q: '', type: '', filters: { ...f, identity: false, legal: false } }, etali), '');
+  assert.equal(searchQuery({ q: '', type: '', filters: { legal: false } }, null), 'game:paper');
+  assert.equal(searchQuery({ q: '', type: 'land', filters: { cmdOnly: true, identity: true, legal: true } }, null), 't:land legal:commander');
+  assert.equal(searchQuery({ q: '', type: '', filters: { cmdOnly: true, identity: true, legal: false } }, { commanders: [], cards: [] }), 'is:commander');
+  assert.deepEqual(pushRecent(['Sol Ring', 'dragon'], ' Dragon ', 3), ['Dragon', 'Sol Ring']);
+  assert.deepEqual(pushRecent(['a', 'b', 'c'], 'd', 3), ['d', 'a', 'b']);
+  assert.deepEqual(pushRecent(['a'], '  ', 3), ['a']);
+  const other = { commanders: [{ name: 'Sol Ring' }], cards: [] };
+  assert.equal(decksWith([etali, other, { commanders: [], cards: [] }], 'Sol Ring').length, 2);
 });

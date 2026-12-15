@@ -7,6 +7,7 @@ import {
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
   filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
   tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo,
+  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import {
@@ -495,6 +496,7 @@ const ICON = {
   fwd: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
   crown: '<svg viewBox="0 0 24 24"><path d="M4 18h16M5 15L4 7l5 4 3-6 3 6 5-4-1 8z"/></svg>',
   ext: '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8"/><path d="M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4"/></svg>',
   download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3"/></svg>',
@@ -1498,80 +1500,133 @@ function viewPanel(deck) {
 }
 
 // ---------- ricerca ----------
+// v31: nuovo aspetto (bozzetto in bozzetti/cerca/): barra ferma con casella, filtri e pillole per tipo,
+// riepilogo che apre il pannello Filtri e vista, carte intere in 2 colonne come in Idee.
 function getSearchState(key, deck) {
   if (!searchState.has(key)) {
     searchState.set(key, {
-      q: '', cards: [], page: 1, hasMore: false, total: 0, loading: false, error: null, ran: null,
+      q: '', type: '', cards: [], page: 1, hasMore: false, total: 0, loading: false, error: null, ran: null,
       filters: { cmdOnly: !!deck && deck.commanders.length === 0, identity: true, legal: true },
     });
   }
   return searchState.get(key);
 }
 
-function buildQuery(st, deck) {
-  const parts = [st.q.trim()];
-  if (deck && st.filters.cmdOnly) parts.push('is:commander');
-  if (deck && st.filters.identity && deck.commanders.length) parts.push(`id<=${deckIdentity(deck).join('').toLowerCase() || 'c'}`);
-  if (st.filters.legal) parts.push('legal:commander');
-  return parts.filter(Boolean).join(' ');
-}
-
-const canRun = (st, deck) => !!st.q.trim() || (deck && (st.filters.cmdOnly || deck.commanders.length > 0));
+const searchSort = () => store.getSetting('searchSort') || 'edhrec';
+const searchHideOwned = () => !!store.getSetting('searchHideOwned');
+// Nel mazzo senza comandante e senza filtri non si cerca nulla; la ricerca globale mostra sempre qualcosa.
+const canRun = (st, deck) => !deck || !!searchQuery(st, deck);
+const rememberSearch = (q) => {
+  const list = store.getSetting('recentSearches') || [];
+  const next = pushRecent(list, q, CONFIG.RECENT_SEARCHES);
+  if (next.join('\n') !== list.join('\n')) store.setSetting('recentSearches', next);
+};
+const fmtInt = new Intl.NumberFormat('it-IT');
 
 function renderSearch(el, deck) {
   const key = deck ? deck.id : 'global';
   const st = getSearchState(key, deck);
-  const chips = [
-    ...(deck ? [['cmdOnly', 'Solo comandanti']] : []),
-    ...(deck && deck.commanders.length ? [['identity', 'Colori del comandante']] : []),
-    ['legal', 'Legali in Commander'],
-  ];
+  // Carte del mazzo: spunta al posto del "+" (resta il "+" per quelle di cui si possono avere altre copie).
+  const isCmd = (c) => !!deck?.commanders.some((x) => x.name === c.name);
+  const entry = (c) => deck?.cards.find((x) => x.name === c.name);
+  const owned = (c) => isCmd(c) || !!entry(c);
+  const canAdd = (c) => !isCmd(c) && (!entry(c) || entry(c).qty < maxCopies(c));
+  const shown = (c) => !(deck && searchHideOwned() && owned(c));
+  const cmdShort = () => (deck.commanders.length > 1 ? 'i comandanti' : frontFace(deck.commanders[0].name).split(',')[0]);
+  let vis = []; // carte visibili, nell'ordine della griglia (data-i)
 
   el.innerHTML = `
-    <div class="search-box">
-      <input id="q" type="search" placeholder="Nome (anche italiano) o sintassi Scryfall: t:dragon o:draw" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search">
-    </div>
-    <div class="chips">
-      ${chips.map(([k, label]) => `<button class="chip ${st.filters[k] ? 'on' : ''}" data-f="${k}">${label}</button>`).join('')}
+    <div class="s-tools">
+      <div class="tools">
+        <label class="field glass">
+          ${ICON.search}
+          <input id="q" type="search" placeholder="Cerca una carta, anche in italiano" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search">
+          <button class="clear" data-a="clear" aria-label="Cancella" ${st.q ? '' : 'hidden'}>${ICON.close}</button>
+        </label>
+        <button class="tb glass" data-a="panel" aria-label="Filtri e vista">${ICON.sliders}</button>
+      </div>
+      <button class="ictx" data-a="panel" id="s-ctx"></button>
+      <div class="tpills">${SEARCH_TYPES.map(([v, l]) => `<button class="tpill ${st.type === v ? 'on' : ''}" data-t="${v}">${l}</button>`).join('')}</div>
     </div>
     <div id="results"></div>`;
 
   const results = $('#results', el);
+  // Numero di carte: con le tue nascoste si tolgono quelle nascoste tra le già scaricate (esatto quando sono tutte).
+  const shownTotal = () => st.total - (st.cards.length - vis.length);
+  const ctxHtml = () => {
+    const parts = [];
+    if (st.ran && st.cards.length) parts.push(`<b>${fmtInt.format(Math.max(shownTotal(), vis.length))}</b> carte`);
+    if (deck && st.filters.identity && deck.commanders.length) parts.push(esc(`Colori di ${cmdShort()}`));
+    if (deck && st.filters.cmdOnly) parts.push('Solo comandanti');
+    if (st.filters.legal) parts.push('Legali');
+    if (deck && searchHideOwned()) parts.push('Nascoste le tue');
+    parts.push(SEARCH_SORTS.find(([v]) => v === searchSort())[2]);
+    if (st.itMatch) parts.push('trovate col nome italiano');
+    return parts.join(' <i>·</i> ');
+  };
+  const tile = (c, i) => {
+    let right = '';
+    if (deck) {
+      right = canAdd(c) ? `<button class="addb" data-add="${i}" aria-label="Aggiungi">${ICON.plus}</button>`
+        : `<span class="addb done" aria-label="Già nel mazzo">${ICON.check}</span>`;
+    } else {
+      const ds = decksWith(store.getDecks(), c.name);
+      if (ds.length) {
+        right = `<span class="s-in"><i style="background:${edgeColor({ color_identity: deckIdentity(ds[0]) })}"></i>${ds.length > 1 ? `In ${ds.length} mazzi` : esc(ds[0].name.split(',')[0])}</span>`;
+      }
+    }
+    return `<div class="icard">
+      <button class="iimg" data-i="${i}"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(c.name)}">
+        ${deck?.maybe.some((x) => x.name === c.name) ? `<span class="imb" title="In Forse">${ICON.bookmark}</span>` : ''}</button>
+      <div class="iinfo"><span class="s-price">${euro(c.eur)}</span>${right}</div>
+    </div>`;
+  };
+  const recentHtml = () => {
+    const list = store.getSetting('recentSearches') || [];
+    if (deck || st.q.trim() || !list.length) return '';
+    return `<div class="s-head"><span class="st">Ricerche recenti</span></div>
+      <div class="recent">${list.map((x) => `<button class="glass" data-r="${esc(x)}">${ICON.clock}<span>${esc(x)}</span></button>`).join('')}</div>`;
+  };
   const draw = () => {
+    vis = st.cards.filter(shown);
+    $('#s-ctx', el).innerHTML = ctxHtml();
     if (st.error) { results.innerHTML = `<p class="empty">${esc(st.error)}</p>`; return; }
-    if (!st.cards.length) {
-      results.innerHTML = st.loading ? '<p class="empty">Cerco…</p>'
-        : st.ran ? '<p class="empty">Nessun risultato.</p>'
-        : `<p class="empty">${deck && deck.commanders.length ? '' : 'Scrivi il nome di una carta.'}</p>`;
+    const recent = recentHtml();
+    if (!vis.length) {
+      results.innerHTML = recent + `<p class="empty">${st.loading ? 'Cerco…'
+        : st.ran ? (st.cards.length ? 'Hai già tutte queste carte.' : 'Nessun risultato.')
+          : 'Scrivi il nome di una carta.'}</p>`;
+      if (!st.loading && st.hasMore) { st.page += 1; run(true); }
       return;
     }
-    results.innerHTML = `
-      <p class="muted small">${st.total} risultati${st.itMatch ? ' · trovati col nome italiano' : ''}${deck && st.q.trim() === '' ? ' · ordinati per popolarità su EDHREC' : ''}</p>
-      <div class="grid">
-        ${st.cards.map((c, i) => `
-          <div class="grid-card">
-            <button class="img-btn" data-i="${i}"><img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}"></button>
-            <span class="price-tag">${euro(c.eur)}</span>
-            ${deck ? `<button class="add-btn" data-add="${i}" aria-label="Aggiungi">+</button>` : ''}
-          </div>`).join('')}
-      </div>
-      ${st.hasMore ? `<button class="btn full" id="more" ${st.loading ? 'disabled' : ''}>${st.loading ? 'Carico…' : 'Carica altri'}</button>` : ''}`;
+    const browsing = !st.q.trim() && searchSort() === 'edhrec';
+    const title = !browsing ? 'Risultati'
+      : deck && st.filters.cmdOnly ? 'Comandanti più giocati'
+        : deck && st.filters.identity && deck.commanders.length ? 'Più giocate nei tuoi colori' : 'Più giocate in Commander';
+    results.innerHTML = `${recent}
+      <div class="s-head"><span class="st">${title}</span><span class="grow"></span>${browsing ? '' : `<span class="stot">${fmtInt.format(Math.max(shownTotal(), vis.length))}</span>`}</div>
+      <div class="igrid">${vis.map(tile).join('')}</div>
+      ${st.hasMore ? `<button class="more-btn glass" id="more" ${st.loading ? 'disabled' : ''}>${st.loading ? 'Carico…' : 'Carica altri'}</button>` : ''}`;
+    // Con le tue nascoste possono restarne poche: si scarica subito la pagina successiva.
+    if (vis.length < CONFIG.SEARCH_MIN_SHOWN && st.hasMore && !st.loading) { st.page += 1; run(true); }
   };
 
   let token = 0;
   const run = async (append = false) => {
-    if (!canRun(st, deck)) { st.cards = []; st.ran = null; draw(); return; }
-    const query = buildQuery(st, deck);
+    if (!canRun(st, deck)) { st.cards = []; st.ran = null; st.total = 0; st.hasMore = false; draw(); return; }
+    const query = searchQuery(st, deck);
+    const order = searchSort();
     const my = ++token;
     st.loading = true; st.error = null;
-    if (!append) { st.page = 1; st.cards = []; }
+    if (!append) { st.page = 1; st.cards = []; st.hasMore = false; }
     draw();
     try {
-      let r = await api.search(query, { page: st.page });
+      // prefer:default: ordinando per prezzo Scryfall mostrerebbe la stampa più cara (es. giapponese o promo).
+      let r = await api.search(`${query} prefer:default`, { page: st.page, order });
       st.itMatch = false;
       // Niente in inglese: riprovo col nome italiano, poi prendo le versioni inglesi (con i prezzi).
       if (!append && !r.cards.length && st.q.trim()) {
-        const it = await api.search(`${query} lang:it`, { multilingual: true });
+        const it = await api.search(`${query} lang:it`, { multilingual: true, order });
         if (it.cards.length) {
           const { found } = await api.collection([...new Set(it.cards.map((c) => c.oracle_id))].slice(0, 75).map((id) => ({ oracle_id: id })));
           r = { cards: found, total: found.length, hasMore: false };
@@ -1580,7 +1635,7 @@ function renderSearch(el, deck) {
       }
       if (my !== token) return;
       st.cards = append ? [...st.cards, ...r.cards] : r.cards;
-      st.total = r.total; st.hasMore = r.hasMore; st.ran = query;
+      st.total = r.total; st.hasMore = r.hasMore; st.ran = `${query}|${order}`;
     } catch (e) {
       if (my !== token) return;
       st.error = e.message;
@@ -1589,44 +1644,115 @@ function renderSearch(el, deck) {
     draw();
   };
 
+  // Pannello Filtri e vista: ordine, filtri, aiuto sulla sintassi. Resta aperto mentre si sceglie.
+  const panel = () => {
+    const sw = (k, on, label, sub = '') => `<div class="vp-row"><span class="vlab">${label}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+      <button class="switch ${on ? 'on' : ''}" data-k="${k}" role="switch" aria-checked="${on}" aria-label="${label}"><i></i></button></div>`;
+    const render = (keep) => {
+      const body = openSheet(`
+        <div class="sheet-head"><strong class="vp-title">Filtri e vista</strong><button class="icon-btn" data-close aria-label="Chiudi">${ICON.close}</button></div>
+        <div class="vp">
+          <div class="vp-row col"><span>Ordina</span>
+            <div class="seg wide">${SEARCH_SORTS.map(([v, l]) => `<button data-k="sort" data-v="${v}" class="${v === searchSort() ? 'active' : ''}">${l}</button>`).join('')}</div></div>
+          <p class="vp-h">Filtri</p>
+          ${deck && deck.commanders.length ? sw('identity', st.filters.identity, 'Colori del comandante', `Solo carte giocabili con ${cmdShort()}`) : ''}
+          ${sw('legal', st.filters.legal, 'Legali in Commander')}
+          ${deck ? sw('cmdOnly', st.filters.cmdOnly, 'Solo comandanti') : ''}
+          ${deck ? sw('hideOwned', searchHideOwned(), 'Nascondi quelle già nel mazzo') : ''}
+          <p class="vp-note">Oltre al nome (inglese o italiano) puoi usare la sintassi di Scryfall: <code>t:dragon</code> tipo, <code>o:draw</code> testo, <code>mv&lt;=3</code> costo.</p>
+        </div>`, keep);
+      body.onclick = (e) => {
+        const b = e.target.closest('[data-k]');
+        if (!b) return;
+        const k = b.dataset.k;
+        if (k === 'sort') store.setSetting('searchSort', b.dataset.v);
+        else if (k === 'hideOwned') store.setSetting('searchHideOwned', !searchHideOwned());
+        else st.filters[k] = !st.filters[k];
+        if (k === 'hideOwned') draw(); else run();
+        render(true);
+      };
+    };
+    render(false);
+  };
+
   const input = $('#q', el);
+  const clearBtn = $('[data-a="clear"]', el);
   let timer;
   input.oninput = () => {
     st.q = input.value;
+    clearBtn.hidden = !st.q;
     clearTimeout(timer);
     timer = setTimeout(() => run(), CONFIG.SEARCH_DEBOUNCE_MS);
   };
-  input.onkeydown = (e) => { if (e.key === 'Enter') { clearTimeout(timer); input.blur(); run(); } };
+  input.onkeydown = (e) => { if (e.key === 'Enter') { clearTimeout(timer); input.blur(); rememberSearch(st.q); run(); } };
 
   el.onclick = async (e) => {
-    const f = e.target.closest('[data-f]')?.dataset.f;
-    if (f) {
-      st.filters[f] = !st.filters[f];
-      e.target.closest('[data-f]').classList.toggle('on', st.filters[f]);
+    if (e.target.closest('[data-a="clear"]')) {
+      e.preventDefault();
+      st.q = ''; input.value = ''; clearBtn.hidden = true;
+      clearTimeout(timer); run(); input.focus();
+      return;
+    }
+    if (e.target.closest('[data-a="panel"]')) { panel(); return; }
+    const t = e.target.closest('[data-t]');
+    if (t) {
+      if (st.type === t.dataset.t) return;
+      st.type = t.dataset.t;
+      el.querySelectorAll('.tpill').forEach((b) => b.classList.toggle('on', b === t));
       run();
+      return;
+    }
+    const r = e.target.closest('[data-r]');
+    if (r) {
+      st.q = r.dataset.r; input.value = st.q; clearBtn.hidden = false;
+      rememberSearch(st.q); run();
       return;
     }
     if (e.target.closest('#more')) { st.page += 1; run(true); return; }
     const add = e.target.closest('[data-add]');
     if (add) {
-      const card = st.cards[+add.dataset.add];
+      const card = vis[+add.dataset.add];
+      rememberSearch(st.q);
       if (deck.commanders.length === 0 && canBeCommander(card)) {
         await setCommander(deck, card);
         refreshDeck(deck);
-      } else if (addCard(deck, card)) updateDeckHeader(deck);
+        return;
+      }
+      const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
+      if (!addCard(deck, card)) return;
+      updateDeckHeader(deck);
+      draw();
+      toast(`Aggiunta: ${frontFace(card.name)}`, { label: 'Annulla', fn: () => {
+        const old = JSON.parse(snap);
+        deck.cards = old.cards;
+        deck.maybe = old.maybe;
+        store.touch(deck);
+        updateDeckHeader(deck);
+        draw();
+      } });
       return;
     }
     const i = e.target.closest('[data-i]')?.dataset.i;
-    // Swipe sui risultati; in fondo a quelli caricati si scarica la pagina successiva di Scryfall.
+    if (i == null) return;
+    rememberSearch(st.q);
+    // Swipe sulle carte visibili; in fondo a quelle caricate si scarica la pagina successiva di Scryfall.
+    let items = vis.slice();
     const more = {
       can: () => st.hasMore && !st.loading,
-      load: async () => { st.page += 1; await run(true); if (st.error) throw new Error(st.error); return st.cards; },
+      load: async () => {
+        const n = st.cards.length;
+        st.page += 1;
+        await run(true);
+        if (st.error) throw new Error(st.error);
+        items = [...items, ...st.cards.slice(n).filter(shown)];
+        return items;
+      },
     };
-    if (i != null) openCard(st.cards[+i], { deck, fromSearch: true, nav: { items: st.cards, i: +i, get: (c) => c, total: st.total, more } });
+    openCard(vis[+i], { deck, fromSearch: true, nav: { items, i: +i, get: (c) => c, total: Math.max(shownTotal(), vis.length), more } });
   };
 
-  const query = canRun(st, deck) ? buildQuery(st, deck) : null;
-  if (query && (st.ran !== query || !st.cards.length)) run();
+  const k = canRun(st, deck) ? `${searchQuery(st, deck)}|${searchSort()}` : null;
+  if (k && (st.ran !== k || !st.cards.length)) run();
   else draw();
 }
 
@@ -1649,12 +1775,10 @@ function updateDeckHeader(deck) {
 }
 
 function renderGlobalSearch() {
-  app.innerHTML = `
-    <header class="top">
-      <a class="icon-btn" href="#/" aria-label="Indietro">←</a>
-      <h1 class="grow">Cerca carte</h1>
-    </header>
-    <main id="tab" class="pad"></main>`;
+  app.innerHTML = `<div class="gsearch">
+    <header class="gtop"><a class="ic" href="#/" aria-label="Indietro">${ICON.back}</a><h1 class="ttl">Cerca</h1></header>
+    <main id="tab" class="pad"></main></div>`;
+  scrollTo(0, 0); // si arriva dalla home, che può essere scorsa in giù
   renderSearch($('#tab'), null);
 }
 

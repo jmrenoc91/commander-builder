@@ -517,3 +517,40 @@ export function timeAgo(t, now = Date.now()) {
   if (days <= 30) return `${days} giorni fa`;
   return new Date(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
 }
+
+// ---------- v31: scheda Cerca ----------
+// Pillole per tipo: [valore per t:, etichetta]. '' = tutte.
+export const SEARCH_TYPES = [
+  ['', 'Tutte'], ['creature', 'Creature'], ['instant', 'Istantanei'], ['sorcery', 'Stregonerie'],
+  ['artifact', 'Artefatti'], ['enchantment', 'Incantesimi'], ['planeswalker', 'Planeswalker'], ['land', 'Terre'],
+];
+// Ordinamenti di Scryfall: [order, pulsante, testo del riepilogo]. Il prezzo va dalle più care.
+export const SEARCH_SORTS = [
+  ['edhrec', 'Popolarità', 'Più giocate prima'], ['name', 'Nome', 'In ordine alfabetico'],
+  ['cmc', 'Costo', 'Dal costo più basso'], ['eur', 'Prezzo', 'Dalle più care'],
+];
+
+// Query Scryfall della scheda Cerca. st = { q, type, filters: { cmdOnly, identity, legal } }; deck = null nella ricerca globale.
+// Nella ricerca globale una query vuota (nessun filtro) diventa "game:paper": si vedono comunque le carte più giocate.
+export function searchQuery(st, deck) {
+  const f = st.filters || {};
+  const parts = [String(st.q || '').trim()];
+  if (st.type) parts.push(`t:${st.type}`);
+  if (deck && f.cmdOnly) parts.push('is:commander');
+  if (deck && f.identity && deck.commanders.length) parts.push(`id<=${deckIdentity(deck).join('').toLowerCase() || 'c'}`);
+  if (f.legal) parts.push('legal:commander');
+  const q = parts.filter(Boolean).join(' ');
+  return q || (deck ? '' : 'game:paper');
+}
+
+// Ricerche recenti: la nuova in cima, senza doppioni (maiuscole/minuscole non contano), al massimo max.
+export function pushRecent(list, q, max) {
+  const t = String(q || '').trim();
+  if (!t) return list || [];
+  return [t, ...(list || []).filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, max);
+}
+
+// Mazzi che contengono la carta (tra le carte o i comandanti; Forse no).
+export function decksWith(decks, name) {
+  return decks.filter((d) => d.cards.some((c) => c.name === name) || d.commanders.some((c) => c.name === name));
+}

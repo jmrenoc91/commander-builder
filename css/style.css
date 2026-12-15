@@ -249,11 +249,6 @@ body:has(.home) { padding-bottom: 0; }
 .set-tag { right: 4px; bottom: 4px; }
 .it-tag { position: absolute; left: 4px; top: 4px; background: #2e7d32; color: #fff; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
 .qty-badge { left: 4px; top: 4px; background: var(--accent); color: var(--accent-ink); }
-.add-btn {
-  position: absolute; right: 4px; bottom: 4px; width: 32px; height: 32px; border-radius: 50%;
-  background: var(--accent); color: var(--accent-ink); font-size: 22px; font-weight: 700; line-height: 1;
-  box-shadow: 0 2px 6px rgba(0,0,0,.5);
-}
 .print.sel img { outline: 3px solid var(--accent); outline-offset: 1px; }
 .print { text-align: left; }
 .pimg { position: relative; display: block; }
@@ -266,12 +261,6 @@ body:has(.home) { padding-bottom: 0; }
 .restyle { margin-top: 10px; }
 .prints-title { margin: 4px 0 2px; font-size: 20px; }
 
-/* ricerca */
-.search-box { position: sticky; top: calc(61px + var(--safe-top)); z-index: 8; background: var(--bg); padding: 4px 0 8px; }
-.deckpage .search-box { top: calc(104px + var(--safe-top)); z-index: 4; padding: 8px 0; background: rgba(20,22,27,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-.chip { padding: 6px 12px; border-radius: 16px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-.chip.on { border-color: var(--accent); color: var(--accent); background: rgba(232,163,61,.1); }
 
 /* bottom sheet */
 .sheet {
@@ -366,10 +355,6 @@ dialog p { color: var(--muted); margin: 0 0 10px; font-size: 14px; word-break: b
 .toolbar .btn { margin-right: auto; }
 .wrap { flex-wrap: wrap; }
 .dim { opacity: .55; }
-.scroll-x { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-.scroll-x::-webkit-scrollbar { display: none; }
-.scroll-x .chip { flex: none; }
-.add-btn.done { display: inline-flex; align-items: center; justify-content: center; background: var(--ok); color: #08140e; font-size: 16px; }
 .maybe-tag { top: 4px; bottom: auto; right: 4px; background: var(--warn); color: #1b1305; }
 .manabase { display: flex; flex-direction: column; gap: 8px; }
 .mb-row { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
@@ -977,3 +962,38 @@ select.ipick { width: auto; max-width: 58%; padding: 8px 10px; border-radius: 10
   font-size: 12.5px; font-weight: 600; color: #fff; background: linear-gradient(135deg, var(--c1, var(--accent)), var(--c2, var(--accent))); box-shadow: 0 2px 8px rgba(0,0,0,.6); }
 .icard { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .icard img { -webkit-user-drag: none; }
+
+/* v31: scheda Cerca (bozzetto in bozzetti/cerca/). Le carte usano .igrid/.icard di Idee. */
+.s-tools { position: sticky; top: calc(104px + var(--safe-top)); z-index: 4; margin: -12px -14px 0; padding: 8px 14px 6px;
+  background: linear-gradient(180deg, rgba(20,22,27,.88) 70%, rgba(20,22,27,0)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.tpills { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; margin: 10px -14px 0; padding: 0 14px 4px; }
+.tpills::-webkit-scrollbar { display: none; }
+.tpill { flex: none; height: 32px; padding: 0 13px; border-radius: 16px; font-size: 13.5px; color: #cfd3db; background: rgba(255,255,255,.06); border: 1px solid var(--gline); display: inline-flex; align-items: center; transition: background .2s, color .2s; }
+.tpill.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--c1, var(--accent)), var(--c2, var(--accent))); box-shadow: 0 3px 10px rgba(0,0,0,.4); }
+.ictx b { font-weight: 600; color: #e3e6ec; }
+.s-head { display: flex; align-items: baseline; gap: 8px; padding: 16px 4px 10px; }
+.s-head .stot { font-size: 12.5px; color: #8f96a6; }
+.s-price { font-size: 13.5px; font-weight: 600; color: #e3e6ec; font-variant-numeric: tabular-nums; }
+.s-in { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 11.5px; color: #cfd3db; background: rgba(255,255,255,.08); border-radius: 9px; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-in i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.more-btn { display: block; width: 100%; margin: 18px 0 8px; height: 46px; border-radius: 14px; font-size: 14.5px; color: #e3e6ec; }
+.more-btn:disabled { opacity: .6; }
+.recent { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.recent button { height: 34px; max-width: 100%; padding: 0 13px; border-radius: 17px; font-size: 13.5px; color: #cfd3db; display: inline-flex; align-items: center; gap: 7px; }
+.recent button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent svg { width: 15px; height: 15px; flex: none; fill: none; stroke: #8f96a6; stroke-width: 1.8; stroke-linecap: round; }
+.vp-row .vlab { display: flex; flex-direction: column; }
+.vp-row > span.vlab { color: var(--text); }
+.vp-row .vlab small { font-size: 12px; color: #8f96a6; margin-top: 2px; }
+.vp-row.col { flex-direction: column; align-items: stretch; gap: 10px; }
+.vp .seg.wide { display: flex; width: 100%; }
+.vp .seg.wide button { flex: 1; padding: 8px 4px; }
+.vp-h { font-size: 12px; letter-spacing: .8px; text-transform: uppercase; color: #8f96a6; margin: 16px 0 0; }
+.vp-note code { font-family: ui-monospace, monospace; font-size: 12px; color: #e3e6ec; background: rgba(255,255,255,.08); padding: 1px 5px; border-radius: 5px; }
+/* ricerca globale (dalla home) */
+.gsearch { --glass: rgba(28,31,40,.6); --gline: rgba(255,255,255,.08); --c1: #8f96a6; --c2: #5b6170; min-height: 100vh; }
+.gtop { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 6px; padding: calc(8px + var(--safe-top)) 8px 4px; background: rgba(20,22,27,.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.gtop .ttl { font-family: Cinzel, Georgia, serif; font-size: 21px; font-weight: 700; letter-spacing: .4px; }
+.gtop .ic { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; color: #e3e6ec; }
+.gtop .ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gsearch .s-tools { top: calc(52px + var(--safe-top)); }
