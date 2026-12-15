@@ -32,6 +32,8 @@ await pg.evaluate(async () => {
   const I = {
     chev: '<svg class="ch" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>',
     fwd: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+    ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    warn: '<svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>',
   };
   const catsOf = (c) => (Array.isArray(c.catsManual) ? c.catsManual : R.functionsOf(c));
   const s = R.stats(deck);
@@ -42,10 +44,10 @@ await pg.evaluate(async () => {
   // numeri in alto
   const priced = s.total - s.missingPrices;
   const tiles = `<div class="spanel stiles">
-    <div class="stile"><b>${fmt(s.avgMv)}</b><span>Costo medio</span></div>
-    <div class="stile"><b>${s.lands}</b><span>Terre</span></div>
-    <div class="stile"><b>${s.types.Creature || 0}</b><span>Creature</span></div>
-    <div class="stile"><b>${Math.round(s.value / priced)}<small> €</small></b><span>A carta</span></div>
+    <div class="stile"><b>${fmt(s.avgMv)}</b><span>Costo medio</span><em>terre escluse</em></div>
+    <div class="stile"><b>${s.lands}</b><span>Terre</span><em class="low">fascia 35–38</em></div>
+    <div class="stile"><b>${s.types.Creature || 0}</b><span>Creature</span><em>${Math.round(((s.types.Creature || 0) / s.total) * 100)}% del mazzo</em></div>
+    <div class="stile"><b>${Math.round(s.value / priced)}<small> €</small></b><span>A carta</span><em>in media</em></div>
   </div>`;
 
   // funzioni con fascia
@@ -81,22 +83,30 @@ await pg.evaluate(async () => {
   deck.cards.forEach((c) => { const t = R.mainType(c); if (t === 'Land') return; const i = Math.min(7, Math.floor(c.cmc)); (t === 'Creature' ? cre : oth)[i] += c.qty; });
   const maxC = Math.max(...cre.map((n, i) => n + oth[i]));
   const C1 = '#338ced', C2 = '#e76624';
+  // Linee della griglia ogni 5 carte e lineetta della media (costo medio) sulla scala delle colonne.
+  const step = 5; const top = Math.ceil(maxC / step) * step;
+  const grid = Array.from({ length: top / step + 1 }, (_, i) => i * step);
+  const avgX = ((s.avgMv + 0.5) / 8) * 100;
   const curve = `<div class="spanel">
-    <div class="sp-h"><span class="st">Curva di mana</span><span class="r">media <b>${fmt(s.avgMv)}</b> · terre escluse</span></div>
-    <div class="curve2">${cre.map((n, i) => {
-      const tot = n + oth[i]; const h = (v) => (v / maxC) * 122;
-      return `<div class="cc"><span class="n">${tot || ''}</span>${oth[i] ? `<span class="seg2" style="height:${h(oth[i])}px;background:${C2}"></span>` : ''}${n ? `<span class="seg2" style="height:${h(n)}px;background:${C1}"></span>` : ''}</div>`;
-    }).join('')}</div>
+    <div class="sp-h"><span class="st">Curva di mana</span><span class="r">terre escluse</span></div>
+    <div class="cwrap">
+      ${grid.map((g) => `<i class="gl" style="bottom:${(g / top) * 130}px"><span>${g || ''}</span></i>`).join('')}
+      <i class="avg" style="left:${avgX}%"><span>media ${fmt(s.avgMv)}</span></i>
+      <div class="curve2">${cre.map((n, i) => {
+        const tot = n + oth[i]; const h = (v) => (v / top) * 130;
+        return `<div class="cc"><span class="n">${tot || ''}</span>${oth[i] ? `<span class="seg2 o" style="height:${h(oth[i])}px"></span>` : ''}${n ? `<span class="seg2 c" style="height:${h(n)}px"></span>` : ''}</div>`;
+      }).join('')}</div>
+    </div>
     <div class="cx">${cre.map((_, i) => `<span>${i === 7 ? '7+' : i}</span>`).join('')}</div>
-    <div class="legend"><span><i style="background:${C1}"></i>Creature ${cre.reduce((a, b) => a + b)}</span><span><i style="background:${C2}"></i>Altre magie ${oth.reduce((a, b) => a + b)}</span></div>
+    <div class="legend"><span><i class="c"></i>Creature <b>${cre.reduce((a, b) => a + b)}</b></span><span><i class="o"></i>Altre magie <b>${oth.reduce((a, b) => a + b)}</b></span></div>
   </div>`;
 
   // tipi
   const types = [...R.TYPE_ORDER, 'Other'].filter((t) => s.types[t]).map((t) => [R.TYPE_NAMES[t], s.types[t]]).sort((a, b) => b[1] - a[1]);
   const maxT = types[0][1];
   const tipi = `<div class="spanel">
-    <div class="sp-h"><span class="st">Tipi</span></div>
-    <div class="tbars">${types.map(([l, n]) => `<div class="tb2"><span class="l">${l}</span><span class="t"><span class="f" style="width:${(n / maxT) * 100}%"></span></span><span class="v">${n}</span></div>`).join('')}</div>
+    <div class="sp-h"><span class="st">Tipi</span><span class="r">su ${s.total} carte</span></div>
+    <div class="tbars">${types.map(([l, n]) => `<div class="tb2"><span class="l">${l}</span><span class="t"><span class="f" style="width:${(n / maxT) * 100}%"></span></span><span class="v">${n}<small>${Math.round((n / s.total) * 100)}%</small></span></div>`).join('')}</div>
   </div>`;
 
   // colori: simboli nei costi contro fonti
@@ -104,29 +114,16 @@ await pg.evaluate(async () => {
   const colori = `<div class="spanel">
     <div class="sp-h"><span class="st">Colori</span><span class="r">costi contro terre</span></div>
     ${mb.map((m) => `<div class="mcol">
-      <div class="mc-h">${sym(m.color)}<b>${R.COLOR_NAMES[m.color]}</b>${m.short ? '<span class="warn">Poche terre</span>' : '<span class="ok">Coperto</span>'}</div>
-      <div class="mbar"><span>Nei costi</span><span class="t"><span class="f" style="width:${m.pipShare * 100}%;background:${HEX[m.color]}"></span></span><span class="v"><b>${Math.round(m.pipShare * 100)}%</b> · ${m.pips} simb.</span></div>
-      <div class="mbar"><span>Terre</span><span class="t"><span class="f light" style="width:${m.landShare * 100}%;background:${HEX[m.color]}"></span></span><span class="v"><b>${Math.round(m.landShare * 100)}%</b> · ${m.landSources} terre</span></div>
+      <div class="mc-h" style="--mc:${HEX[m.color]}"><span class="halo">${sym(m.color)}</span><b>${R.COLOR_NAMES[m.color]}</b>${m.short ? `<span class="warn">${I.warn}Poche terre</span>` : `<span class="ok">${I.ok}Coperto</span>`}</div>
+      <div class="mbar"><span>Nei costi</span><span class="t"><span class="f" style="width:${m.pipShare * 100}%;--mc:${HEX[m.color]}"></span></span><span class="v"><b>${Math.round(m.pipShare * 100)}%</b> · ${m.pips} simb.</span></div>
+      <div class="mbar"><span>Terre</span><span class="t"><span class="f light" style="width:${m.landShare * 100}%;--mc:${HEX[m.color]}"></span></span><span class="v"><b>${Math.round(m.landShare * 100)}%</b> · ${m.landSources} terre</span></div>
       <div class="mbar"><span>Altre fonti</span><span></span><span class="v"><b>${m.otherSources}</b> carte</span></div>
     </div>`).join('')}
     <p class="snote">Le terre che cercano altre terre (es. Evolving Wilds) non contano come fonti.</p>
   </div>`;
 
-  // carte più care, come righe del Mazzo
-  const all = [...deck.commanders.map((c) => ({ ...c, qty: 1 })), ...deck.cards];
-  const top = all.filter((c) => R.cardPrice(c) > 0).sort((a, b) => R.cardPrice(b) - R.cardPrice(a)).slice(0, 10);
-  const care = `<div class="spanel">
-    <div class="sp-h"><span class="st">Le più care</span><span class="r">prime 10: <b>${eur(top.reduce((a, c) => a + R.cardPrice(c), 0))}</b></span></div>
-    <div class="panel">${top.map((c, i) => `<div class="crow">
-      ${c.art ? `<img class="rart" src="${esc(c.art)}" alt="">` : ''}<i class="edge" style="background:${edge(c)}"></i>
-      <span class="rank">${i + 1}</span>
-      <span class="mid"><span class="nm">${esc(R.frontFace(c.name))}</span><span class="sub">${esc(R.subtypeOf(c))}</span></span>
-      <span class="rt"><span class="mc">${mana(R.frontFace(c.mana_cost))}</span><span class="pr">${eur(R.cardPrice(c))}</span></span>
-    </div>`).join('')}</div>
-  </div>`;
-
   const foot = `<p class="sfoot">${s.missingPrices} carte senza prezzo Cardmarket non sono nel valore.<br>Prezzi aggiornati ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>`;
-  document.querySelector('#tab').innerHTML = tiles + funcs + curve + tipi + colori + care + foot;
+  document.querySelector('#tab').innerHTML = tiles + funcs + curve + tipi + colori + foot;
 });
 
 await pg.waitForLoadState('networkidle'); await pg.waitForTimeout(900);
