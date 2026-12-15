@@ -1,6 +1,7 @@
 // Accesso all'API di Scryfall, con coda per rispettare il limite di richieste.
 import { CONFIG } from './config.js';
 import { edhrecSlug, parsePage, parseAverageDeck } from './edhrec.js';
+import { parseCombos } from './bracket.js';
 
 const [GAP_MS, RETRY_MS] = CONFIG.API_GAP_MS;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -217,6 +218,16 @@ export async function edhrecPage(commanderNames, sub = '') {
 // Lista media dei mazzi con questo comandante: [{ qty, name }].
 export async function edhrecAverage(commanderNames) {
   return parseAverageDeck(await edhrecJson(`/pages/average-decks/${edhrecSlug(commanderNames)}.json`));
+}
+
+// Combo più giocate col comandante (v34, bracket): [{ cards, results, count }]. Senza pagina = nessuna combo.
+export async function edhrecCombos(commanderNames) {
+  try {
+    return parseCombos(await edhrecJson(`/pages/combos/${edhrecSlug(commanderNames)}.json`));
+  } catch (e) {
+    if (/non trovata/.test(e.message)) return [];
+    throw e;
+  }
 }
 
 export async function named(name, fuzzy = false) {

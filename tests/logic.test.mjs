@@ -6,6 +6,7 @@ import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
 import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
+import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, deckCombos, comboText, manaInfo, simulate, bracketReport, GAME_CHANGERS } from '../js/bracket.js';
 
 const card = (o) => ({
   id: o.name, oracle_id: o.name, name: o.name, mana_cost: '', cmc: 0, type_line: 'Instant',
@@ -773,4 +774,91 @@ test('checkReport: regole con i problemi prima, carte coinvolte e pulsanti', () 
   assert.equal(empty.rules[0].title, 'Nessun comandante');
   assert.equal(empty.rules.find((r) => r.key === 'count').fix, undefined);
   assert.ok(!empty.rules.some((r) => r.key === 'identity'));
+});
+
+// ---------- bracket (v34) ----------
+
+test('bracket: Game Changer per categoria, anche per nome della faccia davanti', () => {
+  assert.equal(Object.keys(GAME_CHANGERS).length, 59);
+  assert.equal(gameChanger(card({ name: 'Mana Vault' })), 'fast');
+  assert.equal(gameChanger(card({ name: "Tergrid, God of Fright // Tergrid's Lantern" })), 'disrupt');
+  assert.equal(gameChanger(card({ name: 'Sol Ring' })), null);
+  assert.ok(isMassLandDenial(card({ name: 'Blood Moon' })));
+  assert.ok(!isMassLandDenial(card({ name: 'Wrath of God' })));
+});
+
+test('bracket: turni extra dal testo, escluse le carte che li vietano', () => {
+  assert.ok(givesExtraTurn(card({ oracle_text: 'Take an extra turn after this one.' })));
+  assert.ok(givesExtraTurn(card({ oracle_text: 'Target player takes an extra turn after this one.' })));
+  assert.ok(!givesExtraTurn(card({ oracle_text: "Players can't take extra turns." })));
+});
+
+test('bracket: combo EDHREC lette, tenute solo quelle con tutti i pezzi nel mazzo', () => {
+  const json = { container: { json_dict: { cardlists: [
+    { cardviews: [{ name: "Thassa's Oracle" }, { name: 'Demonic Consultation' }], combo: { results: ['Exile your library', 'Win the game'], count: 900 } },
+    { cardviews: [{ name: 'Dualcaster Mage' }, { name: 'Twinflame' }], combo: { results: ['Infinite creature ETB', 'Infinite creature tokens with haste'] } },
+    { cardviews: [{ name: 'Solo' }], combo: { results: [] } },
+  ] } } };
+  const combos = parseCombos(json);
+  assert.equal(combos.length, 2);
+  assert.deepEqual(combos[0].cards, ["Thassa's Oracle", 'Demonic Consultation']);
+  const deck = { commanders: [card({ name: 'Kess' })], cards: [card({ name: "Thassa's Oracle" }), card({ name: 'Demonic Consultation' }), card({ name: 'Twinflame' })] };
+  assert.equal(deckCombos(deck, combos).length, 1);
+  assert.equal(comboText(combos[0].results), 'Vinci la partita');
+  assert.equal(comboText(combos[1].results), 'Pedine infinite con rapidità, entrate in campo infinite');
+  assert.equal(comboText(['Infinite red mana', 'Infinite mana creatures you control can produce']), 'Mana rosso infinito');
+  assert.equal(comboText(['Something new']), 'Something new');
+});
+
+test('bracket: modello del mana', () => {
+  assert.deepEqual(manaInfo(card({ name: 'Sol Ring', type_line: 'Artifact', oracle_text: '{T}: Add {C}{C}.' })), { kind: 'rock', n: 2, tapped: false });
+  assert.equal(manaInfo(card({ name: 'Llanowar Elves', type_line: 'Creature — Elf Druid', oracle_text: '{T}: Add {G}.' })).kind, 'dork');
+  assert.equal(manaInfo(card({ name: 'Arcane Signet', type_line: 'Artifact', oracle_text: "{T}: Add one mana of any color in your commander's color identity." })).n, 1);
+  assert.equal(manaInfo(card({ name: 'Talisman', type_line: 'Artifact', oracle_text: '{1}, {T}: Add {W}{U}.' })).n, 1);
+  assert.equal(manaInfo(card({ name: "Nature's Lore", type_line: 'Sorcery', cmc: 2, oracle_text: 'Search your library for a Forest card, put that card onto the battlefield, then shuffle.' })).kind, 'fetchland');
+  assert.equal(manaInfo(card({ name: 'Dark Ritual', type_line: 'Instant', cmc: 1, oracle_text: 'Add {B}{B}{B}.' })).n, 2);
+});
+
+const simDeck = (extra = []) => {
+  const land = card({ name: 'Mountain', type_line: 'Basic Land — Mountain', oracle_text: '({T}: Add {R}.)', qty: 36 });
+  const filler = Array.from({ length: 61 - extra.length }, (_, i) => card({ name: `Bear ${i}`, type_line: 'Creature — Bear', cmc: 4 }));
+  return { commanders: [card({ name: 'Boss', type_line: 'Legendary Creature — Goblin', cmc: 4 })], cards: [land, ...filler, ...extra] };
+};
+
+test('bracket: simulazione con seme (stessi numeri a ogni apertura), comandante al turno 4 con sole terre', () => {
+  const pieces = [card({ name: 'Piece A', type_line: 'Artifact', cmc: 2 }), card({ name: 'Piece B', type_line: 'Artifact', cmc: 2 })];
+  const deck = simDeck(pieces);
+  const combos = [{ cards: ['Piece A', 'Piece B'], results: [] }];
+  const a = simulate({ deck, combos, games: 400 });
+  const b = simulate({ deck, combos, games: 400 });
+  assert.deepEqual(a, b);
+  assert.ok(a.cmdTurn >= 4 && a.cmdTurn < 5);
+  for (let t = 2; t <= 10; t++) assert.ok(a.comboBy[t] >= a.comboBy[t - 1]);
+  assert.ok(a.comboBy[10] > 0);
+  assert.equal(simulate({ deck, combos: [], games: 100 }).comboBy[10], 0);
+});
+
+test('bracket: bracket secondo le regole e problemi col bracket scelto', () => {
+  const gc = (names) => names.map((name) => card({ name }));
+  const base = { commanders: [card({ name: 'Boss' })], cards: [] };
+  assert.equal(bracketReport(base, [], null).appLabel, '1–2');
+  // fino a 3 Game Changer senza mana veloce = 3; con mana veloce = 4; oltre 6 = 5
+  assert.equal(bracketReport({ ...base, cards: gc(['Demonic Tutor', 'Rhystic Study', 'Cyclonic Rift']) }, [], null).app, 3);
+  assert.equal(bracketReport({ ...base, cards: gc(['Demonic Tutor', 'Mana Vault']) }, [], null).app, 4);
+  assert.equal(bracketReport({ ...base, cards: gc(['Mana Vault', 'Chrome Mox', 'Mox Diamond', 'Ancient Tomb']) }, [], null).app, 5);
+  assert.equal(bracketReport({ ...base, cards: gc(['Demonic Tutor', 'Vampiric Tutor', 'Imperial Seal', 'Rhystic Study', 'Smothering Tithe', 'Cyclonic Rift', 'Force of Will']) }, [], null).app, 5);
+  // distruzione di terre = 5; combo da 2 carte = 4; più turni extra = 4
+  assert.equal(bracketReport({ ...base, cards: gc(['Blood Moon']) }, [], null).app, 5);
+  const two = { ...base, cards: gc(['A', 'B']) };
+  assert.equal(bracketReport(two, [{ cards: ['A', 'B'], results: [] }], null).app, 4);
+  assert.equal(bracketReport(two, [{ cards: ['A', 'B', 'C'], results: [] }], null).app, 1);
+  const turns = { ...base, cards: [card({ name: 'T1', oracle_text: 'Take an extra turn after this one.' }), card({ name: 'T2', oracle_text: 'Take an extra turn after this one.' })] };
+  assert.equal(bracketReport(turns, [], null).app, 4);
+  // velocità: combo pronta entro il turno 6 in almeno il 25% delle partite = almeno 4
+  const comboBy = [0, 0, 0, 0, 0, 0, CONFIG.BRACKET_FAST[1], 0.3, 0.4, 0.5, 0.6];
+  assert.equal(bracketReport(base, [], { comboBy, cmdTurn: 4 }).mins.speed, 4);
+  // bracket scelto: quello che lo supera è un problema
+  const r = bracketReport({ ...base, bracket: 3, cards: gc(['Blood Moon', 'A', 'B']) }, [{ cards: ['A', 'B'], results: [] }], null);
+  assert.deepEqual(r.bad.sort(), ['mld', 'two']);
+  assert.deepEqual(bracketReport({ ...base, cards: gc(['Blood Moon']) }, [], null).bad, []);
 });
