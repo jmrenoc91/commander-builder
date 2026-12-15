@@ -103,7 +103,7 @@ await pg.evaluate(async ({ page }) => {
       <button class="iimg"><img src="${esc(c.img)}" alt="">${maybe.has(c.name) ? `<span class="imb">${I.bookmark}</span>` : ''}</button>
       <div class="iinfo">
         <span class="inum"><b>${m.inclusion}%</b>${syn ? `<span class="${syn > 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : '−'}${Math.abs(syn)}</span>` : ''}</span>
-        <span class="ipr">${eur(c.eur)}</span>
+        <span class="grow"></span>
         <button class="addb" aria-label="Aggiungi">${I.plus}</button>
       </div>
     </div>`;
@@ -129,12 +129,33 @@ await pg.evaluate(async ({ page }) => {
       <div class="simrow">${sim.map((c) => `<button class="sim"><span class="av"><img src="${esc(c.art)}" alt=""></span><span class="sn2">${esc(rules.frontFace(c.name).split(',')[0])}</span></button>`).join('')}</div>
     </div>
 
-    <div class="ichips">${lists}</div>
 
     <div class="lsec">
-      <div class="sh"><span class="st">Creature</span><span class="sn">${rows.length}</span><span class="grow"></span><span class="stot">non nel mazzo</span></div>
+      <div class="sh"><span class="st">Creature</span><span class="sn">${rows.length}</span><span class="grow"></span><span class="stot">4 di 13</span></div>
       <div class="igrid">${rows.map(tile).join('')}</div>
     </div>`;
+
+  const bar = document.createElement('div');
+  bar.className = 'catbar';
+  bar.innerHTML = `<button class="cb-arr" aria-label="Categoria precedente"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="cb-name"><span>Creature</span><b>${rows.length}</b><svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg></button>
+    <button class="cb-arr" aria-label="Categoria successiva"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`;
+  const cs = getComputedStyle(document.querySelector('#tab'));
+  bar.style.setProperty('--c1', cs.getPropertyValue('--c1')); bar.style.setProperty('--c2', cs.getPropertyValue('--c2'));
+  document.body.appendChild(bar);
+  document.querySelector('#tab').style.paddingBottom = '96px';
+
+  window.__cats = () => {
+    const sheet = document.querySelector('#sheet');
+    sheet.querySelector('.sheet-body').innerHTML = `
+      <div class="sheet-head"><strong class="vp-title">Categorie</strong><button class="icon-btn">${I.close}</button></div>
+      <div class="catlist">${page.lists.map((l, i) => {
+        const left = i === 3 ? rows.length : l.cards.filter((x) => !owned.has(x.name)).length;
+        return `<button class="cl-row ${i === 3 ? 'on' : ''} ${left ? '' : 'none'}"><span>${esc(l.title)}</span>
+          <b>${left ? left : 'tutte nel mazzo'}</b>${i === 3 ? I.check : ''}</button>`;
+      }).join('')}</div>`;
+    sheet.classList.add('open');
+  };
 
   // Pannello Vista della scheda Idee (aperto solo per la seconda foto).
   const seg = (opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<button class="${v === cur ? 'active' : ''}">${l}</button>`).join('')}</div>`;
@@ -154,21 +175,17 @@ await pg.evaluate(async ({ page }) => {
 }, { page: edh.page });
 
 await pg.waitForLoadState('networkidle');
-await pg.evaluate(() => { const c = document.querySelector('.ichips'); const on = c.querySelector('.on'); c.scrollLeft = on.offsetLeft - 120; });
 await pg.waitForTimeout(800);
 const y1 = await pg.evaluate(() => document.querySelector('#tab').getBoundingClientRect().top + scrollY - 130);
 await pg.evaluate((y) => scrollTo(0, y), y1);
 await pg.waitForTimeout(600);
-for (const [cols, name] of [[3, 'a-3col'], [2, 'b-2col']]) {
-  await pg.evaluate((n) => document.querySelector('.igrid').style.setProperty('--cols', n), cols);
-  await pg.evaluate((y) => scrollTo(0, y), y1);
-  await pg.waitForTimeout(800);
-  await pg.screenshot({ path: `${dir}4${name}.png` });
-  await pg.evaluate((y) => scrollTo(0, y + 700), y1);
-  await pg.waitForTimeout(800);
-  await pg.screenshot({ path: `${dir}4${name}-giu.png` });
+await pg.evaluate(() => document.querySelector('.igrid').style.setProperty('--cols', 2));
+for (const [dy, name] of [[0, '6-in-cima'], [900, '6-giu']]) {
+  await pg.evaluate((y) => scrollTo(0, y), y1 + dy);
+  await pg.waitForTimeout(900);
+  await pg.screenshot({ path: `${dir}${name}.png` });
 }
-await pg.evaluate(() => window.__vista());
+await pg.evaluate(() => window.__cats());
 await pg.waitForTimeout(700);
-await pg.screenshot({ path: dir + '5-vista.png' });
+await pg.screenshot({ path: dir + '7-categorie.png' });
 await b.close();
