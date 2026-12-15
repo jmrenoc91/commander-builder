@@ -12,9 +12,9 @@ export function edhrecSlug(names) {
     .join('-');
 }
 
-const TITLES = {
+export const TITLES = {
   'New Cards': 'Nuove carte', 'High Synergy Cards': 'Alta sinergia', 'Top Cards': 'Più giocate',
-  'Game Changers': 'Game Changer', 'High Lift Cards': 'Carte trainanti', Creatures: 'Creature', Instants: 'Istantanei', Sorceries: 'Stregonerie',
+  'Game Changers': 'Game Changer', 'High Lift Cards': 'Affini al comandante', Creatures: 'Creature', Instants: 'Istantanei', Sorceries: 'Stregonerie',
   'Utility Artifacts': 'Artefatti utili', Enchantments: 'Incantesimi', Battles: 'Battaglie',
   Planeswalkers: 'Planeswalker', 'Utility Lands': 'Terre utili', 'Mana Artifacts': 'Artefatti di mana', Lands: 'Terre',
 };

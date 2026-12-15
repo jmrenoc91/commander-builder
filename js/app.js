@@ -11,7 +11,7 @@ import {
 import { parseList, exportList } from './deckio.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
-  FILL_KEYS, fillCounts, averageTargets, planFill,
+  FILL_KEYS, fillCounts, averageTargets, planFill, TITLES,
 } from './edhrec.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -359,6 +359,7 @@ const ICON = {
   card: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="11" height="15" rx="2"/><path d="M9 8h4M9 11h4"/></svg>',
   layers: '<svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg>',
   fwd: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   crown: '<svg viewBox="0 0 24 24"><path d="M4 18h16M5 15L4 7l5 4 3-6 3 6 5-4-1 8z"/></svg>',
   ext: '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8"/><path d="M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4"/></svg>',
@@ -2064,6 +2065,8 @@ async function edhPage(deck, sub = '') {
     page = await api.edhrecPage(cmdNames(deck), sub);
     store.setEdhrec(key, page);
   }
+  // Le pagine in cache salvate prima della v26 hanno ancora il vecchio nome di "High Lift Cards".
+  page.lists.forEach((l) => { if (l.title === 'Carte trainanti') l.title = TITLES['High Lift Cards']; });
   return page;
 }
 
@@ -2188,49 +2191,180 @@ function renderIdeas(el, deck) {
   };
 
   const head = () => `
-    <div class="seg full-seg">
-      ${VIEWS.map(([k, l]) => `<button data-v="${k}" class="${st.view === k ? 'active' : ''}">${l}</button>`).join('')}
+    <div class="iseg glass" style="--i:${VIEWS.findIndex(([k]) => k === st.view)}"><i class="ipill"></i>
+      ${VIEWS.map(([k, l]) => `<button data-v="${k}" class="${st.view === k ? 'on' : ''}">${l}</button>`).join('')}
     </div>`;
 
-  // Comandanti simili secondo EDHREC: striscia di immagini, tocca per aprire la scheda.
+  // Comandanti simili secondo EDHREC: tondini con l'arte e il nome, tocca per aprire la scheda.
   const drawSimilar = () => {
     if (!st.similar?.length) return '';
-    return `<p class="muted small mt">Comandanti simili</p>
-      <div class="strip">${st.similar.map((c) => `<div class="grid-card">
-        <button class="img-btn" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}"></button>
-      </div>`).join('')}</div>`;
+    return `<div class="sims"><div class="ilab">Comandanti simili</div>
+      <div class="simrow">${st.similar.map((c) => `<button class="sim" data-n="${esc(c.name)}">
+        <span class="av">${c.art ? `<img loading="lazy" src="${esc(c.art)}" alt="">` : ''}</span>
+        <span class="sim-n">${esc(frontFace(c.name).split(',')[0])}</span></button>`).join('')}</div></div>`;
   };
 
-  // ----- vista "Carte": liste EDHREC per categoria, con temi e versioni budget -----
+  // ----- vista "Carte": una categoria EDHREC alla volta, carte intere in 2 colonne -----
+  // Si cambia categoria dalla barra in basso (frecce, pannello) o con lo swipe sulle carte.
+  const listNames = (l) => l.cards.slice(0, CONFIG.EDHREC_PER_LIST);
+  // Carte della categoria da mostrare: senza quelle del mazzo (se richiesto) e col filtro per nome.
+  // Numero accanto al nome: le carte già scaricate se ci sono (così coincide col titolo), altrimenti i nomi EDHREC.
+  const catLeft = (l) => {
+    const i = st.pages[st.sub]?.lists.indexOf(l);
+    const cards = st.cards[`${st.sub}|${i}`];
+    return (cards || listNames(l)).filter((x) => !(st.hideOwned && owned(x.name))).length;
+  };
+  const shownCards = () => {
+    const page = st.pages[st.sub];
+    const list = page.lists[st.active] || page.lists[0];
+    const cards = st.cards[`${st.sub}|${st.active}`];
+    if (!cards) return null;
+    const listIdx = new Map(list.cards.map((x) => [x.name, x]));
+    const meta = (c) => lookup(listIdx, c.name);
+    const q = st.filter || '';
+    const vis = cards.filter((c) => !(st.hideOwned && owned(c.name))
+      && matchWords([c.name, store.getItalianName(c.oracle_id)], q));
+    return sortIdeas(vis, st.sort, meta).map((c) => ({ c, m: meta(c) }));
+  };
+  const card2 = ({ c, m }) => {
+    const has = owned(c.name);
+    const syn = m?.synergy ?? 0;
+    return `<div class="icard ${has ? 'dim' : ''}">
+      <button class="iimg" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(c.name)}">
+        ${maybeHas(c.name) ? `<span class="imb" title="In Forse">${ICON.bookmark}</span>` : ''}</button>
+      <div class="iinfo">
+        <span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${syn ? `<span class="${syn > 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : '−'}${Math.abs(syn)}</span>` : ''}</span>
+        ${has ? `<span class="addb done">${ICON.check}</span>` : `<button class="addb" data-add="${esc(c.name)}" aria-label="Aggiungi">${ICON.plus}</button>`}
+      </div>
+    </div>`;
+  };
+  const gridHtml = () => {
+    const shown = shownCards();
+    if (!shown) return '<p class="empty">Carico le carte…</p>';
+    if (!shown.length) return `<p class="empty">${st.filter ? 'Nessuna carta con questo nome.' : 'Hai già tutte queste carte.'}</p>`;
+    return `<div class="igrid">${shown.map(card2).join('')}</div>`;
+  };
+  const ctxText = () => {
+    const page = main();
+    const themes = page?.themes || [];
+    const ver = st.sub === '' ? `Tutti i mazzi${page?.numDecks ? ` · ${euroInt.format(page.numDecks)}` : ''}`
+      : st.sub === 'budget' ? 'Versione budget' : st.sub === 'expensive' ? 'Senza limiti di spesa'
+        : `Tema: ${themes.find((t) => t.slug === st.sub)?.name || st.sub}`;
+    const ord = { inclusion: 'Più giocate prima', synergy: 'Per sinergia', price: 'Per prezzo' }[st.sort];
+    return [ver, ord, st.hideOwned ? 'Nascoste le tue' : 'Anche le tue'].map(esc).join(' <i>·</i> ');
+  };
   const drawCards = () => {
     const page = st.pages[st.sub];
     if (!page) return '<p class="empty">Carico i suggerimenti da EDHREC…</p>';
-    const themes = main()?.themes || [];
     const list = page.lists[st.active] || page.lists[0];
-    const key = `${st.sub}|${st.active}`;
-    const cards = st.cards[key];
-    const listIdx = new Map(list.cards.map((x) => [x.name, x]));
-    const meta = (c) => lookup(listIdx, c.name);
-    const shown = cards ? sortIdeas(cards.filter((c) => !(st.hideOwned && owned(c.name))), st.sort, meta) : [];
+    const shown = shownCards();
     return `
-      <select class="select" data-a="sub">
-        <option value="" ${st.sub === '' ? 'selected' : ''}>Tutti i mazzi${main()?.numDecks ? ` (${main().numDecks})` : ''}</option>
-        <option value="budget" ${st.sub === 'budget' ? 'selected' : ''}>Versione budget</option>
-        <option value="expensive" ${st.sub === 'expensive' ? 'selected' : ''}>Versione senza limiti di spesa</option>
-        ${themes.length ? `<optgroup label="Temi">${themes.map((t) => `<option value="${esc(t.slug)}" ${st.sub === t.slug ? 'selected' : ''}>${esc(t.name)} (${t.count})</option>`).join('')}</optgroup>` : ''}
-      </select>
+      <div class="tools">
+        <label class="field glass">
+          ${ICON.search}
+          <input id="if" type="search" placeholder="Filtra i suggerimenti" value="${esc(st.filter || '')}" autocomplete="off" enterkeyhint="search">
+          <button class="clear" data-a="clear" aria-label="Cancella" ${st.filter ? '' : 'hidden'}>${ICON.close}</button>
+        </label>
+        <button class="tb glass" data-a="iview" aria-label="Vista">${ICON.sliders}</button>
+      </div>
+      <button class="ictx" data-a="iview">${ctxText()}</button>
       ${drawSimilar()}
-      <div class="chips scroll-x">
-        ${page.lists.map((l, i) => `<button class="chip ${i === st.active ? 'on' : ''}" data-l="${i}">${esc(l.title)}</button>`).join('')}
-      </div>
-      <div class="row gap wrap small">
-        <span class="muted">Ordina:</span>
-        ${SORTS.map(([k, l]) => `<button class="chip ${st.sort === k ? 'on' : ''}" data-sort="${k}">${l}</button>`).join('')}
-      </div>
-      <label class="check small"><input type="checkbox" data-a="hide" ${st.hideOwned ? 'checked' : ''}> Nascondi quelle già nel mazzo</label>
-      ${!cards ? '<p class="empty">Carico le carte…</p>' : !shown.length ? '<p class="empty">Hai già tutte queste carte.</p>'
-        : `<div class="grid">${shown.map((c) => tile(c, meta(c))).join('')}</div>`}
-      <p class="muted small">Percentuale = mazzi su EDHREC con questo comandante che giocano la carta. Sinergia = quanto è più giocata con lui rispetto agli altri mazzi dei suoi colori.</p>`;
+      <div class="sh ihead"><span class="st">${esc(list.title)}</span><span class="sn" id="ig-n">${shown ? shown.length : '…'}</span>
+        <span class="grow"></span><span class="stot">${st.active + 1} di ${page.lists.length}</span></div>
+      <div id="ig" class="${st.slide ? `slide-${st.slide}` : ''}">${gridHtml()}</div>
+      <div class="catbar">
+        <button class="cb-arr" data-cat="-1" aria-label="Categoria precedente" ${st.active > 0 ? '' : 'disabled'}>${ICON.back}</button>
+        <button class="cb-name" data-a="cats"><span>${esc(list.title)}</span><b>${catLeft(list)}</b>${ICON.up}</button>
+        <button class="cb-arr" data-cat="1" aria-label="Categoria successiva" ${st.active < page.lists.length - 1 ? '' : 'disabled'}>${ICON.fwd}</button>
+      </div>`;
+  };
+
+  // Cambio di categoria (frecce, pannello, swipe). dir = da che lato entrano le carte nuove.
+  const goCat = (i, dir = 0) => {
+    const page = st.pages[st.sub];
+    if (!page || i < 0 || i >= page.lists.length || i === st.active) return;
+    st.active = i;
+    st.slide = dir > 0 ? 'r' : dir < 0 ? 'l' : '';
+    st.toHead = true;
+    ensure();
+  };
+
+  // Pannello delle categorie: esce dalla barra in basso, si chiude toccando fuori o col tasto indietro.
+  const openCats = () => {
+    const page = st.pages[st.sub];
+    if (!page || document.querySelector('.catpop')) return;
+    const pop = document.createElement('div');
+    pop.className = 'catpop';
+    pop.innerHTML = page.lists.map((l, i) => {
+      const left = catLeft(l);
+      return `<button class="cp ${i === st.active ? 'on' : ''} ${left ? '' : 'none'}" data-ci="${i}"><span>${esc(l.title)}</span><b>${left || ICON.check}</b></button>`;
+    }).join('');
+    const dim = document.createElement('div');
+    dim.className = 'catdim';
+    const host = st.el.closest('.deckpage') || document.body;
+    host.append(dim, pop);
+    st.el.querySelector('.catbar')?.classList.add('open');
+    requestAnimationFrame(() => { dim.classList.add('on'); pop.classList.add('on'); });
+    history.pushState({ catpop: true }, '');
+    let then = null;
+    const onPop = () => {
+      window.removeEventListener('popstate', onPop);
+      dim.classList.remove('on'); pop.classList.remove('on');
+      st.el.querySelector('.catbar')?.classList.remove('open');
+      setTimeout(() => { dim.remove(); pop.remove(); }, 250);
+      if (then) then();
+    };
+    window.addEventListener('popstate', onPop);
+    let closing = false;
+    const close = (fn = null) => { if (closing) return; closing = true; then = fn; history.back(); };
+    dim.onclick = () => close();
+    pop.onclick = (e) => {
+      const b = e.target.closest('[data-ci]');
+      if (!b) return;
+      const i = +b.dataset.ci;
+      close(() => goCat(i, i > st.active ? 1 : -1));
+    };
+  };
+
+  // Pannello Vista della scheda Idee: versione, ordine, carte già nel mazzo. Resta aperto mentre si sceglie.
+  const ideasView = () => {
+    const seg = (key, opts, cur) => `
+      <div class="seg">${opts.map(([v, label]) => `<button data-k="${key}" data-val="${v}" class="${v === cur ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+    const render = (keep) => {
+      const page = main();
+      const themes = page?.themes || [];
+      const body = openSheet(`
+        <div class="sheet-head"><strong class="vp-title">Vista</strong><button class="icon-btn" data-close aria-label="Chiudi">${ICON.close}</button></div>
+        <div class="vp">
+          <div class="vp-row"><span>Versione</span>
+            <select class="ipick" data-k="sub">
+              <option value="" ${st.sub === '' ? 'selected' : ''}>Tutti i mazzi${page?.numDecks ? ` (${euroInt.format(page.numDecks)})` : ''}</option>
+              <option value="budget" ${st.sub === 'budget' ? 'selected' : ''}>Versione budget</option>
+              <option value="expensive" ${st.sub === 'expensive' ? 'selected' : ''}>Senza limiti di spesa</option>
+              ${themes.length ? `<optgroup label="Temi">${themes.map((t) => `<option value="${esc(t.slug)}" ${st.sub === t.slug ? 'selected' : ''}>${esc(t.name)} (${t.count})</option>`).join('')}</optgroup>` : ''}
+            </select></div>
+          <div class="vp-row"><span>Ordina</span>${seg('sort', SORTS, st.sort)}</div>
+          <div class="vp-row"><span>Nascondi quelle già nel mazzo</span>
+            <button class="switch ${st.hideOwned ? 'on' : ''}" data-k="hide" role="switch" aria-checked="${st.hideOwned}" aria-label="Nascondi quelle già nel mazzo"><i></i></button></div>
+          <p class="vp-note">Sotto ogni carta: <b>60%</b> = mazzi su EDHREC con questo comandante che la giocano; <b class="pos">+53</b> = sinergia, quanto è più giocata con lui rispetto agli altri mazzi dei suoi colori.</p>
+        </div>`, keep);
+      body.onclick = (e) => {
+        const b = e.target.closest('[data-k]');
+        if (!b || b.tagName === 'SELECT') return;
+        if (b.dataset.k === 'sort') st.sort = b.dataset.val;
+        if (b.dataset.k === 'hide') st.hideOwned = !st.hideOwned;
+        draw();
+        render(true);
+      };
+      body.onchange = (e) => {
+        if (e.target.dataset.k !== 'sub') return;
+        st.sub = e.target.value;
+        st.active = 0;
+        ensure();
+        render(true);
+      };
+    };
+    render(false);
   };
 
   // ----- vista "Consigli": funzioni scarse, confronto con la media, possibili tagli -----
@@ -2304,6 +2438,26 @@ function renderIdeas(el, deck) {
       return;
     }
     el.innerHTML = head() + (st.view === 'smart' ? drawSmart() : st.view === 'avg' ? drawAvg() : drawCards());
+    // Cambiata categoria: si torna al titolo se era già sopra lo schermo; l'entrata laterale si fa una volta sola.
+    if (st.toHead && st.cards[`${st.sub}|${st.active}`]) {
+      st.toHead = false;
+      const h = el.querySelector('.ihead');
+      const top = ($('.ptabs')?.getBoundingClientRect().bottom || 120) + 6;
+      if (h && h.getBoundingClientRect().top < top) scrollTo(0, scrollY + h.getBoundingClientRect().top - top);
+    }
+    if (st.slide && st.cards[`${st.sub}|${st.active}`]) st.slide = '';
+  };
+
+  // Filtro: ridisegna solo la griglia, così la tastiera resta aperta.
+  el.oninput = (e) => {
+    if (e.target.id !== 'if') return;
+    st.filter = e.target.value;
+    $('[data-a="clear"]', el).hidden = !st.filter;
+    const g = $('#ig', el);
+    if (g) { g.className = ''; g.innerHTML = gridHtml(); }
+    const n = $('#ig-n', el);
+    const shown = shownCards();
+    if (n && shown) n.textContent = shown.length;
   };
 
   // Scarica ciò che serve alla vista corrente, poi ridisegna.
@@ -2386,12 +2540,19 @@ function renderIdeas(el, deck) {
   };
 
   el.onclick = async (e) => {
+    if (Date.now() < swallowUntil) return;
     const v = e.target.closest('[data-v]')?.dataset.v;
     if (v) { st.view = v; st.error = null; ensure(); return; }
-    const l = e.target.closest('[data-l]')?.dataset.l;
-    if (l != null) { st.active = +l; ensure(); return; }
-    const so = e.target.closest('[data-sort]')?.dataset.sort;
-    if (so) { st.sort = so; draw(); return; }
+    const dc = e.target.closest('[data-cat]');
+    if (dc) { goCat(st.active + +dc.dataset.cat, +dc.dataset.cat); return; }
+    if (e.target.closest('[data-a="cats"]')) { openCats(); return; }
+    if (e.target.closest('[data-a="iview"]')) { ideasView(); return; }
+    if (e.target.closest('[data-a="clear"]')) {
+      e.preventDefault();
+      st.filter = '';
+      draw();
+      return;
+    }
     if (e.target.closest('[data-a="retry"]')) {
       st.error = null;
       if (st.view === 'cards') delete st.pages[st.sub];
@@ -2399,27 +2560,79 @@ function renderIdeas(el, deck) {
       return;
     }
     if (e.target.closest('[data-a="fill"]')) { openFill(); return; }
-    const add = e.target.closest('[data-add]')?.dataset.add;
-    if (add) {
-      const card = findCard(add);
-      if (card && addCard(deck, card)) { updateDeckHeader(deck); draw(); }
+    const addBtn = e.target.closest('[data-add]');
+    if (addBtn) {
+      const card = findCard(addBtn.dataset.add);
+      const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
+      if (card && addCard(deck, card)) {
+        updateDeckHeader(deck);
+        toast(`Aggiunta: ${frontFace(card.name)}`, { label: 'Annulla', fn: () => {
+          const old = JSON.parse(snap);
+          deck.cards = old.cards;
+          deck.maybe = old.maybe;
+          store.touch(deck);
+          updateDeckHeader(deck);
+          draw();
+        } });
+        const tile = addBtn.closest('.icard');
+        if (tile && st.hideOwned) { tile.classList.add('gone'); setTimeout(draw, 260); } else draw();
+      }
       return;
     }
     // Swipe nell'ordine in cui le carte si vedono nella pagina; i comandanti simili scorrono tra loro.
     // Le carte dei tagli sono del mazzo: se le togli, lo swipe le salta.
     const b = e.target.closest('[data-cut], [data-n]');
     if (!b) return;
-    const strip = b.closest('.strip');
-    const btns = [...(strip || el).querySelectorAll('[data-cut], [data-n]')].filter((x) => strip || !x.closest('.strip'));
+    const strip = b.closest('.strip, .simrow');
+    const btns = [...(strip || el).querySelectorAll('[data-cut], [data-n]')].filter((x) => strip || !x.closest('.strip, .simrow'));
     const items = btns.map((x) => (x.dataset.cut != null ? { cut: x.dataset.cut } : { n: x.dataset.n }));
     const get = (x) => (x.cut != null ? deck.cards.find((c) => c.name === x.cut) : findCard(x.n));
     const i = btns.indexOf(b);
     const c = get(items[i]);
     if (c) openCard(c, { deck, fromSearch: true, nav: { items, i, get } });
   };
-  el.onchange = (e) => {
-    if (e.target.closest('[data-a="hide"]')) { st.hideOwned = e.target.checked; draw(); return; }
-    if (e.target.closest('[data-a="sub"]')) { st.sub = e.target.value; st.active = 0; ensure(); }
+  el.onchange = null;
+
+  // Swipe orizzontale sulle carte: categoria successiva (verso sinistra) o precedente (verso destra).
+  // La griglia segue il dito; lo scorrimento verticale resta al browser.
+  let swallowUntil = 0;
+  let sw = null;
+  el.ontouchstart = (e) => {
+    const g = e.target.closest('#ig');
+    sw = g && e.touches.length === 1 && st.view === 'cards'
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, g, horiz: null } : null;
+  };
+  el.ontouchmove = (e) => {
+    if (!sw) return;
+    const dx = e.touches[0].clientX - sw.x;
+    const dy = e.touches[0].clientY - sw.y;
+    if (sw.horiz == null && Math.abs(dx) + Math.abs(dy) > 10) sw.horiz = Math.abs(dx) > Math.abs(dy) * CONFIG.SWIPE_RATIO;
+    if (!sw.horiz) return;
+    const page = st.pages[st.sub];
+    const edge = (dx > 0 && st.active === 0) || (dx < 0 && st.active >= page.lists.length - 1);
+    sw.dx = dx;
+    sw.g.style.transition = 'none';
+    sw.g.style.transform = `translateX(${edge ? dx / 4 : dx}px)`;
+    sw.g.style.opacity = edge ? '' : String(Math.max(0.3, 1 - Math.abs(dx) / 500));
+  };
+  el.ontouchend = () => {
+    if (!sw) return;
+    const { g, horiz, dx = 0 } = sw;
+    sw = null;
+    if (!horiz) return;
+    swallowUntil = Date.now() + 400;
+    const page = st.pages[st.sub];
+    const to = st.active + (dx < 0 ? 1 : -1);
+    if (Math.abs(dx) >= CONFIG.SWIPE_MIN_PX && to >= 0 && to < page.lists.length) {
+      g.style.transition = 'transform .18s ease-in, opacity .18s ease-in';
+      g.style.transform = `translateX(${dx < 0 ? -110 : 110}%)`;
+      g.style.opacity = '0';
+      setTimeout(() => goCat(to, dx < 0 ? 1 : -1), 170);
+    } else {
+      g.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
+      g.style.transform = '';
+      g.style.opacity = '';
+    }
   };
 
   ensure();
