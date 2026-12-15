@@ -14,7 +14,7 @@ export function edhrecSlug(names) {
 
 const TITLES = {
   'New Cards': 'Nuove carte', 'High Synergy Cards': 'Alta sinergia', 'Top Cards': 'Più giocate',
-  'Game Changers': 'Game Changer', Creatures: 'Creature', Instants: 'Istantanei', Sorceries: 'Stregonerie',
+  'Game Changers': 'Game Changer', 'High Lift Cards': 'Carte trainanti', Creatures: 'Creature', Instants: 'Istantanei', Sorceries: 'Stregonerie',
   'Utility Artifacts': 'Artefatti utili', Enchantments: 'Incantesimi', Battles: 'Battaglie',
   Planeswalkers: 'Planeswalker', 'Utility Lands': 'Terre utili', 'Mana Artifacts': 'Artefatti di mana', Lands: 'Terre',
 };
@@ -26,7 +26,8 @@ const TYPE_KEYS = {
 };
 
 // Pagina del comandante (o di un suo tema) -> forma compatta che salviamo in cache:
-// { lists: [{ title, cards: [{ name, inclusion, synergy }] }], themes: [{ name, slug, count }], types, numDecks }
+// { lists: [{ title, cards: [{ name, inclusion, synergy }] }], themes: [{ name, slug, count }], types, numDecks, similar }
+// similar = nomi dei comandanti simili secondo EDHREC.
 export function parsePage(data) {
   const dict = data?.container?.json_dict || {};
   const lists = (dict.cardlists || [])
@@ -48,16 +49,28 @@ export function parsePage(data) {
     if (typeof data?.[k] === 'number') (types ||= {})[t] = data[k];
   });
   const numDecks = dict.card?.num_decks ?? data?.num_decks_avg ?? null;
-  return { lists, themes, types, numDecks };
+  const similar = (Array.isArray(data?.similar) ? data.similar : [])
+    .map((x) => (typeof x === 'string' ? x : x?.name))
+    .filter((x) => typeof x === 'string' && x);
+  return { lists, themes, types, numDecks, similar };
 }
 
-// Lista media di EDHREC: righe "1 Sol Ring" -> [{ qty, name }].
+// Lista media di EDHREC -> [{ qty, name }].
+// Formato vero: deck.cards = { Artifact: [["Sol Ring", 1], …], Land: [["Forest", 4], …], … }.
+// Il comandante sta in deck.commander e non è tra le carte.
+// Accetta anche righe di testo "1 Sol Ring" (formato vecchio o alternativo).
 export function parseAverageDeck(data) {
-  const rows = Array.isArray(data?.deck) ? data.deck : [];
-  return rows
-    .map((r) => String(r).trim().match(/^(\d+)x?\s+(.+)$/))
-    .filter(Boolean)
-    .map(([, q, name]) => ({ qty: +q, name: name.trim() }));
+  const deck = data?.deck;
+  if (Array.isArray(deck)) {
+    return deck
+      .map((r) => String(r).trim().match(/^(\d+)x?\s+(.+)$/))
+      .filter(Boolean)
+      .map(([, q, name]) => ({ qty: +q, name: name.trim() }));
+  }
+  const groups = deck?.cards && typeof deck.cards === 'object' ? Object.values(deck.cards) : [];
+  return groups.flatMap((rows) => (Array.isArray(rows) ? rows : []))
+    .map((r) => (Array.isArray(r) ? { name: String(r[0] ?? '').trim(), qty: +r[1] || 1 } : null))
+    .filter((r) => r?.name);
 }
 
 // Il nome di una carta bifronte su EDHREC a volte è solo il fronte.

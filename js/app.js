@@ -1059,7 +1059,8 @@ const cmdNames = (deck) => deck.commanders.map((c) => c.name);
 async function edhPage(deck, sub = '') {
   const key = api.edhrecSlug(cmdNames(deck)) + (sub ? `/${sub}` : '');
   let page = store.getEdhrec(key);
-  if (!page) {
+  // Le pagine salvate prima della v8 non hanno i comandanti simili: le riscarico.
+  if (!page || (!sub && !Array.isArray(page.similar))) {
     page = await api.edhrecPage(cmdNames(deck), sub);
     store.setEdhrec(key, page);
   }
@@ -1069,9 +1070,10 @@ async function edhPage(deck, sub = '') {
 async function edhAverage(deck) {
   const key = `avg:${api.edhrecSlug(cmdNames(deck))}`;
   let list = store.getEdhrec(key);
-  if (!list) {
+  // Una lista vuota in cache viene dalla lettura sbagliata della v7: non la considero.
+  if (!list?.length) {
     list = await api.edhrecAverage(cmdNames(deck));
-    store.setEdhrec(key, list);
+    if (list.length) store.setEdhrec(key, list);
   }
   return list;
 }
@@ -1111,11 +1113,14 @@ function renderIdeas(el, deck) {
   if (!st) {
     st = {
       view: 'cards', sub: '', pages: {}, active: 0, sort: 'inclusion', hideOwned: true,
-      cards: {}, loading: false, error: null, pool: null, avg: null,
+      cards: {}, loading: false, error: null, pool: null, avg: null, similar: null,
     };
     ideasState.set(deck.id, st);
   }
   if (nextIdeasView) { st.view = nextIdeasView; nextIdeasView = null; }
+  // Il mazzo può essere ridisegnato mentre EDHREC risponde (es. aggiornamento prezzi):
+  // si disegna sempre nella scheda attuale, non in quella che c'era all'inizio del caricamento.
+  st.el = el;
   const owned = (name) => deck.cards.some((c) => c.name === name) || deck.commanders.some((c) => c.name === name);
   const maybeHas = (name) => deck.maybe.some((c) => c.name === name);
   const isHere = () => location.hash === `#/deck/${deck.id}/ideas`;
@@ -1139,6 +1144,15 @@ function renderIdeas(el, deck) {
       ${VIEWS.map(([k, l]) => `<button data-v="${k}" class="${st.view === k ? 'active' : ''}">${l}</button>`).join('')}
     </div>`;
 
+  // Comandanti simili secondo EDHREC: striscia di immagini, tocca per aprire la scheda.
+  const drawSimilar = () => {
+    if (!st.similar?.length) return '';
+    return `<p class="muted small mt">Comandanti simili</p>
+      <div class="strip">${st.similar.map((c) => `<div class="grid-card">
+        <button class="img-btn" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img_small || c.img)}" alt="${esc(c.name)}"></button>
+      </div>`).join('')}</div>`;
+  };
+
   // ----- vista "Carte": liste EDHREC per categoria, con temi e versioni budget -----
   const drawCards = () => {
     const page = st.pages[st.sub];
@@ -1157,6 +1171,7 @@ function renderIdeas(el, deck) {
         <option value="expensive" ${st.sub === 'expensive' ? 'selected' : ''}>Versione senza limiti di spesa</option>
         ${themes.length ? `<optgroup label="Temi">${themes.map((t) => `<option value="${esc(t.slug)}" ${st.sub === t.slug ? 'selected' : ''}>${esc(t.name)} (${t.count})</option>`).join('')}</optgroup>` : ''}
       </select>
+      ${drawSimilar()}
       <div class="chips scroll-x">
         ${page.lists.map((l, i) => `<button class="chip ${i === st.active ? 'on' : ''}" data-l="${i}">${esc(l.title)}</button>`).join('')}
       </div>
@@ -1232,7 +1247,8 @@ function renderIdeas(el, deck) {
   };
 
   const draw = () => {
-    if (!isHere()) return;
+    if (!isHere() || !st.el.isConnected) return;
+    const el = st.el;
     if (st.error) {
       el.innerHTML = `${head()}<p class="empty">${esc(st.error)}<br><br>
         <a href="#/deck/${deck.id}/search">Vedi le carte più giocate nei tuoi colori</a></p>
@@ -1244,7 +1260,7 @@ function renderIdeas(el, deck) {
 
   // Scarica ciò che serve alla vista corrente, poi ridisegna.
   const ensure = async () => {
-    if (st.loading) return;
+    if (st.loading) { draw(); return; }
     st.loading = true; st.error = null; draw();
     try {
       if (!main()) st.pages[''] = await edhPage(deck);
@@ -1261,6 +1277,10 @@ function renderIdeas(el, deck) {
         if (!st.cards[key]) {
           const names = page.lists[st.active].cards.slice(0, CONFIG.EDHREC_PER_LIST).map((c) => c.name);
           st.cards[key] = await edhFetchCards(names);
+        }
+        if (!st.similar && main().similar?.length) {
+          // Se le immagini non arrivano, la riga semplicemente non compare.
+          st.similar = await edhFetchCards(main().similar).catch(() => []);
         }
       } else if (st.view === 'smart' && !st.pool) {
         const names = [...pageIndex(main()).values()]

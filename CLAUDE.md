@@ -11,7 +11,7 @@ https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul 
   - aumentare `VERSION` in `sw.js`;
   - aumentare `APP_VERSION` in `js/config.js`, il numero che compare nel menu ⋯ della home;
   - far girare `npm test` (`node --test`, test in `tests/logic.test.mjs`).
-- **Sandbox:** dal workspace api.scryfall.com e json.edhrec.com di solito non sono raggiungibili. L'interfaccia si prova con Playwright e risposte simulate. La logica pura sta in `js/rules.js` e `js/deckio.js`, testabili con Node.
+- **Sandbox:** nell'ambiente cloud "commander-builder" api.scryfall.com e json.edhrec.com sono raggiungibili, quindi si può provare l'interfaccia con Playwright sui dati veri. Le immagini (cards.scryfall.io, svgs.scryfall.io) restano bloccate, ma non servono per le prove. In altri ambienti si usano risposte simulate. La logica pura sta in `js/rules.js` e `js/deckio.js`, testabili con Node.
 - **GitHub:** le impostazioni del repo, comprese Pages, le cambia Rabbit.
 - **Parametri:** tempi e limiti regolabili stanno in cima a `js/config.js`. Rabbit preferisce i tempi come coppie, es. `API_GAP_MS: [100, 1000]`.
 - **Fine di ogni lavoro:** aggiornare questo file (stato e storico) e la memoria del progetto, così Rabbit può fare clear della chat.
@@ -24,7 +24,7 @@ https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul 
 | `sw.js` | Service worker: app shell network-first senza cache HTTP, immagini Scryfall cache-first (max 400), ricarica quando arriva una nuova versione |
 | `js/config.js` | Parametri: coda API, debounce, ore prezzi, categorie di funzione con fasce consigliate, cache EDHREC, mano iniziale |
 | `js/api.js` | Scryfall con coda a due corsie (alta: ricerca, idee, import; bassa: prezzi, nomi IT); le richieste partono distanziate senza aspettare la precedente. `slim()` riduce le carte. EDHREC: `edhrecPage(nomi, sub)` (sub = '', 'budget', 'expensive' o slug di un tema), `edhrecAverage()` |
-| `js/edhrec.js` | Logica pura EDHREC: `edhrecSlug`, `parsePage` (liste, temi, tipi medi, numero mazzi), `parseAverageDeck`, `pageIndex`/`lookup`, `sortIdeas`, `cutCandidates`, `gapSuggestions`, `typeComparison`, `averageDiff` |
+| `js/edhrec.js` | Logica pura EDHREC: `edhrecSlug`, `parsePage` (liste, temi, tipi medi, numero mazzi), `parseAverageDeck` (formato vero: `deck.cards = { Tipo: [[nome, qta]] }`), `pageIndex`/`lookup`, `sortIdeas`, `cutCandidates`, `gapSuggestions`, `typeComparison`, `averageDiff` |
 | `js/rules.js` | Regole Commander (comandanti, partner/background, singleton, identità, bandite), statistiche, base di mana, mano di prova, `functionsOf()` (ramp/pescate/rimozioni/wipe/tutor/counter riconosciuti da regex sul testo oracle) |
 | `js/deckio.js` | Import/export liste: Moxfield, Archidekt, MTGO, ManaBox (sezioni `[COMMANDER]`, `[CREATURE]`, `[MAYBEBOARD]`…) |
 | `js/store.js` | localStorage: mazzi (`cb.decks`), impostazioni, cache italiano (`cb.it`, `cb.itn`), cache EDHREC (`cb.edh2`: pagine già lette, chiave = slug, slug/tema o `avg:slug`), backup/ripristino JSON |
@@ -72,8 +72,16 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - percentuale EDHREC nella scheda carta;
   - cache EDHREC con nuovo formato (`cb.edh2`, la vecchia `cb.edh` viene cancellata).
   - Formato JSON di EDHREC non verificabile dalla sandbox: i campi `panels.taglinks`, i conteggi per tipo in cima alla pagina e `deck` della lista media sono letti in modo difensivo (se mancano, la sezione non compare).
+- **v8:** formato EDHREC verificato sui dati veri:
+  - fix del mazzo medio: `deck` è un oggetto diviso per tipo, non una lista di righe. Prima l'app diceva sempre "EDHREC non ha un mazzo medio". Le liste vuote in cache vengono ignorate e non si salvano più;
+  - comandanti simili (`similar` della pagina del comandante) in cima alla vista Carte; le pagine in cache senza `similar` vengono riscaricate;
+  - nuova lista EDHREC "High Lift Cards", tradotta "Carte trainanti";
+  - fix della scheda Idee vuota quando il mazzo viene ridisegnato durante il caricamento (es. aggiornamento prezzi): si disegna sempre nella scheda attuale (`st.el`).
+  - Verificati sui dati veri anche temi (`panels.taglinks`), conteggi per tipo e `container.json_dict.card.num_decks`.
 
 ## Idee non ancora fatte
 
 - Collezione/binder: carte possedute e mancanti per ogni mazzo.
-- Combo da EDHREC (`/pages/combos/<slug>.json`) e comandanti simili.
+- Combo da EDHREC (`/pages/combos/<slug>.json`).
+- Mazzo medio raggruppato per tipo, con "ne hai X su Y" per tipo.
+- Se EDHREC non ha il mazzo medio (comandanti nuovissimi): costruirne uno dalle carte più giocate rispettando i conteggi medi per tipo.

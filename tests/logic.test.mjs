@@ -313,6 +313,7 @@ import { parsePage, parseAverageDeck, pageIndex, lookup, sortIdeas, cutCandidate
 
 const edhPage = {
   creature: 28.4, land: 36.2, instant: 10, sorcery: 8, artifact: 10, enchantment: 6, planeswalker: 0.4,
+  similar: ['Tasigur, the Golden Fang', 'Muldrotha, the Gravetide', null],
   panels: { taglinks: [{ value: 'Tokens', slug: 'tokens', count: 300 }, { value: 'Counters', slug: 'counters', count: 900 }, { value: '' }] },
   container: { json_dict: {
     card: { num_decks: 1200 },
@@ -336,7 +337,8 @@ test('EDHREC: lettura della pagina con temi, tipi medi e numero di mazzi', () =>
   assert.equal(p.types.Land, 36.2);
   assert.equal(p.types.Battle, undefined);
   assert.equal(p.numDecks, 1200);
-  assert.deepEqual(parsePage({}), { lists: [], themes: [], types: null, numDecks: null });
+  assert.deepEqual(p.similar, ['Tasigur, the Golden Fang', 'Muldrotha, the Gravetide']);
+  assert.deepEqual(parsePage({}), { lists: [], themes: [], types: null, numDecks: null, similar: [] });
 });
 
 test('EDHREC: indice, nomi bifronte e ordinamenti', () => {
@@ -355,6 +357,22 @@ test('EDHREC: lista media e differenze col mazzo', () => {
   const avg = parseAverageDeck({ deck: ['1 Sol Ring', '1 Doubling Season', '10 Forest', 'riga strana'] });
   assert.deepEqual(avg, [{ qty: 1, name: 'Sol Ring' }, { qty: 1, name: 'Doubling Season' }, { qty: 10, name: 'Forest' }]);
   assert.deepEqual(parseAverageDeck(null), []);
+  // Formato vero di EDHREC (estratto della lista media di Teval, dicembre 2026)
+  const real = parseAverageDeck({ deck: {
+    commander: ['Teval, Arbiter of Virtue'],
+    commander_v2: [['Teval, Arbiter of Virtue', 1]],
+    cards: {
+      Artifact: [['Arcane Signet', 1], ['Sol Ring', 1]],
+      Land: [['Breeding Pool', 1], ['Forest', 4]],
+      Creature: [],
+      Strano: 'non una lista',
+    },
+  } });
+  assert.deepEqual(real, [
+    { qty: 1, name: 'Arcane Signet' }, { qty: 1, name: 'Sol Ring' },
+    { qty: 1, name: 'Breeding Pool' }, { qty: 4, name: 'Forest' },
+  ]);
+  assert.deepEqual(parseAverageDeck({ deck: {} }), []);
   const deck = { commanders: [], cards: [
     card({ name: 'Sol Ring', type_line: 'Artifact' }),
     card({ name: 'Forest', type_line: 'Basic Land — Forest', qty: 4 }),
