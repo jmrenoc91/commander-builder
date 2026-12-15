@@ -446,11 +446,12 @@ svg .f { fill: currentColor; stroke: none; }
 @media (min-width: 900px) { .dash { margin-left: auto; margin-right: auto; } }
 .dlab { font-size: 12px; color: var(--muted); letter-spacing: .4px; text-transform: uppercase; margin-bottom: 10px; display: flex; justify-content: space-between; }
 .dlab span { color: #c9ced8; text-transform: none; letter-spacing: 0; }
-.curve2 { display: flex; gap: 8px; height: 74px; align-items: flex-end; }
-.cb { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.curve2 { display: flex; gap: 8px; align-items: flex-end; }
+.cb { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
 .cb em { font-style: normal; font-size: 11px; color: #d7dbe3; }
 .cb > span { font-size: 11px; color: var(--muted); }
-.stack { width: 100%; height: var(--h); display: flex; flex-direction: column; gap: 1px; border-radius: 6px 6px 2px 2px; overflow: hidden; box-shadow: 0 0 14px color-mix(in srgb, var(--c1) 30%, transparent); }
+/* v32: altezza in px (--h), così le colonne alte non vengono schiacciate dai numeri sopra e sotto */
+.stack { flex-shrink: 0; width: 100%; height: var(--h); display: flex; flex-direction: column; gap: 1px; border-radius: 6px 6px 2px 2px; overflow: hidden; box-shadow: 0 0 12px rgba(220,228,240,.14); }
 .stack i { display: block; min-height: 3px; }
 .kc { background: linear-gradient(180deg, #f2f4f8, #a9b1bf); }
 .ko { background: linear-gradient(180deg, #6c7484, #434956); }
@@ -857,13 +858,13 @@ select.ipick { width: auto; max-width: 58%; padding: 8px 10px; border-radius: 10
 .gring { position: relative; flex: none; width: 42px; height: 42px; }
 .gring svg { width: 42px; height: 42px; transform: rotate(-90deg); }
 .gring circle { fill: none; stroke-width: 3.4; }
-.gring .fgc { stroke: var(--warn); filter: drop-shadow(0 0 5px rgba(232,181,61,.6)); }
+.gring .fgc { stroke: #dfe3ea; filter: drop-shadow(0 0 4px rgba(220,228,240,.4)); }
 .gring.zero .fgc { opacity: 0; }
-.gring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; color: var(--warn); }
+.gring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
 .gtit { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gtit .st { font-size: 16px; }
 .gsub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.gsub em { font-style: normal; color: var(--warn); }
+.gsub em { font-style: normal; color: #fff; font-weight: 600; }
 .gstrip { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 14px 2px; scroll-padding: 0 14px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .gstrip::-webkit-scrollbar { display: none; }
 .gstrip .icard { flex: none; width: 56%; scroll-snap-align: start; }
@@ -873,21 +874,19 @@ select.ipick { width: auto; max-width: 58%; padding: 8px 10px; border-radius: 10
 .gdots i.on { width: 14px; background: linear-gradient(90deg, var(--c1, var(--accent)), var(--c2, var(--accent))); }
 .gnone { font-size: 13px; color: var(--muted); padding: 12px 14px 2px; }
 .gok { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 18px; margin-top: 12px; color: #cfd3db; font-size: 14px; }
-.gok svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ok); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gok svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ag2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Tipi contro la media: barra del mazzo e segno della media */
-.tyrow { display: grid; grid-template-columns: 96px 1fr 62px; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--gline); }
+.tyrow { display: grid; grid-template-columns: 90px 1fr 54px 30px; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--gline); }
 .tyrow:last-child { border-bottom: 0; }
 .tyn { font-size: 14px; }
 .tybar { position: relative; height: 8px; border-radius: 4px; background: rgba(255,255,255,.07); }
-.tybar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, var(--c1, var(--accent)), var(--c2, var(--accent))); opacity: .9; }
-.tyrow.off .tybar i { background: var(--warn); }
+.tybar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, var(--ag1), var(--ag2)); box-shadow: 0 0 10px var(--ag-glow); }
 .tybar u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: #e3e6ec; box-shadow: 0 0 0 2px rgba(10,11,15,.6); }
 .tyv { text-align: right; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .tyv b { font-weight: 600; }
-.tyrow.off .tyv b { color: var(--warn); }
 .tyv span { color: var(--muted); }
 .tyleg { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); margin: 8px 4px 0; }
-.tyleg i { display: inline-block; width: 12px; height: 6px; border-radius: 3px; margin-right: 5px; vertical-align: middle; background: linear-gradient(90deg, var(--c1, var(--accent)), var(--c2, var(--accent))); }
+.tyleg i { display: inline-block; width: 12px; height: 6px; border-radius: 3px; margin-right: 5px; vertical-align: middle; background: linear-gradient(90deg, var(--ag1), var(--ag2)); }
 .tyleg u { display: inline-block; width: 2px; height: 11px; margin: 0 6px 0 2px; vertical-align: middle; background: #e3e6ec; }
 /* Righe del mazzo con la percentuale EDHREC al posto del prezzo */
 .ipct { margin-top: 5px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; background: rgba(10,11,15,.65); border-radius: 7px; padding: 1px 7px; color: #e3e6ec; }
@@ -962,7 +961,7 @@ select.ipick { width: auto; max-width: 58%; padding: 8px 10px; border-radius: 10
 .sp-h .r { margin-left: auto; font-size: 12.5px; color: #aab0bd; }
 .sp-h .r b { color: #fff; font-weight: 650; }
 .snote { white-space: normal; font-size: 12px; color: var(--muted); line-height: 1.5; margin: 2px 2px 0; }
-.sfoot { font-size: 12px; color: var(--muted); margin: 4px 4px 20px; line-height: 1.6; }
+.stfoot { font-size: 12px; color: var(--muted); margin: 4px 4px 20px; line-height: 1.6; }
 /* numeri in alto */
 .stiles { display: grid; grid-template-columns: repeat(4, 1fr); padding: 12px 4px; }
 .stile { display: flex; flex-direction: column; align-items: center; gap: 2px; border-left: 1px solid var(--gline); text-align: center; }

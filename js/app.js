@@ -664,7 +664,7 @@ function dashHtml(deck, s) {
         ${cre.map((n, i) => `
           <div class="cb">
             <em>${n + oth[i]}</em>
-            <div class="stack" style="--h:${Math.max(3, ((n + oth[i]) / max) * 100)}%;--d:${i * 70}ms">
+            <div class="stack" style="--h:${Math.max(3, ((n + oth[i]) / max) * 56)}px;--d:${i * 70}ms">
               ${oth[i] ? `<i class="ko" style="flex:${oth[i]}"></i>` : ''}${n ? `<i class="kc" style="flex:${n}"></i>` : ''}
             </div>
             <span>${i === 6 ? '6+' : i}</span>
@@ -2255,7 +2255,7 @@ function renderStats(el, deck) {
   </div>`;
 
   el.innerHTML = `<div class="stats${first ? ' grow' : ''}">${tiles}${statsFuncsHtml(deck, state)}${curve}<div id="st-types">${statsTypesHtml(deck, s)}</div>${statsColorsHtml(deck)}
-    <p class="sfoot">${s.missingPrices ? `${s.missingPrices} carte senza prezzo Cardmarket non sono nel valore.<br>` : ''}Prezzi aggiornati ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>`;
+    <p class="stfoot">${s.missingPrices ? `${s.missingPrices} carte senza prezzo Cardmarket non sono nel valore.<br>` : ''}Prezzi aggiornati ${new Date(deck.pricesAt || Date.now()).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>`;
   // Entrata: le barre crescono da zero la prima volta che si apre la scheda.
   if (first) requestAnimationFrame(() => requestAnimationFrame(() => el.querySelector('.stats')?.classList.remove('grow')));
   loadStatsTypes(el, deck);
@@ -2709,10 +2709,11 @@ function renderIdeas(el, deck) {
       ${types.length ? `
         <div class="sh"><span class="st">Tipi rispetto alla media</span></div>
         <div class="panel">${types.map((t) => {
-          const off = Math.abs(t.mine - t.avg) >= (t.type === 'Land' ? 3 : 5);
-          return `<div class="tyrow ${off ? 'off' : ''}"><span class="tyn">${esc(TYPE_NAMES[t.type] || t.type)}</span>
+          // v32: niente giallo, la differenza dalla media la dice l'etichetta (come in Stats).
+          const d = t.mine - t.avg;
+          return `<div class="tyrow"><span class="tyn">${esc(TYPE_NAMES[t.type] || t.type)}</span>
             <span class="tybar"><i style="width:${(t.mine / tmax) * 100}%"></i><u style="left:${(t.avg / tmax) * 100}%"></u></span>
-            <span class="tyv"><b>${t.mine}</b><span> / ${t.avg}</span></span></div>`;
+            <span class="tyv"><b>${t.mine}</b><span> / ${t.avg}</span></span><span class="sg">${chip(Math.abs(d) <= 1 ? 0 : d)}</span></div>`;
         }).join('')}</div>
         <div class="tyleg"><span><i></i>Il tuo mazzo</span><span><u></u>Media EDHREC</span></div>` : ''}
       ${cuts.length ? `
