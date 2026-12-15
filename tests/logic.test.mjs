@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -557,4 +557,36 @@ test('artGroups: un gruppo per illustrazione, copertina = stampa scelta, prezzo 
   assert.equal(g[1].minEur, null);
   assert.equal(g[2].key, 'd'); // senza illustrazione: gruppo a sé
   assert.equal(artGroups(ps)[0].cover.id, 'a');
+});
+
+test('colorCurve: terre escluse, 6+ in fondo, multicolore e incolore', () => {
+  const deck = { commanders: [], cards: [
+    card({ name: 'Bolt', cmc: 1, colors: ['R'], qty: 2 }),
+    card({ name: 'Ghave', cmc: 3, colors: ['W', 'B', 'G'] }),
+    card({ name: 'Sol Ring', cmc: 1, colors: [], type_line: 'Artifact' }),
+    card({ name: 'Emrakul', cmc: 15, colors: [] , type_line: 'Creature — Eldrazi' }),
+    card({ name: 'Forest', type_line: 'Basic Land — Forest', colors: [], qty: 10 }),
+  ] };
+  const c = colorCurve(deck);
+  assert.equal(c.length, 7);
+  assert.equal(c[1].R, 2);
+  assert.equal(c[1].C, 1);
+  assert.equal(c[3].M, 1);
+  assert.equal(c[6].C, 1);
+  assert.equal(c[0].C, 0); // le terre non contano
+});
+
+test('deckTint: due colori, uno solo, incolore', () => {
+  const [a, b] = deckTint(['R', 'G']);
+  assert.notEqual(a, b);
+  const [m1, m2] = deckTint(['U']);
+  assert.notEqual(m1, m2);
+  assert.equal(deckTint([]).length, 2);
+});
+
+test('matchWords: tutte le parole, in inglese o in italiano', () => {
+  assert.ok(matchWords(['Sol Ring', 'Anello del Sole'], 'anello'));
+  assert.ok(matchWords(['Sol Ring', 'Anello del Sole'], 'sol ring'));
+  assert.ok(!matchWords(['Sol Ring'], 'sol forest'));
+  assert.ok(matchWords(['Sol Ring'], '  '));
 });

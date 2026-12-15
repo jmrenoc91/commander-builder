@@ -336,3 +336,35 @@ export function artGroups(prints, chosenId) {
     };
   });
 }
+
+// ---------- v19: testata del mazzo ----------
+// Curva di mana per colore (terre escluse): 7 colonne, 0..5 e 6+.
+// Ogni colonna conta le copie per colore della carta: W U B R G, M = più colori, C = incolore.
+export function colorCurve(deck) {
+  const cols = Array.from({ length: 7 }, () => ({ W: 0, U: 0, B: 0, R: 0, G: 0, M: 0, C: 0 }));
+  deck.cards.forEach((c) => {
+    if (mainType(c) === 'Land') return;
+    const cl = c.colors || [];
+    const k = cl.length > 1 ? 'M' : cl[0] || 'C';
+    cols[Math.min(6, Math.floor(c.cmc || 0))][k] += c.qty || 1;
+  });
+  return cols;
+}
+
+// Due colori per sfumature e accenti, dall'identità del mazzo (ordine WUBRG):
+// un colore = lo stesso più scuro come secondo, nessuno = grigio.
+const TINT = { W: '#c9b37a', U: '#3f7fd0', B: '#7d5f8f', R: '#e0603a', G: '#3fa66b', C: '#8f96a6' };
+const TINT_DARK = { W: '#8a7a4e', U: '#27508a', B: '#4e3a5c', R: '#93351d', G: '#236b42', C: '#5c6270' };
+export function deckTint(identity) {
+  if (!identity.length) return [TINT.C, TINT_DARK.C];
+  if (identity.length === 1) return [TINT[identity[0]], TINT_DARK[identity[0]]];
+  return [TINT[identity[0]], TINT[identity[identity.length - 1]]];
+}
+
+// Filtro della lista: tutte le parole devono stare in almeno uno dei testi (es. nome inglese e italiano).
+export function matchWords(texts, q) {
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = texts.filter(Boolean).join(' ').toLowerCase();
+  return words.every((w) => hay.includes(w));
+}

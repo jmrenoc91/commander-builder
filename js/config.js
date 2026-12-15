@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '18',
+  APP_VERSION: '19',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -56,4 +56,14 @@ export const CONFIG = {
 
   // Mano iniziale della mano di prova
   HAND_SIZE: 7,
+
+  // Testata del mazzo (v19)
+  // Terre consigliate [minimo, massimo]: l'anello "Terre" si riempie fino al minimo.
+  LANDS_RANGE: [35, 38],
+  // Dopo quanti pixel di scorrimento la barra in alto diventa scura e mostra nome e prezzo
+  HERO_SCROLLED_PX: 260,
+  // Inclinazione massima della carta del comandante in gradi: (avanti/indietro, destra/sinistra)
+  TILT_MAX_DEG: [10, 14],
+  // Durata dell'entrata animata all'apertura del mazzo: (conteggio dei numeri, cascata di barre e anelli)
+  INTRO_MS: [900, 1100],
 };

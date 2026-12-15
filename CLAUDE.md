@@ -30,7 +30,8 @@ https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul 
 | `js/rules.js` | Regole Commander (comandanti, partner/background, singleton, identità, bandite), statistiche, base di mana, mano di prova, `functionsOf()` (rocce di mana/altro ramp/pescate/rimozioni/wipe/tutor/counter riconosciuti da regex sul testo oracle; rocce = artefatti non creatura che producono mana) |
 | `js/deckio.js` | Import/export liste: Moxfield, Archidekt, MTGO, ManaBox (sezioni `[COMMANDER]`, `[CREATURE]`, `[MAYBEBOARD]`…) |
 | `js/store.js` | localStorage: mazzi (`cb.decks`), impostazioni, cache italiano (`cb.it`, `cb.itn`), cache EDHREC (`cb.edh2`: pagine già lette, chiave = slug, slug/tema o `avg:slug`), backup/ripristino JSON |
-| `js/app.js` | Interfaccia: home, schede del mazzo (Mazzo, Cerca, Idee, Stats, Controlli), scheda carta, mano di prova, menu |
+| `js/app.js` | Interfaccia: home, testata del mazzo (`deckHeadHtml`, `dashHtml`), schede del mazzo (Mazzo, Cerca, Idee, Stats, Controlli), pannello Vista, scheda carta, mano di prova, menu |
+| `fonts/` | Inter (testo) e Cinzel (titoli), solo caratteri latini, con le licenze OFL; in cache nel service worker |
 
 ### Modello dati del mazzo
 
@@ -41,7 +42,9 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 ## Funzioni presenti
 
 - **Home:** mazzi, nuovo mazzo, import lista, ricerca globale, menu ⋯ con backup/ripristino e numero di versione.
+- **Testata del mazzo** (v19, su tutte le schede): arte del comandante con parallasse e la stessa arte sfocata dietro tutta la pagina (`.ambient`); barra in alto trasparente che scorrendo diventa scura con nome e "100/100 · prezzo"; pips, nome del mazzo in Cinzel (toccandolo si rinomina), carte e valore con conteggio animato; carta del comandante in 3D (giroscopio e dito, riflesso foil, alone che respira; due carte con i partner; toccandola si apre la scheda). Riquadro di vetro con curva di mana a barre impilate per colore della carta (`colorCurve`) e anelli Terre/Rocce/Ramp/Pescate/Rimozioni/Wipe pieni fino al minimo della fascia, gialli se sotto (terre: `LANDS_RANGE`); toccando un anello si apre la lista per funzione su quella sezione. Colori del mazzo in `--c1`/`--c2` (`deckTint`). Schede a pillola ferme in alto con indicatore che scivola. Entrata animata solo all'apertura del mazzo (classi `intro`/`in`), niente animazioni con `prefers-reduced-motion`. Il riquadro non c'è se il mazzo non ha carte.
 - **Mazzo:**
+  - barra con "Filtra nel mazzo" (nomi EN e IT, `matchWords`, nasconde righe e sezioni senza ridisegnare), mano di prova e pannello Vista (Lingua, Lista/Immagini, Per tipo/Per funzione, Ordina Costo/Nome/Prezzo = impostazione `sort`, interruttore Sezione Forse = `showMaybe`);
   - lista o immagini, nomi EN/IT, raggruppamento per tipo o per funzione, sezione "Forse", mano di prova;
   - Cerca: filtri solo comandanti / colori del comandante / legali, ordinamento per popolarità EDHREC, ricerca anche col nome italiano;
   - Idee (EDHREC), tre viste:
@@ -127,34 +130,33 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v18:** Cambia stampa apre una pagina delle stampe invece di scorrere in fondo alla scheda; scelta una stampa si torna alla carta; tolta la sezione "Stampe e artwork" in fondo alla scheda.
 
-## Lavoro in corso: nuovo aspetto della scheda Mazzo (v19–v20)
+- **v19:** nuova testata del mazzo (primo passo del nuovo aspetto, dal bozzetto 4):
+  - testata, riquadro con curva per colore e anelli, schede a pillola, sfondo sfocato, barra Filtra + pannello Vista (vedi "Funzioni presenti");
+  - caratteri Inter (tutta l'app) e Cinzel (nome del mazzo, barra in alto) salvati in `fonts/`;
+  - decisioni di Rabbit: rilascio in due passi, Cinzel solo nei titoli, vista Pile rimandata, effetti pieni (nessun interruttore "effetti ridotti");
+  - `.deckpage` ha `overflow-x: clip`: l'alone della carta sporgeva di 3px a destra e sul telefono la pagina si allargava (pannello Vista tagliato);
+  - le righe della lista sono ancora quelle vecchie: cambiano nella v20.
 
-Approvato da Rabbit il bozzetto 4. Bozzetto in `bozzetti/v19-mazzo/`: `v4.html` (pagina finta con dati veri, si apre col browser), screenshot `1-testata.png`, `2-swipe-riga.png`, `3-anteprima.png`, `4-pannello-vista.png`. Il codice CSS/HTML del bozzetto (`mock3.css` + `mock4.css`, `build4.mjs`) è il riferimento da portare nell'app. La cartella non fa parte dell'app.
+## Lavoro in corso: nuovo aspetto della scheda Mazzo (v20–v21)
 
-Regole di stile chieste da Rabbit: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow").
+Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`): è il riferimento per il resto. La cartella non fa parte dell'app.
 
-Prima di iniziare il codice: confermare con Rabbit la divisione e i dubbi aperti (sotto).
+Regole di stile chieste da Rabbit: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni).
 
-**v19, grafica:**
-- Atmosfera: dietro tutta la pagina, l'arte del comandante molto sfocata e scura (`.ambient`); pannelli semitrasparenti tipo vetro (backdrop-filter).
-- Colori del mazzo: variabili `--c1`/`--c2` dai colori del comandante, usate per pillola della scheda attiva, curva, alone.
-- Testata alta (~360px): art crop a tutta larghezza con parallasse allo scorrimento e sfumatura in basso; barra in alto trasparente che allo scorrimento diventa scura con nome + "100/100 · prezzo"; pips colori, nome del mazzo in Cinzel, 100/100 carte e prezzo con conteggio animato; a destra la carta del comandante inclinata in 3D con riflesso foil (giroscopio sul telefono, se manca il permesso resta ferma) e alone che "respira".
-- Riquadro di vetro: curva di mana a barre impilate per colore (rosso/verde/multi/incolore secondo i colori del mazzo) con numero sopra e legenda, media; sotto, anelli delle funzioni (Terre, Rocce, Ramp, Pescate, Rimozioni, Wipe) che si riempiono fino al minimo della fascia, gialli se sotto; toccandoli → vista per funzione.
-- Schede Mazzo/Cerca/Idee/Stats/Controlli a pillola, ferme in alto allo scorrimento, indicatore che scivola con rimbalzo.
-- Barra unica: campo "Filtra nel mazzo" (nomi EN e IT), icona mano di prova, icona Vista che apre un pannello dal basso (Lingua EN/IT, Mostra Lista/Immagini, Raggruppa per tipo/funzione, Ordina Costo/Nome/Prezzo, interruttore sezione Forse).
+**v19 fatta** (testata, riquadro, schede, barra Filtra, pannello Vista, caratteri).
+
+**v20, sezioni e righe:**
 - Sezioni: titolo in Cinzel, conteggio in pastiglia, ventaglio delle 3 carte più care, totale €, freccia per richiudere.
-- Righe (64px) in pannelli arrotondati: art crop sulla destra che sfuma verso il nome, linea del colore della carta a sinistra, nome + sottotipo, a destra costo di mana sopra e prezzo in etichetta scura; quantità "10×" solo se > 1.
-- Entrata animata (~1s): numeri, barre, anelli, righe in cascata. Rispettare `prefers-reduced-motion`.
-- Caratteri Cinzel (titoli) e Inter (testo) salvati nel progetto (no Google Fonts a runtime, l'app deve andare offline), aggiunti alla cache del service worker.
-- Vista Immagini (griglia 3 colonne, carte con angoli arrotondati veri, prezzo sotto, bollino quantità) dal bozzetto 1; vista "Pile" (carte impilate per tipo, 2 colonne) proposta, non ancora confermata.
+- Righe (64px) in pannelli arrotondati: art crop sulla destra che sfuma verso il nome, linea del colore della carta a sinistra, nome + sottotipo, a destra costo di mana sopra e prezzo in etichetta scura; quantità "10×" solo se > 1; righe in cascata nell'entrata.
+- Vista Immagini (griglia 3 colonne, carte con angoli arrotondati veri, prezzo sotto, bollino quantità) dal bozzetto 1.
 
-**v20, gesti:**
+**v21, gesti:**
 - Swipe a sinistra su una riga: Copia (+1), Forse, Togli. Da non confondere con lo swipe tra le carte nella scheda aperta.
 - Tenere premuto su una carta: sfondo sfocato, carta ingrandita, set e prezzo, azioni Scheda, Stampe, Forse, Togli. Il tocco normale apre la scheda come oggi.
 
-**Dubbi aperti:** Cinzel ovunque o solo per il nome del mazzo; vista Pile sì/no; costo su batteria di sfocature/animazioni (limitarle dove servono).
-
 ## Idee non ancora fatte
+
+- Vista "Pile" della lista (carte impilate per tipo, 2 colonne): rimandata da Rabbit, prima serve un bozzetto.
 
 - Pulsante "Vedi stampe" per le carte aperte da Cerca/Idee (dalla v18 non hanno più la sezione stampe).
 - Rendere toccabili (con scheda carta e swipe) le carte di Stats ("più care"), Controlli, mano di prova e anteprima di Completa su misura.
