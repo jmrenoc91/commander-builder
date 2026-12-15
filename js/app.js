@@ -6,6 +6,7 @@ import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
   filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
+  tokenGroups, tokenName, tokenImg, tokenSub,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import {
@@ -687,7 +688,7 @@ async function refreshPrices(deck, verbose) {
     const byId = new Map(found.map((c) => [c.id, c]));
     all.forEach((c) => {
       const f = byId.get(c.id);
-      if (f) Object.assign(c, { eur: f.eur, eur_foil: f.eur_foil, legal: f.legal, cardmarket: f.cardmarket, produced_mana: f.produced_mana });
+      if (f) Object.assign(c, { eur: f.eur, eur_foil: f.eur_foil, legal: f.legal, cardmarket: f.cardmarket, produced_mana: f.produced_mana, tok: f.tok });
     });
     deck.pricesAt = Date.now();
     store.touch(deck);
@@ -887,6 +888,7 @@ function renderList(el, deck) {
       : `<p class="empty">Nessun comandante. <a href="#/deck/${deck.id}/search">Cercane uno</a>.</p>`}
     ${order.filter((t) => groups[t]).map((t) => section(titles[t], groups[t].sort(cmp), 'card', { key: t })).join('')}
     ${showMaybe && deck.maybe.length ? section('Forse', [...deck.maybe].sort(cmp), 'maybe', { note: '<span class="snote">fuori dalle 100</span>' }) : ''}
+    <div id="tok-sec">${tokenSectionHtml(deck, view, closed)}</div>
     <p class="empty" id="lf-none" hidden>Nessuna carta con questo nome.</p>`;
 
   // Filtro: nasconde righe e sezioni senza ridisegnare, così la tastiera resta aperta.
@@ -907,6 +909,8 @@ function renderList(el, deck) {
       sec.hidden = !n;
       if (n) any = true;
     });
+    // Token: il sottogruppo dei segnalini sparisce se il filtro ne nasconde tutte le righe.
+    el.querySelectorAll('.tkgrp').forEach((g) => { g.hidden = ![...g.querySelectorAll('[data-q]')].some((b) => !b.hidden); });
     $('#lf-none', el).hidden = any || !el.querySelector('.lsec');
   };
   input.oninput = applyFilter;
@@ -928,6 +932,8 @@ function renderList(el, deck) {
       store.setSetting('closed', [...set]);
       return;
     }
+    const tk = e.target.closest('[data-tok]');
+    if (tk) { openTokenFromList(el, deck, tk); return; }
     const act = e.target.closest('[data-act]');
     if (act) {
       const row = act.closest('.rwrap').querySelector('[data-name]');
@@ -965,6 +971,152 @@ function renderList(el, deck) {
   }
 
   ensureItalianNames(deck);
+  ensureTokens(deck).then((changed) => {
+    // Arrivate le pedine: si ridisegna solo la sezione Token, se la lista di questo mazzo è ancora aperta.
+    const box = $('#tok-sec', el);
+    if (!changed || !box || !box.isConnected || shownDeck !== deck.id) return;
+    box.innerHTML = tokenSectionHtml(deck, store.getSetting('view'), new Set(store.getSetting('closed') || []));
+    if (input.value.trim()) applyFilter();
+  });
+}
+
+// ---------- sezione Token ----------
+// Le carte salvate prima della v23 non hanno l'elenco delle pedine (tok): si scarica una volta sola,
+// in sottofondo, poi si scaricano le pedine che non sono ancora in cache. true = è cambiato qualcosa.
+const tokenLoads = new Map();
+function ensureTokens(deck) {
+  if (tokenLoads.has(deck.id)) return tokenLoads.get(deck.id);
+  const run = (async () => {
+    let changed = false;
+    const { unknown } = tokenGroups(deck, store.getToken);
+    if (unknown.length) {
+      const { found } = await api.collection(unknown.map((c) => ({ id: c.id })), { low: true });
+      const byId = new Map(found.map((c) => [c.id, c]));
+      // Le carte che Scryfall non trova restano senza pedine (lista vuota): non si richiedono di nuovo.
+      unknown.forEach((c) => { c.tok = byId.get(c.id)?.tok || []; });
+      store.saveDecks();
+      changed = true;
+    }
+    const { missing } = tokenGroups(deck, store.getToken);
+    if (missing.length) {
+      const { found } = await api.collection(missing.map((id) => ({ id })), { low: true });
+      store.setTokens(found);
+      changed = true;
+    }
+    return changed;
+  })().catch(() => false).finally(() => tokenLoads.delete(deck.id));
+  tokenLoads.set(deck.id, run);
+  return run;
+}
+
+// Sezione Token in fondo alla lista: pedine create dalle carte del mazzo, poi i segnalini di gioco.
+// Stile diverso dalle carte: riquadri tratteggiati con la carta intera accanto al nome.
+function tokenSectionHtml(deck, view, closed) {
+  const { tokens, game } = tokenGroups(deck, store.getToken);
+  if (!tokens.length && !game.length) return '';
+  const skey = 'tokens';
+  const q = (g) => esc([tokenName(g.t), ...g.by.map((c) => c.name)].join(' ').toLowerCase());
+  const n = (g) => `${g.by.length} ${g.by.length > 1 ? 'carte' : 'carta'}`;
+  const from = (g) => `da ${esc(g.by.slice(0, 2).map((c) => frontFace(c.name).split(',')[0]).join(', '))}${g.by.length > 2 ? ` +${g.by.length - 2}` : ''}`;
+  const item = (g, i) => (view === 'grid'
+    ? `<button class="tkcell" data-tok="${esc(g.t.id)}" data-q="${q(g)}" style="--d:${Math.min(i, 12) * 40}ms">
+        <span class="gimg"><img loading="lazy" src="${esc(tokenImg(g.t))}" alt="${esc(tokenName(g.t))}"></span>
+        <span class="tkfoot"><span class="fan">${g.by.slice(0, 3).reverse().map((c) => `<img src="${esc(c.img_small || c.img)}" alt="">`).join('')}</span><span class="gpr">${n(g)}</span></span>
+      </button>`
+    : `<button class="tkrow" data-tok="${esc(g.t.id)}" data-q="${q(g)}" style="--d:${Math.min(i, 12) * 40}ms">
+        <span class="tkcard"><img loading="lazy" src="${esc(tokenImg(g.t))}" alt=""></span>
+        <span class="tkinfo">
+          <span class="tknm">${esc(tokenName(g.t))}</span>
+          <span class="tkty">${esc(tokenSub(g.t))}</span>
+          <span class="tkfrom"><span class="tkfan">${g.by.slice(0, 4).map((c) => `<img loading="lazy" src="${esc(c.art || c.img_small)}" alt="">`).join('')}</span><span class="tkfl">${from(g)}</span></span>
+        </span>
+        ${g.by.length > 1 ? `<span class="tkn">${n(g)}</span>` : ''}
+      </button>`);
+  const list = (gs) => `<div class="${view === 'grid' ? 'grid3' : 'tklist'}">${gs.map(item).join('')}</div>`;
+  return `<div class="lsec tksec ${closed.has(skey) ? 'closed' : ''}">
+      <button class="sh" data-toggle="${skey}" aria-expanded="${!closed.has(skey)}">
+        <span class="st">Token</span><span class="sn">${tokens.length + game.length}</span><span class="snote">fuori dalle 100</span>
+        <span class="grow"></span><span class="chev">${ICON.chev}</span>
+      </button>
+      <div class="tkbody">
+        ${tokens.length ? list(tokens) : ''}
+        ${game.length ? `<div class="tkgrp"><div class="tksub">Segnalini di gioco</div>${list(game)}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+// Apre la pedina toccata; lo swipe scorre tra le pedine visibili, nell'ordine della sezione.
+function openTokenFromList(el, deck, b) {
+  const { tokens, game } = tokenGroups(deck, store.getToken);
+  const all = [...tokens, ...game];
+  const ids = [...el.querySelectorAll('[data-tok]')].filter((x) => !x.hidden && !x.closest('[hidden]')).map((x) => x.dataset.tok);
+  const items = ids.map((id) => all.find((g) => g.t.id === id)).filter(Boolean);
+  const i = items.findIndex((g) => g.t.id === b.dataset.tok);
+  if (i >= 0) openToken(deck, items, i);
+}
+
+// Scheda della pedina: solo da guardare (niente prezzo né azioni), con le carte del mazzo che la creano.
+function openToken(deck, items, i, slide = 0) {
+  ++cardSeq; // un caricamento ancora in corso di una scheda carta non deve ridisegnare sopra la pedina
+  const g = items[i];
+  const t = g.t;
+  const s = { face: /The Initiative/.test(t.name) && t.img_back ? 1 : 0 };
+  const render = (keep) => {
+    const img = (s.face && t.img_back) || t.img;
+    const body = openSheet(`
+      <div class="sheet-head sc-head">
+        <span></span>
+        ${items.length > 1 ? `<div class="card-nav">
+          <button class="icon-btn" data-a="prev" ${i > 0 ? '' : 'disabled'} aria-label="Precedente">${ICON.back}</button>
+          <span class="muted small">${i + 1} / ${items.length}</span>
+          <button class="icon-btn" data-a="next" ${i < items.length - 1 ? '' : 'disabled'} aria-label="Successiva">${ICON.fwd}</button>
+        </div>` : ''}
+        <button class="icon-btn sc-x" data-close aria-label="Chiudi">${ICON.close}</button>
+      </div>
+      <div class="sc-stage">
+        ${t.art ? `<div class="sc-glow" style="background-image:url('${esc(t.art)}')"></div>` : ''}
+        <div class="card3d sc-card"><img src="${esc(img)}" alt="${esc(tokenName(t))}"><span class="c-foil"></span><span class="glare"></span></div>
+      </div>
+      ${t.img_back ? `<div class="sc-under"><button class="sc-pill" data-a="flip">${ICON.flip}Gira</button></div>` : ''}
+      <div class="sc-title"><h2>${esc(tokenName(t))}</h2></div>
+      <div class="sc-type">${esc(tokenSub(t))}</div>
+      <div class="sc-tags"><span class="sc-tag">Token · fuori dalle 100</span></div>
+      ${t.oracle_text ? `<div class="sc-box sc-text">${textHtml(t.oracle_text).replace(/\(([^()]*)\)/g, '<i>($1)</i>')}</div>` : ''}
+      <div class="sc-box">
+        <div class="sc-lab">Creato da <span>${g.by.length === 1 ? 'una carta del mazzo' : `${g.by.length} carte del mazzo`}</span></div>
+        <div class="tkby">${g.by.map((c) => `<button class="tkbyrow" data-by="${esc(c.name)}">
+          ${c.art ? `<img src="${esc(c.art)}" alt="">` : '<i></i>'}<span>${esc(frontFace(c.name))}</span><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>
+        </button>`).join('')}</div>
+      </div>`, keep);
+    sheetEl.classList.add('cardmode');
+    setSheetTint(deck, t);
+    sheetSwipe = { can: (d) => i + d >= 0 && i + d < items.length, go: (d) => openToken(deck, items, i + d, d) };
+    if (!keep && slide) {
+      body.style.transition = 'none';
+      body.style.transform = `translateX(${slide * 40}%)`;
+      body.offsetWidth; // forza il ricalcolo prima dell'animazione
+      body.style.transition = 'transform .18s ease-out';
+      body.style.transform = '';
+    }
+    body.onchange = null;
+    body.oninput = null;
+    body.onclick = (e) => {
+      const by = e.target.closest('[data-by]')?.dataset.by;
+      if (by) {
+        // Apre la carta che crea la pedina; lo swipe scorre tra le carte che la creano.
+        const names = g.by.map((c) => c.name);
+        const get = (n) => deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n);
+        const card = get(by);
+        if (card) openCard(card, { deck, nav: { items: names, i: names.indexOf(by), get } });
+        return;
+      }
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'flip') { s.face = s.face ? 0 : 1; render(true); }
+      else if (a === 'prev' && i > 0) openToken(deck, items, i - 1, -1);
+      else if (a === 'next' && i < items.length - 1) openToken(deck, items, i + 1, 1);
+    };
+  };
+  render(false);
 }
 
 // Fondo delle schede ferme in alto (barra + schede): il contenuto va sotto questo punto.
@@ -1653,8 +1805,10 @@ function openCard(card, ctx = {}) {
         const ci = deck.commanders.findIndex((c) => c.name === card.name);
         // Prende tutto dalla stampa (immagine, set, prezzo normale e foil, link Cardmarket); restano quantità, foil e funzioni scelte a mano.
         const done = `Stampa aggiornata: ${(print.set || '').toUpperCase()} #${print.cn} · ${euro(print.eur)}`;
-        if (entry) { Object.assign(entry, print, { qty: entry.qty, foil: entry.foil }); store.touch(deck); toast(done); afterChange(); }
-        else if (ci >= 0) { deck.commanders[ci] = print; store.touch(deck); toast(done); afterChange(); }
+        // Alcune stampe (promo, Secret Lair) non hanno le pedine collegate su Scryfall: si tengono quelle di prima.
+        const tok = print.tok?.length ? print.tok : (entry || deck.commanders[ci])?.tok;
+        if (entry) { Object.assign(entry, print, { qty: entry.qty, foil: entry.foil, tok }); store.touch(deck); toast(done); afterChange(); }
+        else if (ci >= 0) { deck.commanders[ci] = { ...print, tok }; store.touch(deck); toast(done); afterChange(); }
       }
       // Scelta fatta: si torna alla carta (il tasto indietro della cronologia chiama sheetBack).
       if (s.page === 'prints') history.back(); else render();

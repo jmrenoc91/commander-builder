@@ -1,7 +1,7 @@
 // Salvataggio locale (localStorage) di mazzi, impostazioni e traduzioni italiane.
 import { CONFIG } from './config.js';
 
-const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', edh: 'cb.edh2' };
+const KEYS = { decks: 'cb.decks', settings: 'cb.settings', it: 'cb.it', itn: 'cb.itn', edh: 'cb.edh2', tok: 'cb.tok' };
 
 function load(key, fallback) {
   try {
@@ -28,6 +28,7 @@ let settings = { lang: 'en', view: 'list', ...load(KEYS.settings, {}) };
 let itCache = load(KEYS.it, {});
 let itNames = load(KEYS.itn, {});
 let edh = load(KEYS.edh, {});
+let toks = load(KEYS.tok, {});
 
 export const getDecks = () => decks;
 export const getDeck = (id) => decks.find((d) => d.id === id) || null;
@@ -126,4 +127,13 @@ export function setEdhrec(key, page) {
   const keys = Object.keys(edh).sort((a, b) => edh[a].t - edh[b].t);
   keys.slice(0, Math.max(0, keys.length - CONFIG.EDH_CACHE_MAX)).forEach((k) => delete edh[k]);
   if (!save(KEYS.edh, edh)) { edh = { [key]: edh[key] }; save(KEYS.edh, edh); }
+}
+
+// Pedine e segnalini (sezione Token): id Scryfall → carta ridotta. Le più vecchie escono oltre TOKEN_CACHE_MAX.
+export const getToken = (id) => toks[id] || null;
+export function setTokens(list) {
+  list.forEach((t) => { delete toks[t.id]; toks[t.id] = t; });
+  const keys = Object.keys(toks);
+  if (keys.length > CONFIG.TOKEN_CACHE_MAX) keys.slice(0, keys.length - CONFIG.TOKEN_CACHE_MAX).forEach((k) => delete toks[k]);
+  save(KEYS.tok, toks);
 }

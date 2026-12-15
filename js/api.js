@@ -51,6 +51,12 @@ async function request(url, options = {}, low = false, retried = false) {
 const api = (path) => (path.startsWith('http') ? path : CONFIG.API_BASE + path);
 
 // Versione ridotta della carta: solo ciò che serve, così il salvataggio locale resta leggero.
+// Parti collegate che finiscono nella sezione Token: le pedine (component "token") e i segnalini di gioco
+// che Scryfall collega come "combo_piece" con tipo Card, Emblem o Dungeon (Monarca, Iniziativa, dungeon,
+// emblemi, Giorno/Notte, Benedizione della città, L'Anello, Energia, Velocità).
+export const isTokenPart = (p) => p.component === 'token'
+  || (p.component === 'combo_piece' && /^(Card|Emblem|Dungeon)\b/.test(p.type_line || ''));
+
 export function slim(card) {
   const faces = card.card_faces || [];
   const faceImg = (i, size) => faces[i]?.image_uris?.[size];
@@ -88,6 +94,9 @@ export function slim(card) {
     eur_foil: card.prices?.eur_foil ?? null,
     cardmarket: card.purchase_uris?.cardmarket || null,
     scryfall: card.scryfall_uri || null,
+    // id Scryfall delle pedine e dei segnalini che la carta crea (sezione Token)
+    tok: [...new Set((card.all_parts || []).filter((p) => p.id !== card.id && isTokenPart(p)).map((p) => p.id))],
+    pt: card.power != null ? `${card.power}/${card.toughness}` : faces[0]?.power != null ? `${faces[0].power}/${faces[0].toughness}` : null,
   };
 }
 

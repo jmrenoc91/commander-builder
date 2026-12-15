@@ -25,17 +25,19 @@ https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul 
 | `index.html`, `css/style.css` | Pagina unica, tema scuro pensato per il telefono |
 | `sw.js` | Service worker: app shell network-first senza cache HTTP, immagini Scryfall cache-first (max 400), ricarica quando arriva una nuova versione |
 | `js/config.js` | Parametri: coda API, debounce, ore prezzi, categorie di funzione con fasce consigliate, cache EDHREC, mano iniziale |
-| `js/api.js` | Scryfall con coda a due corsie (alta: ricerca, idee, import; bassa: prezzi, nomi IT); le richieste partono distanziate senza aspettare la precedente. `slim()` riduce le carte. EDHREC: `edhrecPage(nomi, sub)` (sub = '', 'budget', 'expensive' o slug di un tema), `edhrecAverage()` |
+| `js/api.js` | Scryfall con coda a due corsie (alta: ricerca, idee, import; bassa: prezzi, nomi IT); le richieste partono distanziate senza aspettare la precedente. `slim()` riduce le carte (dalla v23 anche `tok`, id delle pedine e dei segnalini collegati, e `pt`); `isTokenPart`. EDHREC: `edhrecPage(nomi, sub)` (sub = '', 'budget', 'expensive' o slug di un tema), `edhrecAverage()` |
 | `js/edhrec.js` | Logica pura EDHREC: `edhrecSlug`, `parsePage` (liste, temi, tipi medi, numero mazzi), `parseAverageDeck` (formato vero: `deck.cards = { Tipo: [[nome, qta]] }`), `pageIndex`/`lookup`, `sortIdeas`, `cutCandidates`, `gapSuggestions`, `typeComparison`, `averageDiff`; Completa su misura: `FILL_KEYS`, `fillCounts`, `averageTargets`, `planFill` |
-| `js/rules.js` | Regole Commander (comandanti, partner/background, singleton, identità, bandite), statistiche, base di mana, mano di prova, `functionsOf()` (rocce di mana/altro ramp/pescate/rimozioni/wipe/tutor/counter riconosciuti da regex sul testo oracle; rocce = artefatti non creatura che producono mana) |
+| `js/rules.js` | Regole Commander (comandanti, partner/background, singleton, identità, bandite), statistiche, base di mana, mano di prova, sezione Token (`tokenGroups`, `tokenName`, `tokenImg`, `tokenSub`), `functionsOf()` (rocce di mana/altro ramp/pescate/rimozioni/wipe/tutor/counter riconosciuti da regex sul testo oracle; rocce = artefatti non creatura che producono mana) |
 | `js/deckio.js` | Import/export liste: Moxfield, Archidekt, MTGO, ManaBox (sezioni `[COMMANDER]`, `[CREATURE]`, `[MAYBEBOARD]`…) |
-| `js/store.js` | localStorage: mazzi (`cb.decks`), impostazioni, cache italiano (`cb.it`, `cb.itn`), cache EDHREC (`cb.edh2`: pagine già lette, chiave = slug, slug/tema o `avg:slug`), backup/ripristino JSON |
+| `js/store.js` | localStorage: mazzi (`cb.decks`), impostazioni, cache italiano (`cb.it`, `cb.itn`), cache EDHREC (`cb.edh2`: pagine già lette, chiave = slug, slug/tema o `avg:slug`), cache delle pedine (`cb.tok`: id Scryfall → carta ridotta, max `TOKEN_CACHE_MAX`), backup/ripristino JSON |
 | `js/app.js` | Interfaccia: home, testata del mazzo (`deckHeadHtml`, `dashHtml`), schede del mazzo (Mazzo, Cerca, Idee, Stats, Controlli), pannello Vista, scheda carta, mano di prova, menu |
 | `fonts/` | Inter (testo) e Cinzel (titoli), solo caratteri latini, con le licenze OFL; in cache nel service worker |
 
 ### Modello dati del mazzo
 
 `{ id, name, commanders: [carta], cards: [carta + qty, foil, catsManual?], maybe: [carta], createdAt, updatedAt, pricesAt }`
+
+La carta ha `tok` (id delle pedine) dalla v23: le carte salvate prima non ce l'hanno e `ensureTokens` lo scarica una volta sola.
 
 La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituisce le funzioni riconosciute in automatico. I mazzi salvati con versioni vecchie vanno sempre resi compatibili: `normalize()` in `store.js` aggiunge `maybe: []`.
 
@@ -66,6 +68,13 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 - **Contenuto della scheda carta:** EN/IT (immagine sempre della stampa del prezzo: italiana se quella stampa esiste in IT nitida, altrimenti inglese con nota; etichetta IT nelle stampe; nome, tipo e testo italiani sotto, presi da un'altra stampa IT se mancano), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork (vedi sotto), quantità, foil, comandante, forse, funzioni correggibili a mano.
 - **Cambia stampa** (v17, pagina dalla v18): per le carte del mazzo, di Forse e i comandanti, pulsante "🎨 Cambia stampa" sotto l'immagine che apre la pagina delle stampe dentro la scheda (`s.page = 'prints'`, `renderPrints`): "← Torna alla carta", ✕, filtro e griglia; il tasto indietro del telefono torna alla carta (`sheetBack` + un passo in più nella cronologia, la ✕ torna indietro di due), swipe tra le carte spento. Toccare una stampa la salva e si torna subito alla carta. La sezione "Stampe e artwork" in fondo alla scheda non c'è più (scelta di Rabbit): le carte di Cerca/Idee non mostrano le altre stampe. Toccare una stampa la salva nella carta del mazzo: immagine, set, prezzo normale e foil, link Cardmarket (restano quantità, foil e funzioni a mano); il prezzo è sempre quello della stampa scelta (molte Secret Lair/promo non hanno prezzo su Scryfall: "—"). Griglia con nome del set, codice, numero, anno, etichetta "✓ La tua"; filtro per testo (`filterPrints` in `rules.js`, tutte le parole richieste); vista "Per artwork" (`artGroups`, raggruppa per `illus` = `illustration_id` salvato da `slim()`): un riquadro per disegno con "N stampe · da €", toccandolo si scelgono le stampe di quel disegno. Il filtro ridisegna solo `#print-grid`, così la tastiera resta aperta.
 - **Swipe tra le carte** (lista del mazzo, Cerca anche globale, tutte le viste di Idee): swipe orizzontale su tutta la scheda o frecce ‹ › con contatore "3 / 99"; segue l'ordine di quello che si vede (con i doppioni della vista per funzione; i comandanti simili di Idee scorrono tra loro; nella vista Carte di Idee si resta nella categoria aperta, scelta confermata da Rabbit), si ferma alla prima/ultima. `openCard(carta, { nav: { items, i, get, total?, more? } })`: `get(item)` ritrova la carta (null = tolta, si salta), `more` scarica la pagina successiva di Cerca quando si arriva in fondo. Se togli una carta che sparisce dalla lista (mazzo, tagli) si passa alla successiva; in Cerca/Idee la carta resta aperta. Soglie in `config.js` (`SWIPE_MIN_PX`, `SWIPE_RATIO`). `cardSeq` evita che un caricamento finito dopo lo swipe (o dopo la chiusura) ridisegni la carta vecchia.
+- **Sezione Token** (v23, dal bozzetto in `bozzetti/pedine/`), in fondo alla scheda Mazzo dopo Forse:
+  - pedine create dalle carte del mazzo e dai comandanti (non da Forse), prese da `all_parts` di Scryfall (component `token`), raggruppate per `oracle_id`, dalla più creata; nomi sempre in inglese;
+  - sottogruppo "Segnalini di gioco": i `combo_piece` di tipo Card/Emblem/Dungeon (Monarca, Iniziativa, ogni dungeon separato, emblemi, Giorno/Notte, Benedizione della città, L'Anello, Energia, Velocità);
+  - stile diverso dalle carte: riquadri tratteggiati, carta intera inclinata a sinistra, nome in Cinzel, tipo e F/C, tondini con l'arte delle carte che la creano ("da Prosper, Ragavan +8"), etichetta "N carte" se più di una; nella vista Immagini griglia di pedine con ventaglio e "N carte";
+  - non conta nelle 100 né nel valore; si chiude come le altre sezioni (chiave `tokens` in `closed`); il filtro cerca anche nel nome della pedina e delle carte che la creano;
+  - toccando una pedina: scheda solo da guardare (`openToken`), con "Gira" per quelle a due facce, swipe tra le pedine e riquadro "Creato da" (toccando una carta si apre la sua scheda, con swipe tra le carte che la creano);
+  - dati: `ensureTokens` scarica in sottofondo (corsia bassa) `tok` per le carte salvate prima della v23 e le pedine che mancano in `cb.tok`, poi ridisegna solo `#tok-sec`; Aggiorna prezzi aggiorna anche `tok`; Cambia stampa tiene le pedine di prima se la nuova stampa non le ha (alcune promo/Secret Lair).
 - **Menu del mazzo:** mano di prova, rinomina, condividi (`navigator.share`), esporta, aggiorna prezzi, elimina.
 
 ## Storico
@@ -151,6 +160,8 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v20:** nuove sezioni, righe e vista Immagini della scheda Mazzo (dal bozzetto 4): vedi "Funzioni presenti". Righe e carte arrivano in cascata nell'entrata. Il bozzetto 1 della griglia non era salvato: fatta dalla descrizione. I sottotipi restano in inglese anche in modalità IT. Le art crop delle righe passano dalla cache immagini del service worker (max 400).
 
+- **v23:** sezione Token in fondo alla scheda Mazzo (vedi "Funzioni presenti"). Scelte di Rabbit: Monarca, Iniziativa e dungeon inclusi (dungeon separati), niente pedine delle carte in Forse, nomi in inglese, titolo "Token", stile diverso dalle righe del mazzo con la carta intera. Il sottogruppo approvato come "Monarca, Iniziativa e dungeon" si chiama "Segnalini di gioco" perché contiene anche emblemi e gli altri segnalini (da confermare con Rabbit).
+
 ## Nuovo aspetto della scheda Mazzo (v19–v21, completato)
 
 Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`); la cartella non fa parte dell'app. Regole di stile chieste da Rabbit, da rispettare anche nei lavori futuri: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni, nome nell'anteprima). Le altre parti dell'app (home, Cerca, Idee, Stats, Controlli) hanno ancora l'aspetto vecchio, a parte i caratteri: rifarle è un possibile lavoro futuro, con bozzetto.
@@ -161,7 +172,8 @@ Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispa
 
 - Vista "Pile" della lista (carte impilate per tipo, 2 colonne): rimandata da Rabbit, prima serve un bozzetto.
 
-- Contare come ramp le carte che creano Tesori (es. Ragavan, Ancient Copper Dragon): oggi `functionsOf` non le riconosce. Notato durante il bozzetto v22, da discutere.
+- Contare come ramp le carte che creano Tesori (es. Ragavan, Ancient Copper Dragon): oggi `functionsOf` non le riconosce. Notato durante il bozzetto v22, da discutere. Dalla v23 `tok` dice già quali carte creano Treasure.
+- Token: tornare alla pedina con il tasto indietro dopo aver aperto una carta da "Creato da" (oggi si chiude la scheda); testo della sola faccia mostrata per le pedine a due facce (oggi tutte e due, es. Undercity + Iniziativa).
 - Rendere toccabili (con scheda carta e swipe) le carte di Stats ("più care"), Controlli, mano di prova e anteprima di Completa su misura.
 - Stampa diversa per ogni copia (es. terre base con art diverse): richiede di cambiare il modello dati.
 - "Applica le mie stampe da una lista" (export ManaBox del mazzo vero → solo stampe e foil delle carte già nel mazzo); l'import oggi toglie `*F*` e non tiene il foil.

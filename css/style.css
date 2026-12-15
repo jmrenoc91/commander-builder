@@ -472,8 +472,8 @@ svg .f { fill: currentColor; stroke: none; }
 .intro:not(.in) .fgc { stroke-dashoffset: 106.8; }
 .intro .ring b { opacity: 0; transition: opacity .4s calc(var(--d) + 200ms); }
 .intro .tools { opacity: 0; transform: translateY(8px); transition: .5s cubic-bezier(.2,.8,.2,1) .5s; }
-.intro .crow, .intro .gcard { opacity: 0; translate: 0 8px; transition: opacity .5s cubic-bezier(.2,.8,.2,1) calc(var(--d) + 500ms), translate .5s cubic-bezier(.2,.8,.2,1) calc(var(--d) + 500ms); }
-.intro.in .crow, .intro.in .gcard { opacity: 1; translate: none; }
+.intro .crow, .intro .gcard, .intro .tkrow, .intro .tkcell { opacity: 0; translate: 0 8px; transition: opacity .5s cubic-bezier(.2,.8,.2,1) calc(var(--d) + 500ms), translate .5s cubic-bezier(.2,.8,.2,1) calc(var(--d) + 500ms); }
+.intro.in .crow, .intro.in .gcard, .intro.in .tkrow, .intro.in .tkcell { opacity: 1; translate: none; }
 .intro.in .hl, .intro.in .cardwrap > .card3d, .intro.in .tools { opacity: 1; transform: none; translate: none; scale: none; }
 .intro.in .cb em, .intro.in .ring b { opacity: 1; }
 .intro.in .card3d.second { opacity: 1; }
@@ -481,7 +481,7 @@ svg .f { fill: currentColor; stroke: none; }
 @media (prefers-reduced-motion: reduce) {
   .deckpage *, .deckpage *::before { transition: none !important; animation: none !important; }
   .intro .hl, .intro .cardwrap > .card3d, .intro .tools, .intro .cb em, .intro .ring b { opacity: 1 !important; transform: none !important; translate: none !important; scale: none !important; }
-  .intro .crow, .intro .gcard { opacity: 1 !important; translate: none !important; }
+  .intro .crow, .intro .gcard, .intro .tkrow, .intro .tkcell { opacity: 1 !important; translate: none !important; }
   .intro:not(.in) .stack { height: var(--h); }
   .intro:not(.in) .fgc { stroke-dashoffset: var(--p); }
 }
@@ -673,3 +673,35 @@ svg .f { fill: currentColor; stroke: none; }
 .sc-step b { min-width: 22px; text-align: center; font-weight: 600; }
 .sc-head .seg button.active { background: rgba(255,255,255,.14); box-shadow: none; }
 .sc-text i { color: var(--muted); }
+
+/* ---------- v23: sezione Token (pedine e segnalini di gioco) ---------- */
+/* stile diverso dalle carte del mazzo: riquadri tratteggiati con la carta intera accanto al nome */
+.lsec.closed > .tkbody { display: none; }
+.filtering .lsec.closed > .tkbody { display: block; }
+.tklist { display: flex; flex-direction: column; gap: 10px; }
+.tkrow { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px 10px 10px; text-align: left; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); border: 1px dashed rgba(255,255,255,.16); }
+.tkrow:active { background: rgba(255,255,255,.08); }
+.tkcard { flex: none; width: 74px; transform: rotate(-3deg); }
+.tkcard img, .tkcell .gimg img { display: block; width: 100%; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.5%; background: var(--surface-2); box-shadow: 0 6px 16px rgba(0,0,0,.6); }
+.tkinfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tknm { font-family: Cinzel, serif; font-size: 17px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 64px; }
+.tkty { font-size: 12.5px; color: #aab0bd; }
+.tkfrom { display: flex; align-items: center; gap: 7px; margin-top: 6px; min-width: 0; }
+.tkfan { display: flex; flex: none; padding-left: 8px; }
+.tkfan img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; margin-left: -8px; border: 1.5px solid #16181f; background: var(--surface-2); }
+.tkfl { font-size: 12px; color: #8f96a3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tkn { position: absolute; top: 10px; right: 12px; font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; color: #fff;
+  background: linear-gradient(135deg, var(--c1, var(--accent)), var(--c2, var(--accent))); }
+.tksub { font-family: Cinzel, serif; font-size: 13px; letter-spacing: .04em; color: #aab0bd; margin: 16px 4px 8px; }
+.tkcell { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+.tkfoot { display: flex; align-items: center; }
+.tkfoot .fan { padding-left: 9px; margin-right: 4px; }
+.tkfoot .fan img { width: 18px; margin-left: -9px; }
+/* scheda della pedina: carte del mazzo che la creano */
+.tkby { display: flex; flex-direction: column; margin-top: 6px; }
+.tkbyrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; text-align: left; border-top: 1px solid rgba(255,255,255,.07); }
+.tkbyrow:first-child { border-top: 0; }
+.tkbyrow img, .tkbyrow i { flex: none; width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
+.tkbyrow span:first-of-type { flex: 1; min-width: 0; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tkbyrow .mc .sym { width: 15px; height: 15px; }

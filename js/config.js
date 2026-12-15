@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '22',
+  APP_VERSION: '23',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -24,6 +24,8 @@ export const CONFIG = {
   COLLECTION_BATCH: 75,
   // Quante traduzioni italiane tenere in cache sul dispositivo
   IT_CACHE_MAX: 600,
+  // Quante pedine e segnalini (sezione Token) tenere in cache sul dispositivo
+  TOKEN_CACHE_MAX: 400,
 
   DECK_SIZE: 100,
   // Quante carte per categoria mostrare nei suggerimenti EDHREC (Scryfall ne dà 75 per richiesta)

@@ -402,3 +402,73 @@ export function rowActions(card, kind) {
   out.push('maybe', (card.qty || 1) > 1 ? 'minus' : 'remove');
   return out;
 }
+
+// ---------- sezione Token ----------
+// Pedine e segnalini creati dalle carte del mazzo (comandanti compresi, Forse esclusa).
+// Segnalini di gioco: Monarca, Iniziativa, dungeon, emblemi e simili (Scryfall li tipizza Card, Emblem o Dungeon).
+export const isGameToken = (t) => /^(Card|Emblem|Dungeon)\b/.test(t.type_line || '');
+const isInitiative = (t) => /The Initiative/.test(t.name);
+
+// Nome da mostrare (in inglese): l'Iniziativa è sul retro di Undercity, le altre carte a due facce mostrano la prima.
+export function tokenName(t) {
+  if (isInitiative(t)) return 'The Initiative';
+  if (t.name === 'Day // Night') return t.name;
+  return frontFace(t.name);
+}
+
+// Immagine: per l'Iniziativa la faccia con l'Iniziativa.
+export const tokenImg = (t) => (isInitiative(t) && t.img_back) || t.img || t.img_back;
+
+const GAME_LABEL = [
+  [(t) => t.name === 'The Monarch', 'Monarca'],
+  [isInitiative, 'Iniziativa · Undercity'],
+  [(t) => /^Dungeon/.test(t.type_line), 'Dungeon'],
+  [(t) => /^The Ring/.test(t.name), "L'Anello"],
+  [(t) => /^Emblem/.test(t.type_line), 'Emblema'],
+  [(t) => t.name === 'Day // Night', 'Giorno e notte'],
+  [(t) => t.name === "City's Blessing", 'Benedizione della città'],
+  [(t) => t.name === 'Energy Reserve', 'Energia'],
+  [(t) => /^Start Your Engines/.test(t.name), 'Velocità'],
+];
+
+// Riga sotto il nome: "2/2 · Creature — Zombie", "Artifact — Treasure", "Monarca"...
+export function tokenSub(t) {
+  if (isGameToken(t)) return (GAME_LABEL.find(([f]) => f(t)) || [null, frontFace(t.type_line)])[1];
+  if (t.name === 'Copy') return 'Copia di un permanente';
+  const type = frontFace(t.type_line).replace(/^Token\s*/, '').trim() || 'Token';
+  return t.pt ? `${t.pt} · ${type}` : type;
+}
+
+// Raggruppa per pedina (stesso oracle_id = stessa pedina anche se di set diversi).
+// getToken(id) → pedina in cache o null. Restituisce { tokens, game, missing } con gruppi { t, by: [carte] }:
+// tokens dal più creato, game nell'ordine Monarca, Iniziativa, dungeon, poi per nome; by con i comandanti prima.
+// missing: id non ancora in cache; unknown: carte salvate senza l'elenco delle pedine (versioni vecchie).
+export function tokenGroups(deck, getToken) {
+  const groups = new Map();
+  const missing = new Set();
+  const unknown = [];
+  const cards = [...deck.commanders.map((c) => ({ c, cmd: true })), ...deck.cards.map((c) => ({ c, cmd: false }))];
+  cards.forEach(({ c, cmd }) => {
+    if (!Array.isArray(c.tok)) { unknown.push(c); return; }
+    c.tok.forEach((id) => {
+      const t = getToken(id);
+      if (!t) { missing.add(id); return; }
+      const key = t.oracle_id || t.name;
+      const g = groups.get(key) || { t, by: [], cmd: new Set() };
+      if (!g.by.includes(c)) g.by.push(c);
+      if (cmd) g.cmd.add(c);
+      groups.set(key, g);
+    });
+  });
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const all = [...groups.values()].map((g) => {
+    const by = [...g.by].sort((a, b) => g.cmd.has(b) - g.cmd.has(a) || byName(a, b));
+    return { t: g.t, by };
+  });
+  const rank = (t) => (t.name === 'The Monarch' ? 0 : isInitiative(t) ? 1 : /^Dungeon/.test(t.type_line) ? 2 : 3);
+  const tokens = all.filter((g) => !isGameToken(g.t))
+    .sort((a, b) => b.by.length - a.by.length || tokenName(a.t).localeCompare(tokenName(b.t)));
+  const game = all.filter((g) => isGameToken(g.t))
+    .sort((a, b) => rank(a.t) - rank(b.t) || tokenName(a.t).localeCompare(tokenName(b.t)));
+  return { tokens, game, missing: [...missing], unknown };
+}

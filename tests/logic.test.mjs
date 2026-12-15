@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -615,4 +615,56 @@ test('rowActions: singleton, terre base, forse, comandante', () => {
   assert.deepEqual(rowActions(card({ name: 'Forest', type_line: 'Basic Land — Forest' }), 'card'), ['copy', 'maybe', 'remove']);
   assert.deepEqual(rowActions(card({ name: 'X' }), 'maybe'), ['deck', 'remove']);
   assert.deepEqual(rowActions(card({ name: 'X' }), 'cmd'), []);
+});
+
+// ---------- v23: sezione Token ----------
+test('slim: tok prende pedine e segnalini di gioco, non le altre carte collegate', () => {
+  const s = slim({
+    id: 'rag', name: 'Ragavan', type_line: 'Legendary Creature — Monkey Pirate', power: '2', toughness: '1', legalities: {},
+    all_parts: [
+      { id: 'rag', component: 'combo_piece', name: 'Ragavan', type_line: 'Legendary Creature — Monkey Pirate' },
+      { id: 'kari', component: 'combo_piece', name: 'Kari Zev', type_line: 'Legendary Creature — Human Pirate' },
+      { id: 'tre', component: 'token', name: 'Treasure', type_line: 'Token Artifact — Treasure' },
+      { id: 'mon', component: 'combo_piece', name: 'The Monarch', type_line: 'Card' },
+      { id: 'dun', component: 'combo_piece', name: 'Tomb of Annihilation', type_line: 'Dungeon' },
+      { id: 'emb', component: 'combo_piece', name: 'Elspeth Emblem', type_line: 'Emblem — Elspeth' },
+      { id: 'tre', component: 'token', name: 'Treasure', type_line: 'Token Artifact — Treasure' },
+    ],
+  });
+  assert.deepEqual(s.tok, ['tre', 'mon', 'dun', 'emb']);
+  assert.equal(s.pt, '2/1');
+  assert.deepEqual(slim({ id: 'x', name: 'X', legalities: {} }).tok, []);
+});
+
+test('tokenGroups: raggruppa per pedina, ordina, esclude Forse, segnala dati mancanti', () => {
+  const T = {
+    t1: { id: 't1', oracle_id: 'TRE', name: 'Treasure', type_line: 'Token Artifact — Treasure', img: 't1.jpg' },
+    t2: { id: 't2', oracle_id: 'TRE', name: 'Treasure', type_line: 'Token Artifact — Treasure', img: 't2.jpg' },
+    z: { id: 'z', oracle_id: 'ZOM', name: 'Zombie', type_line: 'Token Creature — Zombie', pt: '2/2' },
+    m: { id: 'm', oracle_id: 'MON', name: 'The Monarch', type_line: 'Card' },
+    d: { id: 'd', oracle_id: 'DUN', name: 'Lost Mine of Phandelver', type_line: 'Dungeon' },
+    i: { id: 'i', oracle_id: 'INI', name: 'Undercity // The Initiative', type_line: 'Dungeon — Undercity // Card', img: 'u.jpg', img_back: 'ini.jpg' },
+  };
+  const deck = {
+    commanders: [card({ name: 'Prosper', tok: ['t1'] })],
+    cards: [card({ name: 'Ragavan', tok: ['t2'] }), card({ name: 'Big Score', tok: ['t1'] }), card({ name: 'Grave Titan', tok: ['z'] }),
+      card({ name: 'Custodi Lich', tok: ['m'] }), card({ name: 'Acererak', tok: ['z', 'd'] }), card({ name: 'Caves Adventurer', tok: ['i'] }),
+      card({ name: 'Old', tok: undefined }), card({ name: 'Nuova', tok: ['x'] })],
+    maybe: [card({ name: 'Dockside', tok: ['t1'] })],
+  };
+  const r = tokenGroups(deck, (id) => T[id] || null);
+  assert.deepEqual(r.tokens.map((g) => [g.t.name, g.by.map((c) => c.name)]), [
+    ['Treasure', ['Prosper', 'Big Score', 'Ragavan']], // il comandante per primo, Forse esclusa
+    ['Zombie', ['Acererak', 'Grave Titan']],
+  ]);
+  assert.deepEqual(r.game.map((g) => tokenName(g.t)), ['The Monarch', 'The Initiative', 'Lost Mine of Phandelver']);
+  assert.deepEqual(r.missing, ['x']);
+  assert.deepEqual(r.unknown.map((c) => c.name), ['Old']);
+  assert.equal(tokenImg(T.i), 'ini.jpg');
+  assert.equal(tokenSub(T.z), '2/2 · Creature — Zombie');
+  assert.equal(tokenSub(T.t1), 'Artifact — Treasure');
+  assert.equal(tokenSub(T.i), 'Iniziativa · Undercity');
+  assert.equal(tokenSub({ name: 'Copy', type_line: 'Token' }), 'Copia di un permanente');
+  assert.equal(tokenSub({ name: 'Elspeth Emblem', type_line: 'Emblem — Elspeth' }), 'Emblema');
+  assert.equal(tokenSub({ name: 'The Ring // The Ring Tempts You', type_line: 'Emblem // Card' }), "L'Anello");
 });
