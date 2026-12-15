@@ -106,9 +106,21 @@ await pg.evaluate(async (DECK) => {
   // tipi
   const types = [...R.TYPE_ORDER, 'Other'].filter((t) => s.types[t]).map((t) => [R.TYPE_NAMES[t], s.types[t]]).sort((a, b) => b[1] - a[1]);
   const maxT = types[0][1];
+  // Tipi contro il mazzo medio EDHREC (lineetta bianca = media, etichetta = quante ne mancano o avanzano).
+  const api = await import('/js/api.js');
+  const E = await import('/js/edhrec.js');
+  let cmp = [];
+  try { cmp = E.typeComparison(deck, (await api.edhrecPage(deck.commanders.map((c) => c.name))).types); } catch { cmp = []; }
+  const rows = cmp.length ? cmp.filter((r) => R.TYPE_NAMES[r.type]).sort((a, b) => b.mine - a.mine)
+    : types.map(([l, n]) => ({ label: l, mine: n }));
+  const maxT2 = Math.max(...rows.flatMap((r) => [r.mine, r.avg || 0]), 1);
+  const tchip = (r) => { if (r.avg == null) return ''; const d = r.mine - r.avg; return Math.abs(d) <= 1 ? I.ok : d < 0 ? `−${-d}` : `+${d}`; };
   const tipi = `<div class="spanel">
-    <div class="sp-h"><span class="st">Tipi</span><span class="r">su ${s.total} carte</span></div>
-    <div class="tbars">${types.map(([l, n]) => `<div class="tb2"><span class="l">${l}</span><span class="t"><span class="f" style="width:${(n / maxT) * 100}%"></span></span><span class="v">${n}<small>${Math.round((n / s.total) * 100)}%</small></span></div>`).join('')}</div>
+    <div class="sp-h"><span class="st">Tipi</span><span class="r">${cmp.length ? 'contro la media EDHREC' : `su ${s.total} carte`}</span></div>
+    <div class="tbars">${rows.map((r) => `<div class="tb2 ${r.avg != null ? 'avg' : ''}"><span class="l">${r.label || R.TYPE_NAMES[r.type]}</span>
+      <span class="t"><span class="f" style="width:${(r.mine / maxT2) * 100}%"></span>${r.avg != null ? `<i class="tk" style="left:${(r.avg / maxT2) * 100}%"></i>` : ''}</span>
+      <span class="v">${r.mine}${r.avg != null ? `<small>/ ${r.avg}</small>` : ''}</span>${r.avg != null ? `<span class="sg">${tchip(r)}</span>` : ''}</div>`).join('')}</div>
+    ${cmp.length ? '<p class="snote">La lineetta bianca è la media dei mazzi EDHREC con questo comandante.</p>' : ''}
   </div>`;
 
   // colori: simboli nei costi contro fonti
@@ -132,10 +144,13 @@ await pg.waitForLoadState('networkidle'); await pg.waitForTimeout(900);
 const y = await pg.evaluate(() => document.querySelector('#tab').getBoundingClientRect().top + scrollY - 120);
 const H = await pg.evaluate(() => document.querySelector('#tab').scrollHeight);
 let n = 1;
-for (const [v, name] of [['fa', '5-funzioni-A'], ['fb3', '6-funzioni-B']]) {
-  await pg.evaluate((v) => { document.querySelector('#tab').classList.remove('fa', 'fb3'); document.querySelector('#tab').classList.add(v); }, v);
+for (const [v, name] of [['fc', '7-argento'], ['fd', '8-verde-acqua']]) {
+  await pg.evaluate((v) => { document.querySelector('#tab').classList.remove('fa', 'fb3', 'fc', 'fd'); document.querySelector('#tab').classList.add(v); }, v);
   await pg.evaluate((v) => scrollTo(0, v), y); await pg.waitForTimeout(500);
   await pg.screenshot({ path: `${dir}${name}${SFX}.png` });
+  const yt = await pg.evaluate(() => [...document.querySelectorAll('.spanel')].find((p) => p.textContent.includes('Tipi')).getBoundingClientRect().top + scrollY - 140);
+  await pg.evaluate((v) => scrollTo(0, v), yt); await pg.waitForTimeout(400);
+  await pg.screenshot({ path: `${dir}${name}-tipi${SFX}.png` });
 }
 for (let dy = 0; dy < H; dy += 700) {
   await pg.evaluate((v) => scrollTo(0, v), y + dy); await pg.waitForTimeout(500);
