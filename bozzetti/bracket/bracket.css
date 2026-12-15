@@ -1,0 +1,68 @@
+/* Bozzetto del riquadro Bracket in Controlli: argento come il resto, colori del mazzo per il bracket scelto. */
+.kbr .sp-h .r { font-size: 11.5px; }
+/* scala 1–5 */
+.bscale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 4px 0 12px; }
+.bcell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 2px 8px; border-radius: 12px;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); color: #8f96a6; }
+.bcell .bn { font-family: Cinzel, Georgia, serif; font-size: 21px; font-weight: 700; line-height: 1; color: #c7ccd6; }
+.bcell .bl { font-size: 9.5px; letter-spacing: .2px; white-space: nowrap; }
+.bcell.app { background: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.07)); border-color: rgba(255,255,255,.35); box-shadow: 0 0 16px var(--ag-glow); color: #e8ebf0; }
+.bcell.app .bn { color: #fff; }
+.bcell.mine { border: 1.5px solid transparent; background:
+  linear-gradient(#161a22, #161a22) padding-box, linear-gradient(135deg, var(--c1), var(--c2)) border-box; }
+.bcell.mine.app { background: linear-gradient(160deg, #3a3e47, #23262e) padding-box, linear-gradient(135deg, var(--c1), var(--c2)) border-box; }
+.bcell .bt { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
+.bcell.app .bt { background: var(--ag2); color: #15181e; }
+.bcell.mine .bt { background: linear-gradient(135deg, color-mix(in srgb, var(--c1) 80%, #000), color-mix(in srgb, var(--c2) 70%, #000)); color: #fff; border: 1px solid rgba(255,255,255,.25); }
+.bcell.app.mine .bt.b2 { top: auto; bottom: -8px; }
+/* verdetto */
+.bverd { display: flex; flex-direction: column; gap: 3px; padding: 2px 2px 12px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.bverd .bv1 { font-size: 15px; color: #fff; }
+.bverd .bv1 b { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 16px; }
+.bverd .bv2 { font-size: 12.5px; color: #aab0bd; line-height: 1.4; }
+.bverd .bv2 b { color: #e3e6ec; font-weight: 600; }
+.bmine { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 12px 2px; border-bottom: 1px solid rgba(255,255,255,.06); text-align: left; }
+.bmine .ktx b { font-weight: 600; }
+.bmine svg { width: 18px; height: 18px; fill: none; stroke: #8f96a6; stroke-width: 2; flex: none; }
+.bmine.none .ktx b { color: var(--silver); }
+/* righe dei criteri: pillola col bracket minimo a destra */
+.krule .bmin { margin-left: auto; flex: none; font-size: 11px; font-weight: 650; padding: 3px 8px; border-radius: 10px; background: var(--pill-bg); box-shadow: var(--pill-sh); color: #dfe3ea; }
+.krule.err .bmin { color: #ffc2c2; }
+.krule.info .kic { border: 1px solid rgba(255,255,255,.2); background: transparent; }
+.krule.info .kic svg { stroke: #aab0bd; }
+/* combo */
+.bcombos { margin: 2px 0 8px 38px; display: grid; gap: 6px; }
+.bcombo { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,.07); background: rgba(0,0,0,.18); }
+.bcombo .pcs { display: flex; flex: none; }
+.bcombo .pcs img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid #1b1f27; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.bcombo .pcs img + img { margin-left: -10px; }
+.bcombo .ctx { display: flex; flex-direction: column; min-width: 0; }
+.bcombo .ctx b { font-size: 13px; font-weight: 600; color: #fff; line-height: 1.3; }
+.bcombo .ctx span { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.bcombo.two { border-color: color-mix(in srgb, var(--err) 35%, transparent); }
+.bmore { margin: 0 0 8px 38px; font-size: 12.5px; color: var(--silver); }
+/* velocità */
+.bspeed { margin: 2px 0 6px 38px; }
+.bchart { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); align-items: end; gap: 5px; height: 84px; padding-top: 6px; }
+.bchart i { display: block; border-radius: 4px 4px 1px 1px; background: linear-gradient(180deg, #4b515d, #343944); height: var(--h); min-height: 2px; }
+.bchart i.hl { background: linear-gradient(180deg, var(--ag2), var(--ag1)); box-shadow: 0 0 10px var(--ag-glow); }
+.bchart .thr { position: absolute; left: 0; right: 0; bottom: var(--t); border-top: 1px dashed rgba(255,255,255,.45); }
+.bchart .thr span { position: absolute; left: 0; top: -15px; font-size: 10px; color: #aab0bd; }
+.bturns { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin-top: 4px; font-size: 10px; color: #7d8494; text-align: center; }
+.bturns .hl { color: #fff; font-weight: 700; }
+.bnote { font-size: 12.5px; color: #aab0bd; margin-top: 8px; line-height: 1.45; }
+.bnote b { color: #fff; font-weight: 650; }
+/* scelta del bracket */
+.bpick { display: grid; gap: 8px; padding-bottom: 8px; }
+.bopt { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; text-align: left; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); }
+.bopt .bn { flex: none; width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-family: Cinzel, Georgia, serif; font-size: 19px; font-weight: 700; background: rgba(255,255,255,.07); color: #dfe3ea; }
+.bopt .ktx b { font-size: 14.5px; }
+.bopt .ktx span { line-height: 1.4; }
+.bopt .ktx em { font-style: normal; color: #8f96a6; font-size: 11.5px; margin-top: 3px; }
+.bopt.sel { border: 1.5px solid transparent; background: linear-gradient(#1a1e26, #1a1e26) padding-box, linear-gradient(135deg, var(--c1), var(--c2)) border-box; }
+.bopt.sel .bn { background: linear-gradient(135deg, color-mix(in srgb, var(--c1) 75%, #000), color-mix(in srgb, var(--c2) 65%, #000)); color: #fff; }
+.bopt .tag { margin-left: auto; flex: none; font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; padding: 2px 7px; border-radius: 8px; background: var(--ag2); color: #15181e; }
+.sc-tag.gc { color: #fff; background: var(--pill-bg); box-shadow: var(--pill-sh); font-weight: 600; }
+.sc-tag.gc svg { width: 13px; height: 13px; fill: none; stroke: var(--ag2); stroke-width: 2; }

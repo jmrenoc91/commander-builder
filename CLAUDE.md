@@ -256,7 +256,7 @@ Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispa
 
 ## Idee non ancora fatte
 
-- **Bracket (prossimo lavoro):** vedi la sezione "Bracket: decisioni prese" qui sotto. Prossimo passo: bozzetto.
+- **Bracket (prossimo lavoro):** vedi la sezione "Bracket: decisioni prese" qui sopra. Bozzetto fatto in `bozzetti/bracket/` (`mock.mjs` + `bracket.css`, dati veri in `dati.json`: Krenko con bracket scelto 3, Etali senza, finestra di scelta, etichetta nella scheda carta), in attesa dell'approvazione di Rabbit.
 - Rifacimenti grafici nello stile nuovo, in quest'ordine: finestra di Completa su misura (ancora colori vecchi), poi finestre minori (mano di prova, menu ⋯ e del mazzo, import).
 - Possibile difetto da verificare: `renderList` chiama `listGestures` a ogni ridisegno nella stessa `#tab` (es. dopo una modifica dalla scheda carta), quindi i gesti si registrano più volte (la pressione lunga potrebbe aprire l'anteprima due volte). In Controlli è evitato con `data-gest`.
 - Cerca: pressione lunga sulle carte con l'anteprima (come Idee); togliere una ricerca recente.
