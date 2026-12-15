@@ -488,7 +488,7 @@ test('Completa su misura: esuberi e scambi', () => {
 });
 
 test('pickItalian: stampa nitida, tipo italiano preso da un\'altra stampa', () => {
-  const p = (o) => ({ type_line: 'Artifact', printed_type_line: null, hires: false, image_ok: true, ...o });
+  const p = (o) => ({ cn: '1', type_line: 'Artifact', printed_type_line: null, hires: false, image_ok: true, ...o });
   const list = [
     p({ set: 'eoc' }),
     p({ set: 'trc', hires: true }),
@@ -498,7 +498,9 @@ test('pickItalian: stampa nitida, tipo italiano preso da un\'altra stampa', () =
   const it = pickItalian(list);
   assert.equal(it.set, 'trc');
   assert.equal(it.printed_type_line, 'Artefatto');
-  assert.equal(it.itv, 3);
+  assert.equal(it.itv, 4);
+  assert.deepEqual(it.itHi.map((x) => x[0]), ['trc', 'soc']);
+  assert.deepEqual(it.itLow, ['eoc:1', 'old:1']);
   // tipo uguale a quello inglese (carte bifronte ridotte da slim) = mancante
   const dfc = pickItalian([p({ set: 'a', hires: true, printed_type_line: 'Artifact' }), p({ set: 'b', printed_type_line: 'Artefatto' })]);
   assert.equal(dfc.set, 'a');
