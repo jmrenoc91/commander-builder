@@ -615,7 +615,10 @@ function renderList(el, deck) {
     const card = list.find((c) => c.name === b.dataset.name);
     // Le carte nell'ordine in cui si vedono (con i doppioni della vista per funzione): servono allo swipe.
     const btns = [...el.querySelectorAll('[data-name]')];
-    if (card) openCard(card, { deck, nav: { names: btns.map((x) => x.dataset.name), i: btns.indexOf(b) } });
+    // Si ritrovano per nome nel mazzo: quelle tolte nel frattempo si saltano.
+    const get = (n) => deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n)
+      || deck.maybe.find((c) => c.name === n);
+    if (card) openCard(card, { deck, nav: { items: btns.map((x) => x.dataset.name), i: btns.indexOf(b), get } });
   };
 
   ensureItalianNames(deck);
@@ -741,7 +744,12 @@ function renderSearch(el, deck) {
       return;
     }
     const i = e.target.closest('[data-i]')?.dataset.i;
-    if (i != null) openCard(st.cards[+i], { deck, fromSearch: true });
+    // Swipe sui risultati; in fondo a quelli caricati si scarica la pagina successiva di Scryfall.
+    const more = {
+      can: () => st.hasMore && !st.loading,
+      load: async () => { st.page += 1; await run(true); if (st.error) throw new Error(st.error); return st.cards; },
+    };
+    if (i != null) openCard(st.cards[+i], { deck, fromSearch: true, nav: { items: st.cards, i: +i, get: (c) => c, total: st.total, more } });
   };
 
   const query = canRun(st, deck) ? buildQuery(st, deck) : null;
@@ -794,30 +802,44 @@ function openCard(card, ctx = {}) {
     s.itLoading = false;
   };
 
-  // Swipe tra le carte della lista: si saltano quelle tolte dal mazzo nel frattempo.
-  const findCard = (n) => deck && (deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n)
-    || deck.maybe.find((c) => c.name === n));
+  // Swipe tra le carte della lista da cui si è aperta la scheda.
+  // nav = { items, i, get(item) → carta o null (null = tolta nel frattempo, si salta), total?, more?() }
+  // more: carica altri elementi quando si arriva in fondo (risultati di Cerca), e restituisce la lista allungata.
   const target = (dir) => {
     if (!nav) return -1;
-    for (let j = nav.i + dir; j >= 0 && j < nav.names.length; j += dir) if (findCard(nav.names[j])) return j;
+    for (let j = nav.i + dir; j >= 0 && j < nav.items.length; j += dir) if (nav.get(nav.items[j])) return j;
     return -1;
   };
-  const goTo = (dir) => {
-    const j = target(dir);
-    if (j < 0) return false;
-    openCard(findCard(nav.names[j]), { ...ctx, nav: { ...nav, i: j }, slide: dir });
-    return true;
+  const canGo = (dir) => target(dir) >= 0 || (dir > 0 && !!nav?.more?.can());
+  let moving = false;
+  const goTo = async (dir) => {
+    if (moving) return;
+    let j = target(dir);
+    if (j < 0 && dir > 0 && nav?.more?.can()) {
+      moving = true;
+      toast('Carico altri risultati…');
+      const items = await nav.more.load().catch(() => null);
+      moving = false;
+      if (seq !== cardSeq || !sheetOpen) return;
+      if (!items) { toast('Non riesco a caricare altri risultati'); render(); return; }
+      nav.items = items;
+      j = target(dir);
+    }
+    if (j < 0) { render(); return; }
+    openCard(nav.get(nav.items[j]), { ...ctx, nav: { ...nav, i: j }, slide: dir });
   };
-  // Dopo aver tolto la carta: si passa alla successiva (o alla precedente se era l'ultima), altrimenti si chiude.
+  // Dopo aver tolto la carta: se è sparita dalla lista (mazzo, tagli) si passa alla successiva,
+  // o alla precedente se era l'ultima; se c'è ancora (Cerca, Idee) resta aperta; altrimenti si chiude.
   const leave = () => {
     refreshDeck(deck);
-    if (nav && !findCard(card.name)) {
-      const before = nav.names.slice(0, nav.i).filter((n) => n === card.name).length;
-      const names = nav.names.filter((n) => n !== card.name);
+    if (nav) {
+      if (nav.get(nav.items[nav.i])) { render(); return; }
+      const before = nav.items.slice(0, nav.i).filter((x) => !nav.get(x)).length;
+      const items = nav.items.filter((x) => nav.get(x));
       let i = nav.i - before; // ora punta alla carta che seguiva quella tolta
       let dir = 1;
-      if (i >= names.length) { i = names.length - 1; dir = -1; }
-      if (i >= 0 && findCard(names[i])) { openCard(findCard(names[i]), { ...ctx, nav: { names, i }, slide: dir }); return; }
+      if (i >= items.length) { i = items.length - 1; dir = -1; }
+      if (i >= 0) { openCard(nav.get(items[i]), { ...ctx, nav: { ...nav, items, i }, slide: dir }); return; }
     }
     closeSheet();
   };
@@ -878,10 +900,10 @@ function openCard(card, ctx = {}) {
           <button data-a="en" class="${lang() !== 'it' ? 'active' : ''}">EN</button>
           <button data-a="it" class="${lang() === 'it' ? 'active' : ''}">IT</button>
         </div>
-        ${nav && nav.names.length > 1 ? `<div class="card-nav">
-          <button class="icon-btn" data-a="prev" ${target(-1) < 0 ? 'disabled' : ''} aria-label="Carta precedente">‹</button>
-          <span class="muted small">${nav.i + 1} / ${nav.names.length}</span>
-          <button class="icon-btn" data-a="next" ${target(1) < 0 ? 'disabled' : ''} aria-label="Carta successiva">›</button>
+        ${nav && Math.max(nav.items.length, nav.total || 0) > 1 ? `<div class="card-nav">
+          <button class="icon-btn" data-a="prev" ${canGo(-1) ? '' : 'disabled'} aria-label="Carta precedente">‹</button>
+          <span class="muted small">${nav.i + 1} / ${Math.max(nav.items.length, nav.total || 0)}</span>
+          <button class="icon-btn" data-a="next" ${canGo(1) ? '' : 'disabled'} aria-label="Carta successiva">›</button>
         </div>` : ''}
         <button class="icon-btn" data-close>✕</button>
       </div>
@@ -912,7 +934,7 @@ function openCard(card, ctx = {}) {
 
     body.onclick = onAction;
     body.onchange = onAction;
-    if (nav) sheetSwipe = { can: (dir) => target(dir) >= 0, go: goTo };
+    if (nav) sheetSwipe = { can: canGo, go: goTo };
     // Dopo uno swipe la carta nuova entra dal lato giusto.
     if (!keep && ctx.slide) {
       body.style.transition = 'none';
@@ -1458,10 +1480,17 @@ function renderIdeas(el, deck) {
       if (card && addCard(deck, card)) { updateDeckHeader(deck); draw(); }
       return;
     }
-    const cut = e.target.closest('[data-cut]')?.dataset.cut;
-    if (cut) { const c = deck.cards.find((x) => x.name === cut); if (c) openCard(c, { deck, fromSearch: true }); return; }
-    const n = e.target.closest('[data-n]')?.dataset.n;
-    if (n) { const c = findCard(n); if (c) openCard(c, { deck, fromSearch: true }); }
+    // Swipe nell'ordine in cui le carte si vedono nella pagina; i comandanti simili scorrono tra loro.
+    // Le carte dei tagli sono del mazzo: se le togli, lo swipe le salta.
+    const b = e.target.closest('[data-cut], [data-n]');
+    if (!b) return;
+    const strip = b.closest('.strip');
+    const btns = [...(strip || el).querySelectorAll('[data-cut], [data-n]')].filter((x) => strip || !x.closest('.strip'));
+    const items = btns.map((x) => (x.dataset.cut != null ? { cut: x.dataset.cut } : { n: x.dataset.n }));
+    const get = (x) => (x.cut != null ? deck.cards.find((c) => c.name === x.cut) : findCard(x.n));
+    const i = btns.indexOf(b);
+    const c = get(items[i]);
+    if (c) openCard(c, { deck, fromSearch: true, nav: { items, i, get } });
   };
   el.onchange = (e) => {
     if (e.target.closest('[data-a="hide"]')) { st.hideOwned = e.target.checked; draw(); return; }

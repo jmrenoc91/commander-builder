@@ -56,7 +56,7 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - passo 2: anteprima con tabella Ora/Agg./Dopo/Obiettivo, Escono, Possibili scambi (tua carta meno giocata contro una della stessa funzione con almeno `FILL_SWAP_GAP` punti in più, solo suggerimento), Entrano per motivo;
   - candidate: le prime `FILL_POOL` carte della pagina EDHREC più il mazzo medio; obiettivi tenuti finché la scheda Idee è aperta.
 - **Scheda carta:** EN/IT (immagine sempre della stampa del prezzo: italiana se quella stampa esiste in IT nitida, altrimenti inglese con nota; etichetta IT nelle stampe; nome, tipo e testo italiani sotto, presi da un'altra stampa IT se mancano), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
-- **Swipe tra le carte** (solo aprendo una carta dalla lista del mazzo): swipe orizzontale su tutta la scheda o frecce ‹ › con contatore "3 / 99"; segue l'ordine della lista visibile (con i doppioni della vista per funzione), si ferma alla prima/ultima. Se togli l'ultima copia o togli da Forse si passa alla carta successiva. Soglie in `config.js` (`SWIPE_MIN_PX`, `SWIPE_RATIO`). `cardSeq` evita che un caricamento finito dopo lo swipe (o dopo la chiusura) ridisegni la carta vecchia.
+- **Swipe tra le carte** (lista del mazzo, Cerca anche globale, tutte le viste di Idee): swipe orizzontale su tutta la scheda o frecce ‹ › con contatore "3 / 99"; segue l'ordine di quello che si vede (con i doppioni della vista per funzione; i comandanti simili di Idee scorrono tra loro), si ferma alla prima/ultima. `openCard(carta, { nav: { items, i, get, total?, more? } })`: `get(item)` ritrova la carta (null = tolta, si salta), `more` scarica la pagina successiva di Cerca quando si arriva in fondo. Se togli una carta che sparisce dalla lista (mazzo, tagli) si passa alla successiva; in Cerca/Idee la carta resta aperta. Soglie in `config.js` (`SWIPE_MIN_PX`, `SWIPE_RATIO`). `cardSeq` evita che un caricamento finito dopo lo swipe (o dopo la chiusura) ridisegni la carta vecchia.
 - **Menu del mazzo:** mano di prova, rinomina, condividi (`navigator.share`), esporta, aggiorna prezzi, elimina.
 
 ## Storico
@@ -120,10 +120,11 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v15:** swipe avanti/indietro nella scheda carta aperta dalla lista del mazzo, frecce e contatore nell'intestazione; togliendo una carta si passa alla successiva invece di chiudere. Corretto anche un difetto: in IT, chiudendo la scheda prima che arrivasse la traduzione, la scheda si riapriva.
 
+- **v16:** swipe anche in Cerca (in fondo ai risultati caricati scarica la pagina successiva; il contatore usa il totale Scryfall) e in Idee (Carte, Consigli, Mazzo medio, comandanti simili).
+
 ## Idee non ancora fatte
 
-- Swipe anche dai risultati di Cerca e dalle Idee.
-
+- Rendere toccabili (con scheda carta e swipe) le carte di Stats ("più care"), Controlli, mano di prova e anteprima di Completa su misura.
 - Collezione/binder: carte possedute e mancanti per ogni mazzo.
 - Combo da EDHREC (`/pages/combos/<slug>.json`).
 - Mazzo medio raggruppato per tipo, con "ne hai X su Y" per tipo.
