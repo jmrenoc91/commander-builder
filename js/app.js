@@ -727,6 +727,58 @@ function renderGlobalSearch() {
   renderSearch($('#tab'), null);
 }
 
+// ---------- carta inglese col testo italiano sopra ----------
+// Solo carte a una faccia con la cornice normale: planeswalker, saghe, classi, battaglie,
+// avventure e carte divise hanno le zone di testo altrove.
+const overlayable = (c) => !c.img_back && !c.name.includes(' // ') && !/Planeswalker|Saga|Class|Battle/.test(c.type_line);
+
+// Testo delle regole: simboli veri, testo di richiamo tra parentesi in corsivo.
+const overText = (t) => textHtml(t).replace(/\(([^)]*)\)/g, '<i>($1)</i>');
+
+function overlayHtml(std, name, type, text) {
+  return `
+    <div class="card-img over">
+      <img src="${esc(std.img)}" alt="${esc(name)}" crossorigin="anonymous">
+      <div class="ov ov-name"><span class="ov-n">${esc(name)}</span><span class="ov-c">${manaHtml(std.mana_cost)}</span></div>
+      <div class="ov ov-type">${esc(type)}</div>
+      <div class="ov ov-text${/Creature|Vehicle/.test(std.type_line) ? ' pt' : ''}"><div>${overText(text)}</div></div>
+    </div>`;
+}
+
+// Colora i riquadri come la carta (pixel presi dall'immagine) e rimpicciolisce il testo finché ci sta.
+function fitOverlay(root) {
+  const box = $('.card-img.over', root);
+  if (!box) return;
+  const img = $('img', box);
+  const paint = () => {
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+      const g = cv.getContext('2d');
+      g.drawImage(img, 0, 0);
+      // Su una riga della zona prende il pixel più chiaro: è lo sfondo, non le lettere scure.
+      const at = (x0, x1, y) => {
+        let best = [233, 228, 220], lum = -1;
+        for (let x = x0; x <= x1; x += 0.02) {
+          const d = g.getImageData(Math.round(x * cv.width), Math.round(y * cv.height), 1, 1).data;
+          const l = d[0] + d[1] + d[2];
+          if (l > lum) { lum = l; best = d; }
+        }
+        return `rgb(${best[0]},${best[1]},${best[2]})`;
+      };
+      $('.ov-name', box).style.background = at(0.1, 0.8, 0.075);
+      $('.ov-type', box).style.background = at(0.1, 0.8, 0.592);
+      $('.ov-text', box).style.background = at(0.1, 0.9, 0.66);
+    } catch { /* immagine senza CORS: restano i colori di base */ }
+  };
+  if (img.complete && img.naturalWidth) paint(); else img.addEventListener('load', paint, { once: true });
+  const t = $('.ov-text', box);
+  const inner = t.firstElementChild;
+  let size = 4.6;
+  inner.style.fontSize = size + 'cqw';
+  while (inner.scrollHeight > t.clientHeight && size > 2.4) { size -= 0.2; inner.style.fontSize = size + 'cqw'; }
+}
+
 // ---------- scheda carta ----------
 function openCard(card, ctx = {}) {
   const { deck } = ctx;
@@ -740,12 +792,17 @@ function openCard(card, ctx = {}) {
   const loadItalian = async () => {
     const cached = store.getItalian(card.oracle_id);
     // Le voci salvate da versioni precedenti (senza immagine nitida o tipo italiano recuperato) si riscaricano.
-    if (cached !== undefined && (cached === null || cached.itv === api.ITALIAN_V)) { s.it = cached; return; }
+    if (cached !== undefined && (cached === null || cached.itv === api.ITALIAN_V)) {
+      s.it = cached;
+      if (cached && !(cached.image_ok && cached.hires) && overlayable(card)) { s.itLoading = true; render(); s.std = await api.standardPrint(card.oracle_id); s.itLoading = false; }
+      return;
+    }
     s.itLoading = true; render();
     try {
       const it = await api.italian(card.oracle_id);
       store.setItalian(card.oracle_id, it);
       s.it = it;
+      if (it && !(it.image_ok && it.hires) && overlayable(card)) s.std = await api.standardPrint(card.oracle_id);
     } catch { s.it = undefined; toast('Traduzione non disponibile ora'); }
     s.itLoading = false;
   };
@@ -764,6 +821,8 @@ function openCard(card, ctx = {}) {
     const img = useIt && s.it.image_ok && s.it.hires ? (s.face && s.it.img_back) || s.it.img : (s.face && sh.img_back) || sh.img;
     const entry = inDeck();
     const legal = sh.legal === 'legal';
+    // Immagine inglese nitida col testo italiano disegnato sopra (solo cornice standard).
+    const over = itBlurry && s.std && sh.name === s.std.name;
 
     let actions = '';
     if (deck) {
@@ -802,12 +861,12 @@ function openCard(card, ctx = {}) {
         </div>
         <button class="icon-btn" data-close>✕</button>
       </div>
-      <div class="card-img">
+      ${over ? overlayHtml(s.std, name, type, text) : `<div class="card-img">
         <img src="${esc(img)}" alt="${esc(name)}">
         ${sh.img_back ? '<button class="flip" data-a="flip">⟲ Gira</button>' : ''}
-      </div>
+      </div>`}
       ${lang() === 'it' && s.itLoading ? '<p class="muted small center">Cerco la versione italiana…</p>' : ''}
-      ${itBlurry ? '<p class="muted small center">Immagine in inglese: la scansione italiana è sfocata.</p>' : ''}
+      ${itBlurry && !over ? '<p class="muted small center">Immagine in inglese: la scansione italiana è sfocata.</p>' : ''}
       ${lang() === 'it' && s.it === null ? '<p class="note">Questa carta non è mai stata stampata in italiano: la vedi in inglese.</p>' : ''}
       <div class="card-text">
         <div class="row space"><h2>${esc(name)}</h2><span class="cost">${manaHtml(sh.mana_cost)}</span></div>
@@ -829,6 +888,7 @@ function openCard(card, ctx = {}) {
 
     body.onclick = onAction;
     body.onchange = onAction;
+    if (over) fitOverlay(body);
   };
 
   // Categorie della carta nel mazzo: tocco per aggiungere/togliere, da quel momento valgono le mie.

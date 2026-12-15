@@ -168,7 +168,19 @@ h1, h2, h3 { margin: 0; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0 8px; }
 
 .card-img { position: relative; max-width: 320px; margin: 0 auto; }
-.card-img img { width: 100%; border-radius: 14px; display: block; aspect-ratio: 488 / 680; background: var(--surface-2); }
+.card-img > img { width: 100%; border-radius: 14px; display: block; aspect-ratio: 488 / 680; background: var(--surface-2); }
+/* Carta inglese col testo italiano sopra: posizioni in % della cornice moderna (488×680). */
+.card-img.over { container-type: inline-size; color: #111; }
+.ov { position: absolute; display: flex; align-items: center; background: #e9e4dc; font-family: Georgia, 'Times New Roman', serif; }
+.ov-name { left: 6.4%; top: 5.3%; width: 87.2%; height: 4.6%; padding: 0 1.6%; border-radius: 1.5cqw; justify-content: space-between; font-weight: 700; font-size: 4.6cqw; }
+.ov-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-c { white-space: nowrap; }
+.ov-name .sym { width: 4.4cqw; height: 4.4cqw; vertical-align: -0.6cqw; margin: 0 0.2cqw; }
+.ov-type { left: 6.4%; top: 57.2%; width: 78%; height: 4.3%; padding: 0 1.6%; border-radius: 1cqw; font-weight: 700; font-size: 4cqw; white-space: nowrap; overflow: hidden; }
+.ov-text { left: 7.6%; top: 63.4%; width: 84.8%; height: 25.6%; padding: 1.4% 2%; align-items: center; }
+.ov-text.pt { height: 24.4%; }
+.ov-text > div { width: 100%; line-height: 1.22; max-height: 100%; }
+.ov-text .sym { width: 1em; height: 1em; vertical-align: -0.12em; margin: 0 0.05em; }
 .flip { position: absolute; right: 8px; top: 40%; background: rgba(0,0,0,.75); color: #fff; padding: 8px 12px; border-radius: 18px; font-size: 13px; font-weight: 600; }
 .card-text { margin-top: 14px; }
 .card-text h2 { font-size: 19px; }

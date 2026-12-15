@@ -161,6 +161,14 @@ export async function italian(oracleId) {
   return pickItalian(list);
 }
 
+// Stampa inglese nitida con la cornice moderna standard (zone di testo sempre nello stesso punto),
+// su cui disegnare il testo italiano. null se non esiste.
+export async function standardPrint(oracleId) {
+  const q = `oracleid:${oracleId} lang:en frame:2015 border:black is:hires -is:showcase -is:extendedart -is:fullart -is:borderless -is:etched -frame:inverted -frame:colorshifted game:paper`;
+  const list = await searchAll(q, { unique: 'prints', order: 'released', dir: 'desc' }).catch(() => []);
+  return list[0] || null;
+}
+
 // Nomi italiani di molte carte insieme: { oracle_id: nome italiano | null }.
 // Le query sono a gruppi, così 100 carte costano poche richieste.
 export async function italianNames(oracleIds, groupSize = 15) {
