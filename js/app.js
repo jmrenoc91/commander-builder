@@ -7,7 +7,7 @@ import {
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
   filterPrints, artGroups, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
   tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo,
-  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith,
+  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import {
@@ -2356,6 +2356,8 @@ function statsColorsHtml(deck) {
 const ideasState = new Map();
 // Vista da aprire alla prossima visita della scheda Idee (es. dal link in Stats).
 let nextIdeasView = null;
+// Arrivati da Controlli con "Completa su misura": Idee › Mazzo medio e la finestra si apre da sola.
+let nextIdeasFill = false;
 // Carte Scryfall già scaricate per i nomi che arrivano da EDHREC (nome completo e fronte).
 const edhCards = new Map();
 
@@ -2474,6 +2476,7 @@ function renderIdeas(el, deck) {
     ideasState.set(deck.id, st);
   }
   if (nextIdeasView) { st.view = nextIdeasView; nextIdeasView = null; }
+  if (nextIdeasFill) { st.view = 'avg'; st.autoFill = true; nextIdeasFill = false; }
   // Il mazzo può essere ridisegnato mentre EDHREC risponde (es. aggiornamento prezzi):
   // si disegna sempre nella scheda attuale, non in quella che c'era all'inizio del caricamento.
   st.el = el;
@@ -2836,6 +2839,7 @@ function renderIdeas(el, deck) {
     // i suoi dati potrebbero mancare ancora: li carico subito invece di restare su "Carico…".
     if (!st.error && isHere() && missingData()) { ensure(); return; }
     draw();
+    if (st.autoFill && st.avg && isHere()) { st.autoFill = false; openFill(); }
   };
 
   // true se alla vista attuale mancano ancora i dati da EDHREC/Scryfall.
@@ -3212,25 +3216,109 @@ function playtest(deck) {
   render();
 }
 
-// ---------- controlli ----------
+// ---------- controlli (v33, dal bozzetto in bozzetti/controlli/) ----------
+// Esito in alto, regole del formato (prima i problemi, con le carte coinvolte come righe del Mazzo
+// e i pulsanti per sistemare), consigli non obbligatori. I bracket arriveranno qui.
+const CK = {
+  ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  err: '<svg viewBox="0 0 24 24"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>',
+  warn: '<svg viewBox="0 0 24 24"><path d="M12 6.5v7M12 17.2v.3"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+  alert: '<svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M12 8v5M12 16.2v.3"/></svg>',
+  wand: '<svg viewBox="0 0 24 24"><path d="M5 19L15 9M14 5v2M19 10h-2M17.5 6.5l-1.4 1.4"/></svg>',
+};
+
+// Riga di una carta come nel Mazzo (swipe per Forse/Togli, pressione lunga per l'anteprima).
+function checkRow(c, kind) {
+  return `<div class="rwrap">${actsHtml(c, kind)}<button class="crow" data-name="${esc(c.name)}" data-kind="${kind}">
+    ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}
+    <i class="edge" style="background:${edgeColor(c)}"></i>
+    <span class="mid">
+      <span class="nm">${kind === 'card' && c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span>
+      <span class="sub">${esc(c.legal !== 'legal' ? `${{ banned: 'Bandita', not_legal: 'Non legale', restricted: 'Ristretta' }[c.legal] || c.legal} · ${subtypeOf(c)}` : subtypeOf(c))}</span>
+    </span>
+    <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span><span class="pr">${c.foil ? '<span class="foil">F</span>' : ''}${euro(cardPrice(c) || null)}</span></span>
+  </button></div>`;
+}
+
 function renderChecks(el, deck) {
-  const icon = { ok: '✓', warn: '!', error: '✕' };
-  const list = validate(deck);
-  // Avvisi sulle funzioni solo a mazzo quasi completo e con le categorie già note.
-  const fc = functionCounts(deck, catsOf);
-  if (deckCount(deck) >= 90) {
-    fc.categories.filter((c) => c.status === 'low').forEach((c) => list.push({
-      level: 'warn', msg: `${c.label}: ${c.count}, di solito se ne giocano ${c.range[0]}-${c.range[1]}.`,
-    }));
-  }
-  el.innerHTML = `<div class="checks">${list.map((c) => `
-    <div class="check-item ${c.level}">
-      <span class="ic">${icon[c.level]}</span>
-      <div>
-        <div>${esc(c.msg)}</div>
-        ${c.cards?.length ? `<details><summary>Mostra carte (${c.cards.length})</summary><ul>${c.cards.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
-      </div>
-    </div>`).join('')}</div>`;
+  const { rules, tips, low } = checkReport(deck, catsOf);
+  const errs = rules.filter((r) => !r.ok);
+  const okN = rules.length - errs.length;
+  const nTips = tips.length + (low.length ? 1 : 0);
+  const tipTxt = nTips ? ` · <b>${nTips}</b> ${nTips === 1 ? 'consiglio' : 'consigli'}` : '';
+  const hero = errs.length
+    ? `<div class="spanel khero bad"><span class="kbig">${CK.alert}</span><div><div class="kt">${errs.length === 1 ? 'Un problema' : `${errs.length} problemi`} da sistemare</div>
+        <div class="ks"><b>${okN}</b> ${okN === 1 ? 'regola rispettata' : 'regole rispettate'}${tipTxt}</div></div></div>`
+    : `<div class="spanel khero"><span class="kbig">${CK.shield}</span><div><div class="kt">Pronto da giocare</div>
+        <div class="ks">Tutte le <b>${rules.length}</b> regole rispettate${tipTxt}</div></div></div>`;
+  const FIX = {
+    fill: [CK.wand, 'Completa su misura'],
+    offMaybe: [ICON.bookmark, (r) => (r.cards.length === 1 ? 'Sposta in Forse' : 'Sposta tutte in Forse')],
+  };
+  const rule = (r) => {
+    const f = r.fix && FIX[r.fix];
+    return `<div class="krule ${r.ok ? 'ok' : 'err'}"><span class="kic">${r.ok ? CK.ok : CK.err}</span>
+        <div class="ktx"><b>${esc(r.title)}</b><span>${esc(r.detail)}</span></div></div>
+      ${r.cards?.length ? `<div class="kcards" data-rule="${r.key}">${r.cards.map((x) => checkRow(x.card, x.kind)).join('')}</div>` : ''}
+      ${f ? `<div class="kfixes"><button class="kfix" data-fix="${r.fix}">${f[0]}<span>${typeof f[1] === 'function' ? f[1](r) : f[1]}</span></button></div>` : ''}`;
+  };
+  const tip = (t) => `<div class="krule warn"><span class="kic">${CK.warn}</span><div class="ktx"><b>${esc(t.title)}</b><span>${esc(t.detail)}</span></div></div>`;
+  el.innerHTML = `<div class="kchecks">${hero}
+    <div class="spanel">
+      <div class="sp-h"><span class="st">Regole del formato</span><span class="r"><b>${okN} su ${rules.length}</b> rispettate</span></div>
+      <div class="krules">${rules.map(rule).join('')}</div>
+    </div>
+    ${nTips ? `<div class="spanel">
+      <div class="sp-h"><span class="st">Consigli</span><span class="r">non obbligatori</span></div>
+      ${tips.length ? `<div class="krules">${tips.map(tip).join('')}</div>` : ''}
+      ${low.length ? `<button class="fmore"><span>Da rinforzare: <b>${esc(low.join(', '))}</b></span>${ICON.fwd}</button>` : ''}
+    </div>` : ''}
+  </div>`;
+
+  // Scheda della carta toccata, con lo swipe tra le carte dello stesso problema.
+  const get = (n) => deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n);
+  const openFromRow = (b, page) => {
+    const names = [...b.closest('.kcards').querySelectorAll('.crow')].map((x) => x.dataset.name);
+    const card = get(b.dataset.name);
+    if (card) openCard(card, { deck, page, nav: { items: names, i: Math.max(0, names.indexOf(b.dataset.name)), get } });
+  };
+  el.onclick = (e) => {
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      const row = act.closest('.rwrap').querySelector('[data-name]');
+      quickAction(deck, row.dataset.kind, row.dataset.name, act.dataset.act);
+      return;
+    }
+    const fix = e.target.closest('[data-fix]')?.dataset.fix;
+    if (fix === 'fill') { nextIdeasFill = true; location.hash = `#/deck/${deck.id}/ideas`; return; }
+    if (fix === 'offMaybe') {
+      // Tutte le carte fuori identità in Forse, con Annulla.
+      const names = [...el.querySelectorAll('[data-rule="identity"] .crow')].map((x) => x.dataset.name);
+      const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
+      names.forEach((n) => {
+        const c = deck.cards.find((x) => x.name === n);
+        if (!c) return;
+        deck.cards = deck.cards.filter((x) => x.name !== n);
+        if (!deck.maybe.some((x) => x.name === n)) deck.maybe.push({ ...c, qty: 1 });
+      });
+      store.touch(deck);
+      toast(names.length === 1 ? `In forse: ${frontFace(names[0])}` : `${names.length} carte in Forse`, { label: 'Annulla', fn: () => {
+        const old = JSON.parse(snap);
+        deck.cards = old.cards;
+        deck.maybe = old.maybe;
+        store.touch(deck);
+        if (location.hash.includes(deck.id)) refreshDeck(deck);
+      } });
+      refreshDeck(deck);
+      return;
+    }
+    if (e.target.closest('.fmore')) { nextIdeasView = 'smart'; location.hash = `#/deck/${deck.id}/ideas`; return; }
+    const b = e.target.closest('.crow');
+    if (b) openFromRow(b);
+  };
+  // Ridisegnando nella stessa scheda (es. dopo una modifica dalla scheda carta) i gesti restano quelli di prima.
+  if (!el.dataset.gest) { el.dataset.gest = '1'; listGestures(el, deck, openFromRow); }
 }
 
 // ---------- avvio ----------

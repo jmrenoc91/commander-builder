@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -102,7 +102,7 @@ test('validazione trova gli errori', () => {
   const msgs = validate(deck).filter((r) => r.level === 'error').map((r) => r.msg).join(' | ');
   assert.match(msgs, /6 carte su 100/);
   assert.match(msgs, /identità di colore/);
-  assert.match(msgs, /non legali/);
+  assert.match(msgs, /1 carta non legale/);
   assert.match(msgs, /Copie multiple/);
   const dup = validate(deck).find((r) => r.msg.startsWith('Copie'));
   assert.deepEqual(dup.cards.sort(), ['Krenko ×2', 'Lightning Bolt ×2']);
@@ -745,4 +745,32 @@ test('cerca: query, ricerche recenti, mazzi che contengono la carta', () => {
   assert.deepEqual(pushRecent(['a'], '  ', 3), ['a']);
   const other = { commanders: [{ name: 'Sol Ring' }], cards: [] };
   assert.equal(decksWith([etali, other, { commanders: [], cards: [] }], 'Sol Ring').length, 2);
+});
+
+test('checkReport: regole con i problemi prima, carte coinvolte e pulsanti', () => {
+  const cmd = card({ name: 'Krenko', type_line: 'Legendary Creature — Goblin', color_identity: ['R'] });
+  const deck = {
+    commanders: [cmd],
+    maybe: [],
+    cards: [
+      card({ name: 'Counterspell', color_identity: ['U'] }),
+      card({ name: 'Mana Crypt', type_line: 'Artifact', legal: 'banned' }),
+      card({ name: 'Lightning Bolt', qty: 2, color_identity: ['R'] }),
+    ],
+  };
+  const { rules } = checkReport(deck, () => []);
+  assert.deepEqual(rules.map((r) => [r.key, r.ok]), [['count', false], ['identity', false], ['legal', false], ['single', false], ['cmd', true]]);
+  const by = Object.fromEntries(rules.map((r) => [r.key, r]));
+  assert.equal(by.count.detail, 'ne mancano 95');
+  assert.equal(by.count.fix, 'fill');
+  assert.equal(by.identity.detail, '1 carta fuori dai colori di Krenko');
+  assert.equal(by.identity.fix, 'offMaybe');
+  assert.deepEqual(by.identity.cards.map((x) => [x.card.name, x.kind]), [['Counterspell', 'card']]);
+  assert.equal(by.legal.detail, '1 carta bandita o non ammessa in Commander');
+  assert.deepEqual(by.single.cards.map((x) => x.card.name), ['Lightning Bolt']);
+  // Senza comandante: niente identità, niente "Completa su misura".
+  const empty = checkReport({ commanders: [], cards: [], maybe: [] }, () => []);
+  assert.equal(empty.rules[0].title, 'Nessun comandante');
+  assert.equal(empty.rules.find((r) => r.key === 'count').fix, undefined);
+  assert.ok(!empty.rules.some((r) => r.key === 'identity'));
 });

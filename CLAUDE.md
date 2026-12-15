@@ -78,7 +78,12 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
     - Tipi contro la media EDHREC (lineetta bianca, etichetta spunta se entro 1): la pagina del comandante si scarica da sola all'apertura di Stats (`loadStatsTypes` → `edhPage`, cache), poi si ridisegna solo `#st-types`; senza pagina solo i conteggi;
     - Colori: per ogni colore simbolo con alone, "Coperto"/"Poche terre", barre Nei costi / Terre (a righe) / Altre fonti; se le carte non sanno che mana producono si aggiornano da Scryfall;
     - tolte "Le più care" (scelta di Rabbit); le barre crescono da zero solo alla prima apertura della scheda (`.stats.grow`), niente con `prefers-reduced-motion`;
-  - Controlli.
+  - Controlli (v33, dal bozzetto in `bozzetti/controlli/`: `mock.mjs` + `controlli.css`), dati da `checkReport(deck, catsOf)` in `rules.js` (`validate` resta per il bollino degli errori sulla scheda):
+    - esito in alto: "Pronto da giocare" (scudo argento) o "N problemi da sistemare" (alone rosso tenue), con regole rispettate e consigli;
+    - Regole del formato (comandante, 100 carte, identità di colore, carte bandite, singleton), prima i problemi; spunta argento per quelle rispettate, croce rossa tenue (`--err`) per i problemi; sotto ogni problema le carte coinvolte come righe del Mazzo (`checkRow`: swipe Forse/Togli, pressione lunga, tocco → scheda con lo swipe tra le carte dello stesso problema; per le bandite "Bandita · sottotipo");
+    - pulsanti nei colori del mazzo: "Completa su misura" se mancano carte (porta a Idee › Mazzo medio e apre la finestra da sola, `nextIdeasFill`/`st.autoFill`), "Sposta tutte in Forse" per le carte fuori identità (con Annulla);
+    - Consigli (non obbligatori): poche terre, colori con poche terre, carte senza prezzo, riga "Da rinforzare" → Idee › Consigli;
+    - i bracket (1–5, Game Changer) andranno aggiunti qui: prossimo lavoro deciso con Rabbit;
 - **Completa su misura** (`planFill`, finestra `fillWizard` in `app.js`):
   - passo 1: obiettivo per voce (terre + funzioni), totale nel mazzo; si parte dai conteggi del mazzo medio EDHREC; voci sopra l'obiettivo segnalate; opzione "Fai spazio togliendo gli esuberi" (le carte tolte vanno in Forse);
   - ordine di riempimento: esuberi (esce una carta solo se nessuna sua voce scende sotto l'obiettivo, dalla meno giocata) → terre (mazzo senza terre: prima le base del mazzo medio con le loro quantità; poi non base sinergiche, poi più giocate; poi altre base a giro) → funzioni sotto l'obiettivo (più giocate) → posti liberi (sinergia ≥ `FILL_SYNERGY_MIN`, poi più giocate, saltando le carte di voci già all'obiettivo);
@@ -198,6 +203,8 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v32:** nuova scheda Stats (vedi "Funzioni presenti") e argento in tutta l'app. Scelte di Rabbit: argento per tutte le statistiche (scartati oro, "fa molto intelligenza artificiale", tre colori di stato e verde acqua); colori diversi solo tra creature e non creature; pagina EDHREC scaricata subito; anelli di home, testata e Consigli in argento; pillole in argento scuro dappertutto (`--pill-bg`/`--pill-sh`, blocco in fondo a `style.css`: schede, viste, filtri, categorie, interruttori, etichette a pillola); scritte e barre colorate in argento (sinergia positiva argento, negativa grigia; "Bandita" si riconosce dal grassetto). Restano nei colori del mazzo i pulsanti d'azione (Continua, "+", Aggiungi, Rivedi su misura, Nuovo mazzo); resta rosso il bollino degli errori su Controlli. Corretti anche: colonne alte della curva della testata schiacciate alla stessa altezza; numerino (posizione nella lista) sotto le carte di Idee › Carte dalla v26 (`shown.map(card2)` passava l'indice come etichetta).
 
+- **v33:** nuova scheda Controlli (vedi "Funzioni presenti"), dal bozzetto approvato. Le carte senza prezzo stanno in Consigli e non in un riquadro "Dati" a parte (un riquadro con una riga sola sembrava vuoto). Corretto anche "1 carte" → "1 carta" nei messaggi di `validate`. Tolti gli stili vecchi `.checks`/`.check-item`.
+
 - **v25:** testo delle carte senza traduzione su Scryfall:
   - verificato su tutte le stampe IT dal 2024: solo Edge of Eternities (EOE, 300 su 316) e EOE Commander (EOC, 162 su 167) hanno su Scryfall il testo italiano in inglese, e spesso niente tipo italiano. Per le ristampe basta il ripiego della v13; le carte nuove di quei set non hanno nessun testo italiano. Gatherer e MTGJSON non sono usabili dall'app; scartata la traduzione automatica;
   - `pickItalian` mette `printed_text: null` e `textEn: true` quando nessuna stampa ha il testo italiano: la scheda mostra l'oracle inglese (aggiornato, con il trattino giusto) e la nota "Testo in inglese: Scryfall non ha ancora la traduzione…" in fondo al riquadro del testo (`.sc-tnote`, bozzetto approvato);
@@ -206,13 +213,15 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 ## Nuovo aspetto della scheda Mazzo (v19–v21, completato)
 
-Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`); la cartella non fa parte dell'app. Regole di stile chieste da Rabbit, da rispettare anche nei lavori futuri: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni, nome nell'anteprima). Le altre parti dell'app (Controlli, finestra di Completa su misura; la home è rifatta dalla v30, Cerca dalla v31, Stats dalla v32) hanno ancora l'aspetto vecchio, a parte i caratteri: rifarle è un possibile lavoro futuro, con bozzetto.
+Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`); la cartella non fa parte dell'app. Regole di stile chieste da Rabbit, da rispettare anche nei lavori futuri: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni, nome nell'anteprima). Le altre parti dell'app (finestra di Completa su misura e finestre minori; la home è rifatta dalla v30, Cerca dalla v31, Stats dalla v32, Controlli dalla v33) hanno ancora l'aspetto vecchio, a parte i caratteri: rifarle è un possibile lavoro futuro, con bozzetto.
 
 Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispatchTouchEvent`: touchStart, touchMove, touchEnd).
 
 ## Idee non ancora fatte
 
-- Rifacimenti grafici nello stile nuovo, in quest'ordine: Controlli (icone ancora verdi/gialle/rosse), finestra di Completa su misura (ancora colori vecchi), poi finestre minori (mano di prova, menu ⋯ e del mazzo, import).
+- **Bracket (prossimo lavoro, deciso con Rabbit):** in Controlli, bracket 1–5 di Commander con le Game Changer e le altre regole da rispettare; da proporre con bozzetto.
+- Rifacimenti grafici nello stile nuovo, in quest'ordine: finestra di Completa su misura (ancora colori vecchi), poi finestre minori (mano di prova, menu ⋯ e del mazzo, import).
+- Possibile difetto da verificare: `renderList` chiama `listGestures` a ogni ridisegno nella stessa `#tab` (es. dopo una modifica dalla scheda carta), quindi i gesti si registrano più volte (la pressione lunga potrebbe aprire l'anteprima due volte). In Controlli è evitato con `data-gest`.
 - Cerca: pressione lunga sulle carte con l'anteprima (come Idee); togliere una ricerca recente.
 - Home: pressione lunga su un mazzo con Rinomina/Duplica/Elimina (proposta, non scelta per ora).
 
@@ -220,7 +229,7 @@ Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispa
 
 - Contare come ramp le carte che creano Tesori (es. Ragavan, Ancient Copper Dragon): oggi `functionsOf` non le riconosce. Notato durante il bozzetto v22, da discutere. Dalla v23 `tok` dice già quali carte creano Treasure.
 - Token: testo della sola faccia mostrata per le pedine a due facce (oggi tutte e due, es. Undercity + Iniziativa).
-- Rendere toccabili (con scheda carta e swipe) le carte di Stats ("più care"), Controlli, mano di prova e anteprima di Completa su misura.
+- Rendere toccabili (con scheda carta e swipe) le carte di mano di prova e anteprima di Completa su misura.
 - Stampa diversa per ogni copia (es. terre base con art diverse): richiede di cambiare il modello dati.
 - "Applica le mie stampe da una lista" (export ManaBox del mazzo vero → solo stampe e foil delle carte già nel mazzo); l'import oggi toglie `*F*` e non tiene il foil.
 - Collezione/binder: carte possedute e mancanti per ogni mazzo.

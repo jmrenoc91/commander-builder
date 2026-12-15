@@ -109,7 +109,7 @@ export function validate(deck) {
   if (cmd.length) {
     const id = new Set(deckIdentity(deck));
     const off = deck.cards.filter((c) => (c.color_identity || []).some((x) => !id.has(x)));
-    if (off.length) out.push({ level: 'error', msg: `${off.length} carte fuori dall'identità di colore del comandante.`, cards: off.map((c) => c.name) });
+    if (off.length) out.push({ level: 'error', msg: `${off.length} ${off.length === 1 ? 'carta' : 'carte'} fuori dall'identità di colore del comandante.`, cards: off.map((c) => c.name) });
     else out.push({ level: 'ok', msg: 'Tutte le carte rispettano l\'identità di colore.' });
   }
 
@@ -117,7 +117,7 @@ export function validate(deck) {
   if (illegal.length) {
     out.push({
       level: 'error',
-      msg: `${illegal.length} carte non legali in Commander.`,
+      msg: `${illegal.length} ${illegal.length === 1 ? 'carta non legale' : 'carte non legali'} in Commander.`,
       cards: illegal.map((c) => `${c.name} (${LEGAL_LABEL[c.legal] || c.legal})`),
     });
   } else out.push({ level: 'ok', msg: 'Nessuna carta bandita.' });
@@ -139,9 +139,79 @@ export function validate(deck) {
     msg: `${COLOR_NAMES[m.color]}: ${Math.round(m.pipShare * 100)}% dei simboli ma solo ${m.landSources} terre che lo producono.`,
   }));
   if (s.lands < 33 && total >= 90) out.push({ level: 'warn', msg: `Solo ${s.lands} terre: di solito se ne giocano 35-38.` });
-  if (s.missingPrices) out.push({ level: 'warn', msg: `${s.missingPrices} carte senza prezzo Cardmarket.` });
+  if (s.missingPrices) out.push({ level: 'warn', msg: `${s.missingPrices} ${s.missingPrices === 1 ? 'carta' : 'carte'} senza prezzo Cardmarket.` });
 
   return out;
+}
+
+// v33: scheda Controlli. Regole del formato una per voce (prima i problemi) e consigli non obbligatori.
+// rules: { key, ok, title, detail, cards?: [{ card, kind: 'cmd' | 'card' }], fix?: 'fill' | 'offMaybe' }
+// tips: { title, detail }; low: funzioni sotto la fascia (etichette), per la riga "Da rinforzare".
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export function checkReport(deck, catsOf) {
+  const cmd = deck.commanders;
+  const rules = [];
+  const asCmd = (c) => ({ card: c, kind: 'cmd' });
+  const asCard = (c) => ({ card: c, kind: 'card' });
+
+  // Comandante
+  const badCmd = cmd.filter((c) => !canBeCommander(c) && !(cmd.length === 2 && isBackground(c)));
+  if (!cmd.length) rules.push({ key: 'cmd', ok: false, title: 'Nessun comandante', detail: 'sceglilo nella scheda Cerca' });
+  else if (cmd.length > 2) rules.push({ key: 'cmd', ok: false, title: 'Comandanti', detail: 'al massimo due', cards: cmd.map(asCmd) });
+  else if (badCmd.length) rules.push({ key: 'cmd', ok: false, title: 'Comandante', detail: badCmd.length === 1 ? 'questa carta non può essere un comandante' : 'queste carte non possono essere comandanti', cards: badCmd.map(asCmd) });
+  else if (cmd.length === 2 && !pairAllowed(cmd[0], cmd[1])) rules.push({ key: 'cmd', ok: false, title: 'Comandanti', detail: 'non possono stare insieme (servono Partner, Background o simili)', cards: cmd.map(asCmd) });
+  else rules.push({ key: 'cmd', ok: true, title: cmd.length === 2 ? 'Comandanti' : 'Comandante', detail: cmd.map((c) => c.name).join(' e ') });
+
+  // 100 carte
+  const total = deckCount(deck);
+  const size = CONFIG.DECK_SIZE;
+  if (total === size) rules.push({ key: 'count', ok: true, title: `${size} carte`, detail: 'comandante incluso' });
+  else rules.push({ key: 'count', ok: false, title: `${total} carte su ${size}`,
+    detail: total < size ? (size - total === 1 ? 'ne manca 1' : `ne mancano ${size - total}`) : `${total - size} di troppo`,
+    fix: total < size && cmd.length ? 'fill' : undefined });
+
+  // Identità di colore
+  if (cmd.length) {
+    const id = new Set(deckIdentity(deck));
+    const off = deck.cards.filter((c) => (c.color_identity || []).some((x) => !id.has(x)));
+    const who = cmd.length === 1 ? cmd[0].name.split(',')[0] : 'dei comandanti';
+    rules.push(off.length
+      ? { key: 'identity', ok: false, title: 'Identità di colore', detail: `${plural(off.length, 'carta fuori', 'carte fuori')} dai colori ${cmd.length === 1 ? `di ${who}` : who}`, cards: off.map(asCard), fix: 'offMaybe' }
+      : { key: 'identity', ok: true, title: 'Identità di colore', detail: 'tutte le carte nei colori del comandante' });
+  }
+
+  // Carte bandite
+  const illegal = [...cmd.map(asCmd), ...deck.cards.map(asCard)].filter((x) => x.card.legal !== 'legal');
+  rules.push(illegal.length
+    ? { key: 'legal', ok: false, title: 'Carte non legali', detail: `${plural(illegal.length, 'carta bandita', 'carte bandite')} o non ammess${illegal.length === 1 ? 'a' : 'e'} in Commander`, cards: illegal }
+    : { key: 'legal', ok: true, title: 'Nessuna carta bandita', detail: 'tutte legali in Commander' });
+
+  // Singleton: conto per nome, comandanti compresi.
+  const byName = new Map();
+  [...cmd.map((c) => ({ ...c, qty: 1 })), ...deck.cards].forEach((c) => {
+    const e = byName.get(c.name) || { card: c, qty: 0 };
+    e.qty += c.qty;
+    byName.set(c.name, e);
+  });
+  const dupes = [...byName.values()].filter((e) => e.qty > maxCopies(e.card))
+    .map((e) => deck.cards.find((c) => c.name === e.card.name)).filter(Boolean);
+  rules.push(dupes.length
+    ? { key: 'single', ok: false, title: 'Singleton', detail: dupes.length === 1 ? 'una carta in più copie' : `${dupes.length} carte in più copie`, cards: dupes.map(asCard) }
+    : { key: 'single', ok: true, title: 'Singleton', detail: 'una copia per carta, terre base a parte' });
+
+  // Consigli
+  const s = stats(deck);
+  const tips = [];
+  if (s.lands < CONFIG.LANDS_RANGE[0] - 2 && total >= 90) tips.push({ title: `Solo ${s.lands} terre`, detail: `di solito se ne giocano ${CONFIG.LANDS_RANGE.join('–')}` });
+  manaBase(deck).filter((m) => m.short).forEach((m) => tips.push({
+    title: `${COLOR_NAMES[m.color]}: poche terre`,
+    detail: `${Math.round(m.pipShare * 100)}% dei simboli, ${plural(m.landSources, 'terra', 'terre')} che lo ${m.landSources === 1 ? 'produce' : 'producono'}`,
+  }));
+  if (s.missingPrices) tips.push({ title: `${plural(s.missingPrices, 'carta', 'carte')} senza prezzo`, detail: `Cardmarket non ${s.missingPrices === 1 ? 'la ha, non conta' : 'le ha, non contano'} nel valore` });
+  const low = cmd.length && deck.cards.length ? deckState(deck, catsOf).filter((x) => x.st === 'low' && x.key !== 'land').map((x) => x.label) : [];
+
+  // Prima i problemi, poi le regole rispettate (ognuna nel suo ordine).
+  return { rules: [...rules.filter((r) => !r.ok), ...rules.filter((r) => r.ok)], tips, low };
 }
 
 // Conta i simboli di mana colorati nel costo: {W/U} vale per entrambi, {2/W} e {W/P} per W.
