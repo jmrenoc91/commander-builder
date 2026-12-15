@@ -50,11 +50,10 @@ await pg.evaluate(async () => {
     const inDecks = decks.filter((d) => d.cards.some((x) => x.name === c.name) || d.commanders.some((x) => x.name === c.name));
     const right = global
       ? (inDecks.length ? `<span class="s-in"><i style="background:${edge({ color_identity: R.deckIdentity(inDecks[0]) })}"></i>${inDecks.length > 1 ? `In ${inDecks.length} mazzi` : esc(inDecks[0].name.split(',')[0])}</span>` : '')
-      : q ? '' : `<button class="addb">${I.plus}</button>`;
-    return `<div class="icard ${!global && q ? 'own' : ''}">
+      : q ? `<span class="addb done" aria-label="Già nel mazzo">${I.check}</span>` : `<button class="addb">${I.plus}</button>`;
+    return `<div class="icard">
       <button class="iimg"><img src="${esc(c.img)}" alt="">
-        ${!global && q ? `<span class="s-own">${I.check}Nel mazzo</span>` : ''}
-        ${!global && maybe.has(c.name) ? `<span class="imb">${I.bookmark}</span>` : ''}</button>
+                ${!global && maybe.has(c.name) ? `<span class="imb">${I.bookmark}</span>` : ''}</button>
       <div class="iinfo"><span class="s-price">${eur(c.eur)}</span>${right}</div>
     </div>`;
   };
