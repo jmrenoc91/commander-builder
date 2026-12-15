@@ -1,7 +1,7 @@
 // Logica pura sui dati EDHREC: lettura delle pagine, temi, consigli sul mazzo.
 // Niente rete qui dentro (la fa api.js), così si prova con Node.
 import { CONFIG } from './config.js';
-import { functionCounts, isBasic, mainType } from './rules.js';
+import { deckCount, functionCounts, isBasic, mainType } from './rules.js';
 
 // Indirizzo EDHREC: "Atraxa, Praetors' Voice" -> "atraxa-praetors-voice". Due comandanti: in ordine alfabetico.
 export function edhrecSlug(names) {
@@ -156,4 +156,123 @@ export function averageDiff(deck, avg) {
     .filter((a) => a.qty > 0);
   const extra = deck.cards.filter((c) => !isBasic(c) && !avgNames.has(c.name) && !avgNames.has(front(c.name)));
   return { missing, extra };
+}
+
+// ---------- Completa su misura ----------
+// Voci del completamento: le terre più le funzioni di CONFIG.CATEGORIES.
+export const FILL_KEYS = ['land', ...CONFIG.CATEGORIES.map((c) => c.key)];
+
+// Funzioni di una carta per il completamento: le terre contano anche come "land".
+const fillCats = (c, catsOf) => {
+  const cats = catsOf(c) || [];
+  return mainType(c) === 'Land' ? ['land', ...cats] : cats;
+};
+
+// Quante carte per voce in una lista di carte con qty.
+export function fillCounts(cards, catsOf) {
+  const n = Object.fromEntries(FILL_KEYS.map((k) => [k, 0]));
+  cards.forEach((c) => fillCats(c, catsOf).forEach((k) => { if (k in n) n[k] += c.qty || 1; }));
+  return n;
+}
+
+// Obiettivi di partenza: i conteggi del mazzo medio EDHREC. avg = [{ name, qty }], cardOf(nome) -> carta o null.
+export function averageTargets(avg, cardOf, catsOf) {
+  return fillCounts(avg.map((a) => { const c = cardOf(a.name); return c && { ...c, qty: a.qty }; }).filter(Boolean), catsOf);
+}
+
+// Piano per completare il mazzo con gli obiettivi scelti. Non modifica il mazzo.
+//  targets: { land: 36, rocks: 7, ... } (totali nel mazzo, comprese le carte che ci sono già)
+//  pool: carte Scryfall candidate (pagina EDHREC + mazzo medio), idx: pageIndex della pagina
+//  avg: mazzo medio [{ name, qty }], serve per le terre base e le loro quantità
+//  makeRoom: toglie prima le carte meno giocate delle voci sopra l'obiettivo
+// Ordine: (esuberi) -> terre -> funzioni sotto l'obiettivo (le più giocate) ->
+// posti liberi (prima le sinergiche, poi le più giocate, saltando le voci già all'obiettivo).
+// Restituisce { before, after, add: [{ card, qty, why }], remove: [{ card, qty, keys }], swaps, left }.
+export function planFill({
+  deck, targets, pool, idx, avg = [], catsOf, makeRoom = false,
+  size = CONFIG.DECK_SIZE, synMin = CONFIG.FILL_SYNERGY_MIN, swapGap = CONFIG.FILL_SWAP_GAP,
+}) {
+  const meta = (c) => lookup(idx, c.name) || {};
+  const inc = (c) => meta(c).inclusion ?? 0;
+  const isSyn = (c) => (meta(c).synergy ?? -Infinity) >= synMin;
+  const byPop = (a, b) => inc(b) - inc(a);
+  const bySyn = (a, b) => (isSyn(a) !== isSyn(b) ? (isSyn(a) ? -1 : 1)
+    : isSyn(a) ? meta(b).synergy - meta(a).synergy || byPop(a, b) : byPop(a, b));
+  const lim = (k) => targets[k] ?? Infinity;
+  const cats = (c) => fillCats(c, catsOf);
+  const isLand = (c) => mainType(c) === 'Land';
+
+  const before = fillCounts(deck.cards, catsOf);
+  const now = { ...before };
+  const bump = (c, d) => cats(c).forEach((k) => { if (k in now) now[k] += d; });
+
+  // 1. esuberi: una carta esce solo se nessuna delle sue voci scende sotto l'obiettivo
+  const remove = [];
+  if (makeRoom) {
+    [...deck.cards].filter((c) => !isBasic(c)).sort((a, b) => inc(a) - inc(b)).forEach((c) => {
+      const ks = cats(c).filter((k) => k in now);
+      if (!ks.some((k) => now[k] > lim(k))) return;
+      if (ks.some((k) => now[k] - c.qty < lim(k))) return;
+      remove.push({ card: c, qty: c.qty, keys: ks.filter((k) => before[k] > lim(k)) });
+      bump(c, -c.qty);
+    });
+  }
+  let room = size - deckCount(deck) + remove.reduce((n, r) => n + r.qty, 0);
+
+  const used = new Set([...deck.cards, ...deck.commanders].map((c) => c.name));
+  const byName = new Map();
+  pool.forEach((c) => { if (!byName.has(c.name)) byName.set(c.name, c); byName.set(c.name.split(' // ')[0], c); });
+  const cands = [...new Set(byName.values())]
+    .filter((c) => !used.has(c.name) && !isBasic(c) && (c.legal ? c.legal === 'legal' : true));
+  const add = [];
+  const addCard = (c, why, qty = 1) => {
+    const ex = add.find((a) => a.card.name === c.name);
+    if (ex) ex.qty += qty; else add.push({ card: c, qty, why });
+    if (!isBasic(c)) used.add(c.name);
+    bump(c, qty);
+    room -= qty;
+  };
+  const free = (c) => !used.has(c.name);
+
+  // 2. terre: mazzo senza terre -> prima le base del mazzo medio con le loro quantità;
+  //    poi le non base, sinergiche e poi più giocate; se mancano ancora, altre base a giro.
+  const basics = avg.map((a) => ({ card: byName.get(a.name), qty: a.qty })).filter((b) => b.card && isBasic(b.card));
+  if (before.land === 0) {
+    basics.forEach((b) => {
+      const q = Math.min(b.qty, lim('land') - now.land, room);
+      if (q > 0) addCard(b.card, 'basic', q);
+    });
+  }
+  cands.filter(isLand).sort(bySyn).forEach((c) => {
+    if (now.land < lim('land') && room > 0 && free(c)) addCard(c, 'land');
+  });
+  const basicPool = basics.length ? basics.map((b) => b.card) : deck.cards.filter(isBasic);
+  for (let i = 0; basicPool.length && now.land < lim('land') && room > 0; i++) addCard(basicPool[i % basicPool.length], 'basic');
+
+  // 3. funzioni sotto l'obiettivo: le carte più giocate che le svolgono
+  CONFIG.CATEGORIES.forEach(({ key }) => {
+    cands.filter((c) => !isLand(c) && cats(c).includes(key)).sort(byPop).forEach((c) => {
+      if (now[key] < lim(key) && room > 0 && free(c)) addCard(c, key);
+    });
+  });
+
+  // 4. posti liberi: sinergiche, poi più giocate; salta le carte di voci già all'obiettivo
+  cands.filter((c) => !isLand(c)).sort(bySyn).forEach((c) => {
+    if (room <= 0 || !free(c)) return;
+    if (cats(c).some((k) => k in now && now[k] >= lim(k))) return;
+    addCard(c, isSyn(c) ? 'syn' : 'pop');
+  });
+
+  // 5. scambi suggeriti: per ogni funzione, la tua carta meno giocata contro la migliore rimasta fuori
+  const removed = new Set(remove.map((r) => r.card.name));
+  const swaps = [];
+  CONFIG.CATEGORIES.forEach(({ key }) => {
+    const worst = deck.cards.filter((c) => !isLand(c) && !removed.has(c.name) && cats(c).includes(key)).sort((a, b) => inc(a) - inc(b))[0];
+    const best = cands.filter((c) => !isLand(c) && free(c) && cats(c).includes(key)).sort(byPop)[0];
+    if (!worst || !best || inc(best) - inc(worst) < swapGap) return;
+    if (swaps.some((s) => s.out.name === worst.name || s.in.name === best.name)) return;
+    swaps.push({ key, out: worst, in: best });
+  });
+
+  return { before, after: now, add, remove, swaps, left: Math.max(0, room) };
 }

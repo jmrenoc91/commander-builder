@@ -9,6 +9,7 @@ import {
 import { parseList, exportList } from './deckio.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
+  FILL_KEYS, fillCounts, averageTargets, planFill,
 } from './edhrec.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -1114,6 +1115,7 @@ function renderIdeas(el, deck) {
     st = {
       view: 'cards', sub: '', pages: {}, active: 0, sort: 'inclusion', hideOwned: true,
       cards: {}, loading: false, error: null, pool: null, avg: null, similar: null,
+      fillPool: null, fillTargets: null, fillMakeRoom: false,
     };
     ideasState.set(deck.id, st);
   }
@@ -1236,10 +1238,10 @@ function renderIdeas(el, deck) {
     const idx = main() ? pageIndex(main()) : new Map();
     return `
       <p class="muted small">La lista "media" che EDHREC costruisce con le carte più giocate da questo comandante.</p>
+      <button class="btn primary full" data-a="fill">${room > 0 ? 'Completa su misura' : 'Rivedi su misura'}</button>
       <h3 class="group">Ti mancano <span class="muted">${diff.missing.reduce((n, m) => n + m.qty, 0)}</span></h3>
       ${missingCards.length ? `
-        ${room > 0 ? `<button class="btn primary full" data-a="fill">Completa il mazzo con queste (fino a ${CONFIG.DECK_SIZE})</button>` : ''}
-        <div class="grid mt">${missingCards.map(({ m, c }) => `<div class="avg-wrap">${tile(c, lookup(idx, c.name))}${m.qty > 1 ? `<span class="avg-qty">×${m.qty}</span>` : ''}</div>`).join('')}</div>`
+        <div class="grid">${missingCards.map(({ m, c }) => `<div class="avg-wrap">${tile(c, lookup(idx, c.name))}${m.qty > 1 ? `<span class="avg-qty">×${m.qty}</span>` : ''}</div>`).join('')}</div>`
         : '<p class="ok-text small">✓ Hai già tutte le carte della lista media.</p>'}
       <h3 class="group">Tue scelte fuori dalla lista media <span class="muted">${diff.extra.length}</span></h3>
       <div class="rows">${diff.extra.map((c) => `<button class="card-row" data-cut="${esc(c.name)}"><span class="name ellipsis">${esc(displayName(c))}</span>
@@ -1304,29 +1306,25 @@ function renderIdeas(el, deck) {
   const findCard = (name) => edhCards.get(name)
     || deck.cards.find((c) => c.name === name) || deck.maybe.find((c) => c.name === name);
 
-  const fillFromAverage = async () => {
-    const diff = averageDiff(deck, st.avg.list);
-    const ok = await dialog({
-      title: 'Completare il mazzo?',
-      body: `Aggiungo le carte mancanti della lista media, dalla prima, finché il mazzo arriva a ${CONFIG.DECK_SIZE}.`,
-      ok: 'Completa',
-    });
-    if (!ok) return;
-    let added = 0;
-    for (const m of diff.missing) {
-      const c = edhCards.get(m.name);
-      if (!c || deck.commanders.some((x) => x.name === c.name)) continue;
-      for (let k = 0; k < m.qty && deckCount(deck) < CONFIG.DECK_SIZE; k++) {
-        const ex = deck.cards.find((x) => x.name === c.name);
-        if (ex) { if (ex.qty >= maxCopies(ex)) break; ex.qty += 1; } else deck.cards.push({ ...c, qty: 1, foil: false });
-        deck.maybe = deck.maybe.filter((x) => x.name !== c.name);
-        added += 1;
+  // "Completa su misura": scarica le candidate (pagina EDHREC + mazzo medio) e apre la finestra.
+  const openFill = async () => {
+    if (!st.avg || !main()) return;
+    if (!st.fillPool) {
+      toast('Preparo le carte candidate…');
+      const names = [...pageIndex(main()).values()]
+        .sort((a, b) => (b.inclusion ?? 0) - (a.inclusion ?? 0))
+        .slice(0, CONFIG.FILL_POOL)
+        .map((c) => c.name);
+      try {
+        st.fillPool = await edhFetchCards([...names, ...st.avg.list.map((m) => m.name)]);
+      } catch (e) {
+        toast(edhError(e));
+        return;
       }
     }
-    store.touch(deck);
-    updateDeckHeader(deck);
-    toast(`Aggiunte ${added} carte`);
-    draw();
+    const avgTargets = averageTargets(st.avg.list, (n) => edhCards.get(n), catsOf);
+    st.fillTargets ||= { ...avgTargets };
+    fillWizard(deck, st, { avgTargets, idx: pageIndex(main()), onDone: draw });
   };
 
   el.onclick = async (e) => {
@@ -1342,7 +1340,7 @@ function renderIdeas(el, deck) {
       ensure();
       return;
     }
-    if (e.target.closest('[data-a="fill"]')) { fillFromAverage(); return; }
+    if (e.target.closest('[data-a="fill"]')) { openFill(); return; }
     const add = e.target.closest('[data-add]')?.dataset.add;
     if (add) {
       const card = findCard(add);
@@ -1360,6 +1358,137 @@ function renderIdeas(el, deck) {
   };
 
   ensure();
+}
+
+// ---------- completa su misura ----------
+const FILL_LABEL = { land: 'Terre', ...CAT_LABEL };
+const FILL_WHY = { basic: 'Terre base', land: 'Terre', ...CAT_LABEL, syn: 'Sinergia col comandante', pop: 'Le più giocate' };
+
+// Finestra in due passi: obiettivi per voce, poi anteprima e conferma.
+// st.fillTargets e st.fillMakeRoom restano finché la scheda Idee è aperta.
+function fillWizard(deck, st, { avgTargets, idx, onDone }) {
+  const targets = st.fillTargets;
+  const meta = (c) => lookup(idx, c.name) || {};
+  const pct = (c) => (meta(c).inclusion != null ? `${meta(c).inclusion}%` : '');
+  const b = (v) => `<b class="hi">${v}</b>`;
+  let plan = null;
+
+  const row = (c, right, prefix = '') => `<div class="fill-row"><span class="ellipsis">${prefix}${esc(displayName(c))}</span><span class="muted small">${right}</span></div>`;
+
+  const goals = () => {
+    const now = fillCounts(deck.cards, catsOf);
+    const total = deckCount(deck);
+    return `<form method="dialog"><div class="fill-body">
+      <h3>Completa su misura</h3>
+      <p>Hai ${b(total)} carte, restano ${b(Math.max(0, CONFIG.DECK_SIZE - total))} posti. Scegli quante carte vuoi per ogni funzione, contando quelle che hai già. I numeri di partenza sono quelli del mazzo medio EDHREC.</p>
+      <div class="fill-goal-head"><span>Funzione</span><span>Ora</span><span>Obiettivo</span></div>
+      <div class="fill-goals">${FILL_KEYS.map((k) => {
+        const over = now[k] - targets[k];
+        return `<div class="fill-goal">
+          <span class="lbl">${esc(FILL_LABEL[k])}${over > 0
+            ? `<small class="warn-text">${over} in più dell'obiettivo</small>`
+            : `<small>media EDHREC ${avgTargets[k]}</small>`}</span>
+          <span class="ora ${over > 0 ? 'warn-text' : ''}">${now[k]}</span>
+          <span class="step ${targets[k] !== avgTargets[k] ? 'changed' : ''}">
+            <button type="button" data-step="${k}" data-d="-1" aria-label="Meno">−</button><b>${targets[k]}</b><button type="button" data-step="${k}" data-d="1" aria-label="Più">+</button>
+          </span>
+        </div>`;
+      }).join('')}</div>
+      <label class="fill-opt"><input type="checkbox" data-a="room" ${st.fillMakeRoom ? 'checked' : ''}>
+        <span>Fai spazio togliendo gli esuberi<small>Se una funzione supera l'obiettivo, propongo di togliere le carte meno giocate di quella funzione. Le carte tolte vanno in "Forse".</small></span></label>
+      <p class="small">I posti che avanzano li riempio con le carte più in sinergia col comandante, poi con le più giocate.</p>
+      </div><div class="fill-foot row end">
+        <button type="button" class="btn link" data-a="reset">Ripristina media</button>
+        <button type="button" class="btn ghost" data-a="close">Annulla</button>
+        <button type="button" class="btn primary" data-a="preview">Anteprima →</button>
+      </div></form>`;
+  };
+
+  const preview = () => {
+    const nAdd = plan.add.reduce((n, a) => n + a.qty, 0);
+    const nRem = plan.remove.reduce((n, r) => n + r.qty, 0);
+    const final = deckCount(deck) + nAdd - nRem;
+    const groups = Object.keys(FILL_WHY).map((w) => [w, plan.add.filter((a) => a.why === w)]).filter(([, l]) => l.length);
+    const right = (a) => (a.why === 'basic' ? 'base' : a.why === 'syn' ? `+${meta(a.card).synergy}` : pct(a.card));
+    const ok = nAdd || nRem;
+    return `<form method="dialog"><div class="fill-body">
+      <h3>Anteprima</h3>
+      <p>${ok ? `${nAdd ? `Aggiungo ${b(nAdd)} carte` : ''}${nAdd && nRem ? ' e ' : ''}${nRem ? `${nAdd ? 'ne tolgo' : 'Tolgo'} ${b(nRem)}` : ''}: il mazzo arriva a ${b(final)}. Una carta può contare per più funzioni.`
+        : 'Non c\'è niente da aggiungere: il mazzo è pieno o le funzioni sono già all\'obiettivo.'}</p>
+      <div class="fill-table">
+        <div class="fill-trow h"><span>Funzione</span><span>Ora</span><span>Agg.</span><span>Dopo</span><span>Obiet.</span></div>
+        ${FILL_KEYS.map((k) => {
+          const d = plan.after[k] - plan.before[k];
+          return `<div class="fill-trow"><span>${esc(FILL_LABEL[k])}</span><span>${plan.before[k]}</span>
+            <span class="${d > 0 ? 'ok-text' : d < 0 ? 'danger-text' : 'muted'}">${d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '—'}</span>
+            <span class="${plan.after[k] < targets[k] ? 'warn-text' : ''}">${plan.after[k]}</span><span class="muted">${targets[k]}</span></div>`;
+        }).join('')}
+      </div>
+      ${plan.left ? `<p class="small warn-text">Restano ${plan.left} posti liberi: tra le carte EDHREC non ce ne sono altre adatte agli obiettivi.</p>` : ''}
+      ${plan.remove.length ? `<details class="fill-sec" open><summary>Escono · ${nRem}</summary><div>
+        ${plan.remove.map((r) => row(r.card, `${esc(r.keys.map((k) => FILL_LABEL[k]).join(', '))} · ${pct(r.card) || '—'}`)).join('')}
+        <p class="muted small">Vanno nella lista "Forse".</p></div></details>` : ''}
+      ${plan.swaps.length ? `<details class="fill-sec" open><summary>Possibili scambi · ${plan.swaps.length}</summary><div>
+        ${plan.swaps.map((s) => `<div class="fill-swap"><div class="muted small">${esc(FILL_LABEL[s.key])}</div>
+          ${row(s.out, pct(s.out) || '—')}${row(s.in, pct(s.in), '<span class="ok-text">→</span> ')}</div>`).join('')}
+        <p class="muted small">Solo suggerimenti: non cambio niente da solo.</p></div></details>` : ''}
+      ${groups.length ? `<details class="fill-sec" open><summary>Entrano · ${nAdd}</summary><div>
+        ${groups.map(([w, l]) => `<div class="fill-type">${esc(FILL_WHY[w])} <span class="muted">+${l.reduce((n, a) => n + a.qty, 0)}</span></div>
+          ${l.map((a) => row(a.card, right(a), a.qty > 1 ? `<span class="muted">${a.qty}×</span> ` : '')).join('')}`).join('')}
+      </div></details>` : ''}
+      </div><div class="fill-foot row end">
+        <button type="button" class="btn ghost" data-a="back">← Obiettivi</button>
+        ${ok ? `<button type="button" class="btn primary" data-a="apply">${nRem ? `Applica (+${nAdd} −${nRem})` : `Aggiungi ${nAdd} carte`}</button>` : ''}
+      </div></form>`;
+  };
+
+  const show = (html) => { dlg.innerHTML = html; const body = $('.fill-body', dlg); if (body) body.scrollTop = 0; };
+
+  const apply = () => {
+    plan.remove.forEach((r) => {
+      const i = deck.cards.findIndex((c) => c.name === r.card.name);
+      if (i < 0) return;
+      const [c] = deck.cards.splice(i, 1);
+      if (!deck.maybe.some((m) => m.name === c.name)) deck.maybe.push(c);
+    });
+    plan.add.forEach(({ card, qty }) => {
+      const ex = deck.cards.find((c) => c.name === card.name);
+      if (ex) ex.qty += qty; else deck.cards.push({ ...card, qty, foil: false });
+      deck.maybe = deck.maybe.filter((m) => m.name !== card.name);
+    });
+    store.touch(deck);
+    updateDeckHeader(deck);
+    const nAdd = plan.add.reduce((n, a) => n + a.qty, 0);
+    const nRem = plan.remove.reduce((n, r) => n + r.qty, 0);
+    toast(nRem ? `Aggiunte ${nAdd} carte, tolte ${nRem}` : `Aggiunte ${nAdd} carte`);
+    dlg.close();
+    onDone();
+  };
+
+  dlg.className = 'fill';
+  dlg.onclose = () => { dlg.className = ''; dlg.onclick = null; dlg.onchange = null; };
+  dlg.onchange = (e) => { if (e.target.closest('[data-a="room"]')) st.fillMakeRoom = e.target.checked; };
+  dlg.onclick = (e) => {
+    const step = e.target.closest('[data-step]');
+    if (step) {
+      const k = step.dataset.step;
+      targets[k] = Math.max(0, Math.min(CONFIG.DECK_SIZE, targets[k] + +step.dataset.d));
+      const scroll = $('.fill-body', dlg).scrollTop;
+      dlg.innerHTML = goals();
+      $('.fill-body', dlg).scrollTop = scroll;
+      return;
+    }
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'close') dlg.close();
+    else if (a === 'reset') { Object.assign(targets, avgTargets); show(goals()); }
+    else if (a === 'back') show(goals());
+    else if (a === 'preview') {
+      plan = planFill({ deck, targets, pool: st.fillPool, idx, avg: st.avg.list, catsOf, makeRoom: st.fillMakeRoom });
+      show(preview());
+    } else if (a === 'apply') apply();
+  };
+  show(goals());
+  dlg.showModal();
 }
 
 // ---------- mano di prova ----------

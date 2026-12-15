@@ -254,8 +254,11 @@ test('conteggio per funzione', () => {
 test('funzioni riconosciute dal testo delle carte', () => {
   const C = (name, type_line, oracle_text) => ({ name, type_line, oracle_text });
   const cases = [
-   [C('Sol Ring','Artifact','{T}: Add {C}{C}.'), ['ramp']],
-   [C('Arcane Signet','Artifact',"{T}: Add one mana of any color in your commander's color identity."), ['ramp']],
+   [C('Sol Ring','Artifact','{T}: Add {C}{C}.'), ['rocks']],
+   [C('Arcane Signet','Artifact',"{T}: Add one mana of any color in your commander's color identity."), ['rocks']],
+   [C('Steel Overseer','Artifact Creature — Construct','{T}: Put a +1/+1 counter on each artifact creature you control.'), []],
+   [C('Palladium Myr','Artifact Creature — Myr','{T}: Add {C}{C}.'), ['ramp']],
+   [C("Wayfarer's Bauble",'Artifact','{2}, {T}, Sacrifice Wayfarer\'s Bauble: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.'), ['ramp']],
    [C('Birds of Paradise','Creature — Bird','Flying\n{T}: Add one mana of any color.'), ['ramp']],
    [C('Arbor Elf','Creature — Elf Druid','{T}: Untap target Forest.'), []],
    [C('Cultivate','Sorcery','Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.'), ['ramp']],
@@ -309,7 +312,7 @@ test('coda Scryfall: le richieste partono senza aspettarsi e quelle in primo pia
 });
 
 // ---------- EDHREC ----------
-import { parsePage, parseAverageDeck, pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff } from '../js/edhrec.js';
+import { parsePage, parseAverageDeck, pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff, FILL_KEYS, averageTargets, planFill } from '../js/edhrec.js';
 
 const edhPage = {
   creature: 28.4, land: 36.2, instant: 10, sorcery: 8, artifact: 10, enchantment: 6, planeswalker: 0.4,
@@ -401,14 +404,83 @@ test('EDHREC: possibili tagli, funzioni scarse e tipi', () => {
     card({ name: 'Llama', type_line: 'Creature' }),
   ];
   const gaps = gapSuggestions(deck, functionsOf, pool, idx, functionsOf, 5);
-  const ramp = gaps.find((g) => g.key === 'ramp');
-  assert.equal(ramp.count, 1);
-  assert.equal(ramp.need, 9);
-  assert.deepEqual(ramp.cards.map((c) => c.name), ['Arcane Signet']);
+  const rocks = gaps.find((g) => g.key === 'rocks');
+  assert.equal(rocks.count, 1);
+  assert.equal(rocks.need, CONFIG.CATEGORIES.find((c) => c.key === 'rocks').range[0] - 1);
+  assert.deepEqual(rocks.cards.map((c) => c.name), ['Arcane Signet']);
 
   const t = typeComparison(deck, parsePage(edhPage).types);
   assert.deepEqual(t.find((r) => r.type === 'Land'), { type: 'Land', mine: 30, avg: 36 });
   assert.deepEqual(t.find((r) => r.type === 'Creature'), { type: 'Creature', mine: 1, avg: 28 });
   assert.equal(t.find((r) => r.type === 'Planeswalker'), undefined);
   assert.deepEqual(typeComparison(deck, null), []);
+});
+
+// ---------- Completa su misura ----------
+const F = {
+  land: (name, o = {}) => card({ name, type_line: 'Land', ...o }),
+  basic: (name) => card({ name, type_line: `Basic Land — ${name}` }),
+  rock: (name) => card({ name, type_line: 'Artifact', oracle_text: '{T}: Add {C}.' }),
+  draw: (name) => card({ name, type_line: 'Sorcery', oracle_text: 'Draw two cards.' }),
+  kill: (name) => card({ name, type_line: 'Instant', oracle_text: 'Destroy target creature.' }),
+  bear: (name) => card({ name, type_line: 'Creature — Bear' }),
+};
+const meta = (rows) => new Map(rows.map(([name, inclusion, synergy = 0]) => [name, { name, inclusion, synergy }]));
+
+test('Completa su misura: obiettivi dal mazzo medio', () => {
+  const cardsBy = new Map([F.basic('Forest'), F.land('Temple'), F.rock('Sol Ring'), F.draw('Divination'), F.bear('Bear')].map((c) => [c.name, c]));
+  const avg = [{ name: 'Forest', qty: 10 }, { name: 'Temple', qty: 1 }, { name: 'Sol Ring', qty: 1 }, { name: 'Divination', qty: 1 }, { name: 'Bear', qty: 1 }, { name: 'Ignota', qty: 1 }];
+  const t = averageTargets(avg, (n) => cardsBy.get(n), functionsOf);
+  assert.equal(t.land, 11);
+  assert.equal(t.rocks, 1);
+  assert.equal(t.draw, 1);
+  assert.equal(t.removal, 0);
+  assert.deepEqual(Object.keys(t), FILL_KEYS);
+});
+
+test('Completa su misura: mazzo senza terre, base dal mazzo medio e poi le altre voci', () => {
+  const deck = { commanders: [card({ name: 'Boss', type_line: 'Legendary Creature' })], cards: [F.draw('Mio Draw')], maybe: [] };
+  const pool = [F.basic('Forest'), F.basic('Island'), F.land('Shock', { legal: 'legal' }), F.land('Utility'), F.land('Bandita', { legal: 'banned' }),
+    F.rock('Sol Ring'), F.rock('Mind Stone'), F.draw('Divination'), F.kill('Murder'), F.bear('Sinergico'), F.bear('Popolare'), F.bear('Comune')];
+  const idx = meta([['Shock', 40], ['Utility', 10, 30], ['Bandita', 99], ['Sol Ring', 90], ['Mind Stone', 50], ['Divination', 30], ['Murder', 60],
+    ['Sinergico', 5, 40], ['Popolare', 70], ['Comune', 20]]);
+  const avg = [{ name: 'Forest', qty: 3 }, { name: 'Island', qty: 2 }];
+  const targets = { land: 7, rocks: 1, ramp: 0, draw: 1, removal: 1, wipe: 0, tutor: 0, counter: 0 };
+  const plan = planFill({ deck, targets, pool, idx, avg, catsOf: functionsOf, size: 13 });
+  const got = plan.add.map((a) => `${a.why}:${a.card.name}${a.qty > 1 ? `x${a.qty}` : ''}`);
+  // base con le quantità medie, poi terre sinergiche prima delle popolari, la bandita mai;
+  // funzioni per popolarità (Sol Ring prima di Mind Stone), il draw c'è già;
+  // posti liberi: la sinergica prima della popolare.
+  assert.deepEqual(got, ['basic:Forestx3', 'basic:Islandx2', 'land:Utility', 'land:Shock', 'rocks:Sol Ring', 'removal:Murder', 'syn:Sinergico', 'pop:Popolare']);
+  assert.equal(plan.after.land, 7);
+  assert.equal(plan.after.rocks, 1);
+  assert.equal(plan.left, 0);
+  assert.equal(deck.cards.length, 1, 'il mazzo non viene toccato');
+});
+
+test('Completa su misura: posti liberi saltano le voci già all\'obiettivo, base a giro se mancano terre', () => {
+  const deck = { commanders: [], cards: [card({ ...F.basic('Forest'), qty: 2 }), F.rock('Sol Ring')], maybe: [] };
+  const pool = [F.basic('Forest'), F.basic('Island'), F.rock('Mind Stone'), F.bear('Orso')];
+  const idx = meta([['Mind Stone', 90, 50], ['Orso', 10]]);
+  const avg = [{ name: 'Forest', qty: 5 }, { name: 'Island', qty: 5 }];
+  const plan = planFill({ deck, targets: { land: 5, rocks: 1 }, pool, idx, avg, catsOf: functionsOf, size: 9 });
+  assert.deepEqual(plan.add.map((a) => [a.card.name, a.qty]), [['Forest', 2], ['Island', 1], ['Orso', 1]]);
+  assert.equal(plan.left, 2, 'Mind Stone resta fuori: le rocce sono già all\'obiettivo');
+});
+
+test('Completa su misura: esuberi e scambi', () => {
+  const deck = { commanders: [], cards: [F.rock('Rara'), F.rock('Media'), F.rock('Top'), F.draw('Draw Raro'),
+    card({ name: 'Rock Draw', type_line: 'Artifact', oracle_text: '{T}: Add {C}.\nDraw a card.' })], maybe: [] };
+  const pool = [F.draw('Draw Top'), F.rock('Sol Ring')];
+  const idx = meta([['Rara', 2], ['Media', 30], ['Top', 80], ['Draw Raro', 5], ['Rock Draw', 1], ['Draw Top', 60], ['Sol Ring', 95]]);
+  const targets = { rocks: 2, draw: 3 };
+  const off = planFill({ deck, targets, pool, idx, catsOf: functionsOf, size: 5 });
+  assert.deepEqual(off.remove, []);
+  // Rock Draw è la meno giocata ma porterebbe le pescate sotto l'obiettivo: esce Rara.
+  const on = planFill({ deck, targets, pool, idx, catsOf: functionsOf, size: 5, makeRoom: true });
+  assert.deepEqual(on.remove.map((r) => [r.card.name, r.keys]), [['Rara', ['rocks']], ['Media', ['rocks']]]);
+  assert.equal(on.after.rocks, 2);
+  assert.deepEqual(on.add.map((a) => a.card.name), ['Draw Top']);
+  // Sol Ring (95%) non entra: rocce all'obiettivo. Resta come scambio per la roccia meno giocata rimasta.
+  assert.deepEqual(on.swaps.map((s) => [s.key, s.out.name, s.in.name]), [['rocks', 'Rock Draw', 'Sol Ring']]);
 });

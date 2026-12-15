@@ -26,8 +26,8 @@ https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul 
 | `sw.js` | Service worker: app shell network-first senza cache HTTP, immagini Scryfall cache-first (max 400), ricarica quando arriva una nuova versione |
 | `js/config.js` | Parametri: coda API, debounce, ore prezzi, categorie di funzione con fasce consigliate, cache EDHREC, mano iniziale |
 | `js/api.js` | Scryfall con coda a due corsie (alta: ricerca, idee, import; bassa: prezzi, nomi IT); le richieste partono distanziate senza aspettare la precedente. `slim()` riduce le carte. EDHREC: `edhrecPage(nomi, sub)` (sub = '', 'budget', 'expensive' o slug di un tema), `edhrecAverage()` |
-| `js/edhrec.js` | Logica pura EDHREC: `edhrecSlug`, `parsePage` (liste, temi, tipi medi, numero mazzi), `parseAverageDeck` (formato vero: `deck.cards = { Tipo: [[nome, qta]] }`), `pageIndex`/`lookup`, `sortIdeas`, `cutCandidates`, `gapSuggestions`, `typeComparison`, `averageDiff` |
-| `js/rules.js` | Regole Commander (comandanti, partner/background, singleton, identità, bandite), statistiche, base di mana, mano di prova, `functionsOf()` (ramp/pescate/rimozioni/wipe/tutor/counter riconosciuti da regex sul testo oracle) |
+| `js/edhrec.js` | Logica pura EDHREC: `edhrecSlug`, `parsePage` (liste, temi, tipi medi, numero mazzi), `parseAverageDeck` (formato vero: `deck.cards = { Tipo: [[nome, qta]] }`), `pageIndex`/`lookup`, `sortIdeas`, `cutCandidates`, `gapSuggestions`, `typeComparison`, `averageDiff`; Completa su misura: `FILL_KEYS`, `fillCounts`, `averageTargets`, `planFill` |
+| `js/rules.js` | Regole Commander (comandanti, partner/background, singleton, identità, bandite), statistiche, base di mana, mano di prova, `functionsOf()` (rocce di mana/altro ramp/pescate/rimozioni/wipe/tutor/counter riconosciuti da regex sul testo oracle; rocce = artefatti non creatura che producono mana) |
 | `js/deckio.js` | Import/export liste: Moxfield, Archidekt, MTGO, ManaBox (sezioni `[COMMANDER]`, `[CREATURE]`, `[MAYBEBOARD]`…) |
 | `js/store.js` | localStorage: mazzi (`cb.decks`), impostazioni, cache italiano (`cb.it`, `cb.itn`), cache EDHREC (`cb.edh2`: pagine già lette, chiave = slug, slug/tema o `avg:slug`), backup/ripristino JSON |
 | `js/app.js` | Interfaccia: home, schede del mazzo (Mazzo, Cerca, Idee, Stats, Controlli), scheda carta, mano di prova, menu |
@@ -47,9 +47,14 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - Idee (EDHREC), tre viste:
     - Carte: liste per categoria con inclusione e sinergia, versione budget/costosa/per tema, ordinamento per popolarità/sinergia/prezzo;
     - Consigli: carte EDHREC per le funzioni scarse, tipi contro la media EDHREC, possibili tagli (carte meno giocate);
-    - Mazzo medio: lista media EDHREC contro il mazzo, con "Completa fino a 100";
+    - Mazzo medio: lista media EDHREC contro il mazzo, con "Completa su misura" (vedi sotto);
   - Stats: funzioni con fasce tipiche (con link ai Consigli se qualcuna è scarsa), curva, tipi, simboli, base di mana, carte più care;
   - Controlli.
+- **Completa su misura** (`planFill`, finestra `fillWizard` in `app.js`):
+  - passo 1: obiettivo per voce (terre + funzioni), totale nel mazzo; si parte dai conteggi del mazzo medio EDHREC; voci sopra l'obiettivo segnalate; opzione "Fai spazio togliendo gli esuberi" (le carte tolte vanno in Forse);
+  - ordine di riempimento: esuberi (esce una carta solo se nessuna sua voce scende sotto l'obiettivo, dalla meno giocata) → terre (mazzo senza terre: prima le base del mazzo medio con le loro quantità; poi non base sinergiche, poi più giocate; poi altre base a giro) → funzioni sotto l'obiettivo (più giocate) → posti liberi (sinergia ≥ `FILL_SYNERGY_MIN`, poi più giocate, saltando le carte di voci già all'obiettivo);
+  - passo 2: anteprima con tabella Ora/Agg./Dopo/Obiettivo, Escono, Possibili scambi (tua carta meno giocata contro una della stessa funzione con almeno `FILL_SWAP_GAP` punti in più, solo suggerimento), Entrano per motivo;
+  - candidate: le prime `FILL_POOL` carte della pagina EDHREC più il mazzo medio; obiettivi tenuti finché la scheda Idee è aperta.
 - **Scheda carta:** EN/IT (stampa italiana), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
 - **Menu del mazzo:** mano di prova, rinomina, condividi (`navigator.share`), esporta, aggiorna prezzi, elimina.
 
@@ -81,9 +86,17 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - fix della scheda Idee vuota quando il mazzo viene ridisegnato durante il caricamento (es. aggiornamento prezzi): si disegna sempre nella scheda attuale (`st.el`).
   - Verificati sui dati veri anche temi (`panels.taglinks`), conteggi per tipo e `container.json_dict.card.num_decks`.
 
+- **v9:** Completa su misura (obiettivi per funzione, esuberi, scambi suggeriti, anteprima); "Ramp" diviso in "Rocce di mana" (4-6) e "Altro ramp" (5-7) in tutta l'app. Le correzioni a mano salvate prima (`catsManual` con `ramp`) restano come sono.
+
+## Problemi noti (segnalati, non ancora corretti)
+
+- Idee: se si cambia vista (es. Mazzo medio) mentre un'altra sta ancora caricando, la nuova resta su "Carico…" finché non si esce e si rientra: `ensure()` non ricontrolla la vista dopo il caricamento.
+- `functionsOf`: le fetch land (es. Windswept Heath) contano come ramp perché cercano una terra e la mettono sul campo.
+
 ## Idee non ancora fatte
 
 - Collezione/binder: carte possedute e mancanti per ogni mazzo.
 - Combo da EDHREC (`/pages/combos/<slug>.json`).
 - Mazzo medio raggruppato per tipo, con "ne hai X su Y" per tipo.
 - Se EDHREC non ha il mazzo medio (comandanti nuovissimi): costruirne uno dalle carte più giocate rispettando i conteggi medi per tipo.
+- Completa su misura: salvare gli obiettivi per mazzo o come preset personale; toccare una carta in "Restano fuori"/scambi per scambiarla.

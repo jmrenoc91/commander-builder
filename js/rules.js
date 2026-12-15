@@ -280,10 +280,14 @@ export function functionsOf(card) {
   const spell = /instant|sorcery/.test(front);
   const out = [];
 
+  // Rocce di mana: artefatti (non creature) che producono mana. Il resto del ramp
+  // (creature di mana, magie e permanenti che mettono terre) è "Altro ramp".
+  const rock = !land && !spell && RE.manaAbility.test(t) && front.includes('artifact') && !front.includes('creature');
   const ramp = (!land && !spell && RE.manaAbility.test(t))
     || (RE.landSearch.test(t) && /onto the battlefield/.test(t))
     || RE.landDrop.test(t);
-  if (ramp) out.push('ramp');
+  if (rock) out.push('rocks');
+  else if (ramp) out.push('ramp');
 
   if (RE.draw.test(t) || RE.impulse.test(t)) out.push('draw');
 

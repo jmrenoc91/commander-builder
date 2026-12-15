@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '8',
+  APP_VERSION: '9',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -27,7 +27,8 @@ export const CONFIG = {
   // Categorie di funzione, riconosciute dal testo delle carte (js/rules.js, functionsOf).
   // range = [minimo, massimo] consigliato, null = nessun obiettivo.
   CATEGORIES: [
-    { key: 'ramp', label: 'Ramp', range: [10, 12] },
+    { key: 'rocks', label: 'Rocce di mana', range: [4, 6] },
+    { key: 'ramp', label: 'Altro ramp', range: [5, 7] },
     { key: 'draw', label: 'Pescate', range: [10, 12] },
     { key: 'removal', label: 'Rimozioni', range: [8, 10] },
     { key: 'wipe', label: 'Board wipe', range: [2, 4] },
@@ -42,6 +43,12 @@ export const CONFIG = {
   // Consigli: carte proposte per ogni funzione scarsa, e quante possibili carte da tagliare mostrare
   EDHREC_PER_GAP: 8,
   EDHREC_CUTS: 12,
+  // Completa su misura: quante carte EDHREC (le più giocate) scaricare come candidate,
+  // sinergia minima (%) per considerare una carta "sinergica" col comandante,
+  // e di quanti punti di inclusione una carta deve superare la tua per proporre lo scambio.
+  FILL_POOL: 300,
+  FILL_SYNERGY_MIN: 10,
+  FILL_SWAP_GAP: 20,
 
   // Mano iniziale della mano di prova
   HAND_SIZE: 7,
