@@ -56,19 +56,29 @@ function openSheet(html, keepScroll = false) {
   return $('.sheet-body', sheetEl);
 }
 
+// Passo in più nella cronologia dentro la scheda (pagina delle stampe): col tasto indietro
+// si chiama sheetBack invece di chiudere la scheda.
+let sheetBack = null;
+
 function hideSheet() {
   sheetOpen = false;
+  sheetBack = null;
   sheetEl.classList.remove('open');
   document.body.classList.remove('noscroll');
 }
 
 function closeSheet() {
   if (!sheetOpen) return;
+  const steps = sheetBack ? 2 : 1;
   hideSheet();
-  history.back();
+  history.go(-steps);
 }
 
-window.addEventListener('popstate', () => { if (sheetOpen) hideSheet(); });
+window.addEventListener('popstate', () => {
+  if (!sheetOpen) return;
+  if (sheetBack) { const back = sheetBack; sheetBack = null; back(); return; }
+  hideSheet();
+});
 
 // Swipe orizzontale nella scheda: sheetSwipe(+1) carta dopo, sheetSwipe(-1) carta prima.
 // Lo scorrimento verticale resta al browser; il contenuto segue il dito finché il gesto è orizzontale.
@@ -784,7 +794,8 @@ function openCard(card, ctx = {}) {
   const { deck, nav } = ctx;
   const seq = ++cardSeq;
   // pq: filtro delle stampe; pmode: 'all' (tutte) o 'art' (un riquadro per artwork); pArt: artwork aperto.
-  const s = { shown: card, face: 0, prints: null, it: undefined, itLoading: false, pq: '', pmode: 'all', pArt: null };
+  // page: 'card' (scheda) o 'prints' (pagina delle stampe); top: al prossimo disegno si torna in cima.
+  const s = { shown: card, face: 0, prints: null, it: undefined, itLoading: false, pq: '', pmode: 'all', pArt: null, page: 'card', top: false };
 
   const inDeck = () => deck?.cards.find((c) => c.name === card.name);
   const inMaybe = () => deck?.maybe.find((c) => c.name === card.name);
@@ -851,8 +862,10 @@ function openCard(card, ctx = {}) {
   let firstRender = true;
   const render = () => {
     if (seq !== cardSeq || (!firstRender && !sheetOpen)) return;
-    const keep = !firstRender;
+    const keep = !firstRender && !s.top;
     firstRender = false;
+    s.top = false;
+    if (s.page === 'prints') { renderPrints(keep); return; }
     const sh = s.shown;
     const useIt = lang() === 'it' && s.it;
     const name = useIt ? s.it.printed_name || sh.name : sh.name;
@@ -933,20 +946,11 @@ function openCard(card, ctx = {}) {
       <p class="muted small">${esc(sh.set_name)} (${esc((sh.set || '').toUpperCase())}) #${esc(sh.cn)} · ${esc(sh.rarity || '')} ·
         <span class="${legal ? 'ok-text' : 'danger-text'}">${legal ? 'Legale in Commander' : 'Non legale in Commander'}</span></p>
       <div class="actions">${actions}</div>
-      ${catsHtml()}
-      <h3 class="group" id="prints-head">Stampe e artwork</h3>
-      ${owned() ? '<p class="muted small">Tocca una stampa per usarla nel mazzo: immagine e prezzo diventano quelli della stampa scelta.</p>' : ''}
-      <div id="prints">${printsHtml()}</div>`, keep);
+      ${catsHtml()}`, keep);
 
     body.onclick = onAction;
     body.onchange = onAction;
-    // Il filtro ridisegna solo la griglia, così la tastiera resta aperta.
-    body.oninput = (e) => {
-      if (!e.target.matches('[data-pq]')) return;
-      s.pq = e.target.value;
-      s.pArt = null;
-      $('#print-grid', body).innerHTML = gridHtml();
-    };
+    body.oninput = null;
     if (nav) sheetSwipe = { can: canGo, go: goTo };
     // Dopo uno swipe la carta nuova entra dal lato giusto.
     if (!keep && ctx.slide) {
@@ -956,6 +960,34 @@ function openCard(card, ctx = {}) {
       body.style.transition = 'transform .18s ease-out';
       body.style.transform = '';
     }
+  };
+
+  // Pagina delle stampe (da "Cambia stampa"): sostituisce la scheda finché non si sceglie o si torna indietro.
+  // Niente swipe qui: openSheet lo spegne e non viene reimpostato.
+  const renderPrints = (keep) => {
+    const body = openSheet(`
+      <div class="sheet-head">
+        <button class="btn small" data-a="prints-back">← Torna alla carta</button>
+        <button class="icon-btn" data-close>✕</button>
+      </div>
+      <h2 class="prints-title">${esc(card.name)}</h2>
+      <p class="muted small">Tocca la stampa che hai: immagine e prezzo nel mazzo diventano quelli della stampa scelta.</p>
+      <div id="prints">${printsHtml()}</div>`, keep);
+    body.onclick = onAction;
+    body.onchange = onAction;
+    // Il filtro ridisegna solo la griglia, così la tastiera resta aperta.
+    body.oninput = (e) => {
+      if (!e.target.matches('[data-pq]')) return;
+      s.pq = e.target.value;
+      s.pArt = null;
+      $('#print-grid', body).innerHTML = gridHtml();
+    };
+  };
+  const openPrints = () => {
+    s.page = 'prints'; s.top = true;
+    history.pushState({ sheet: true, prints: true }, '');
+    sheetBack = () => { s.page = 'card'; s.top = true; render(); };
+    if (s.prints === null) loadPrints(); else render();
   };
 
   // Categorie della carta nel mazzo: tocco per aggiungere/togliere, da quel momento valgono le mie.
@@ -1032,7 +1064,6 @@ function openCard(card, ctx = {}) {
     try { s.prints = await api.prints(card.oracle_id); } catch (err) { s.prints = null; toast(`Errore: ${err.message}`); }
     render();
   };
-  const scrollToPrints = () => $('#prints-head', sheetEl)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   async function onAction(e) {
     const p = e.target.closest('[data-p]');
@@ -1048,7 +1079,8 @@ function openCard(card, ctx = {}) {
         if (entry) { Object.assign(entry, print, { qty: entry.qty, foil: entry.foil }); store.touch(deck); toast(done); afterChange(); }
         else if (ci >= 0) { deck.commanders[ci] = print; store.touch(deck); toast(done); afterChange(); }
       }
-      render();
+      // Scelta fatta: si torna alla carta (il tasto indietro della cronologia chiama sheetBack).
+      if (s.page === 'prints') history.back(); else render();
       return;
     }
     const art = e.target.closest('[data-art]')?.dataset.art;
@@ -1079,10 +1111,8 @@ function openCard(card, ctx = {}) {
       case 'it': store.setSetting('lang', 'it'); if (s.it === undefined) await loadItalian(); render(); break;
       case 'flip': s.face = s.face ? 0 : 1; render(); break;
       case 'prints': await loadPrints(); break;
-      case 'restyle':
-        if (s.prints === null) { const go = loadPrints(); scrollToPrints(); await go; }
-        scrollToPrints();
-        break;
+      case 'restyle': openPrints(); break;
+      case 'prints-back': history.back(); break;
       case 'pmode-all': case 'pmode-art':
         s.pmode = a === 'pmode-art' ? 'art' : 'all'; s.pArt = null; render(); break;
       case 'art-back': s.pArt = null; $('#print-grid', sheetEl).innerHTML = gridHtml(); break;

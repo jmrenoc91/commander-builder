@@ -154,6 +154,7 @@ h1, h2, h3 { margin: 0; }
 .print-mode { display: flex; margin-bottom: 10px; }
 .print-mode button { flex: 1; }
 .restyle { margin-top: 10px; }
+.prints-title { margin: 4px 0 2px; font-size: 20px; }
 
 /* ricerca */
 .search-box { position: sticky; top: calc(108px + var(--safe-top)); z-index: 8; background: var(--bg); padding: 4px 0 8px; }
