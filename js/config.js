@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '20',
+  APP_VERSION: '21',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -64,6 +64,12 @@ export const CONFIG = {
   HERO_SCROLLED_PX: 260,
   // Inclinazione massima della carta del comandante in gradi: (avanti/indietro, destra/sinistra)
   TILT_MAX_DEG: [10, 14],
+  // Gesti sulla lista (v21): (pixel di swipe per aprire le azioni, larghezza di ogni azione)
+  ROW_SWIPE_PX: [60, 70],
+  // Quanto tenere premuto per l'anteprima della carta
+  LONG_PRESS_MS: 450,
+  // Durata del messaggio con "Annulla" dopo aver tolto o spostato una carta
+  UNDO_MS: 5000,
   // Durata dell'entrata animata all'apertura del mazzo: (conteggio dei numeri, cascata di barre e anelli)
   INTRO_MS: [900, 1100],
 };

@@ -5,7 +5,7 @@ import * as store from './store.js';
 import {
   validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
-  filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary,
+  filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import {
@@ -27,12 +27,20 @@ const textHtml = (text) => esc(text || '').replace(/\{[^}]+\}/g, (t) => sym(t)).
 const identityHtml = (ids) => (ids.length ? ids : ['C']).map((c) => sym(`{${c}}`)).join('');
 
 let toastTimer;
-function toast(msg) {
+// action = { label, fn }: pulsante nel messaggio (es. Annulla), che resta più a lungo.
+function toast(msg, action = null) {
   const el = $('#toast');
   el.textContent = msg;
+  el.classList.toggle('act', !!action);
+  if (action) {
+    const b = document.createElement('button');
+    b.textContent = action.label;
+    b.onclick = () => { el.classList.remove('show'); action.fn(); };
+    el.append(b);
+  }
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), CONFIG.TOAST_MS);
+  toastTimer = setTimeout(() => el.classList.remove('show'), action ? CONFIG.UNDO_MS : CONFIG.TOAST_MS);
 }
 
 // ---------- bottom sheet (si chiude anche col tasto indietro del telefono) ----------
@@ -332,6 +340,13 @@ const ICON = {
   hand: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="8" height="12" rx="1.5" transform="rotate(-12 7.5 12)"/><rect x="12" y="5" width="8" height="12" rx="1.5" transform="rotate(10 16 11)"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
   chev: '<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+  bookmark: '<svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-3.5L7 20z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
+  intoDeck: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M12 9v6M9 12h6"/></svg>',
+  card: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="11" height="15" rx="2"/><path d="M9 8h4M9 11h4"/></svg>',
+  layers: '<svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg>',
 };
 
 // L'entrata animata parte solo quando si apre un mazzo, non quando si ridisegna (quantità, schede...).
@@ -818,7 +833,7 @@ function renderList(el, deck) {
           ${kind === 'card' && c.qty > 1 ? `<span class="gqty">${c.qty}</span>` : ''}</span>
         <span class="gpr">${price(c)}</span>
       </button>`
-    : `<button class="crow ${kind === 'maybe' ? 'dim' : ''}" ${attrs(c, kind, i)}>
+    : `<div class="rwrap">${actsHtml(c, kind)}<button class="crow ${kind === 'maybe' ? 'dim' : ''}" ${attrs(c, kind, i)}>
         ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}
         <i class="edge" style="background:${edgeColor(c)}"></i>
         <span class="mid">
@@ -826,7 +841,7 @@ function renderList(el, deck) {
           <span class="sub">${esc(subtypeOf(c))}</span>
         </span>
         <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span><span class="pr">${price(c)}</span></span>
-      </button>`;
+      </button></div>`;
 
   // Sezioni richiudibili: quelle chiuse restano chiuse (impostazione "closed", chiave raggruppamento:sezione).
   const closed = new Set(store.getSetting('closed') || []);
@@ -873,7 +888,11 @@ function renderList(el, deck) {
     let any = false;
     el.querySelectorAll('.lsec').forEach((sec) => {
       let n = 0;
-      sec.querySelectorAll('[data-q]').forEach((b) => { b.hidden = !matchWords([b.dataset.q], v); if (!b.hidden) n += 1; });
+      sec.querySelectorAll('[data-q]').forEach((b) => {
+        const box = b.closest('.rwrap') || b;
+        box.hidden = !matchWords([b.dataset.q], v);
+        if (!box.hidden) n += 1;
+      });
       sec.hidden = !n;
       if (n) any = true;
     });
@@ -898,8 +917,18 @@ function renderList(el, deck) {
       store.setSetting('closed', [...set]);
       return;
     }
+    const act = e.target.closest('[data-act]');
+    if (act) {
+      const row = act.closest('.rwrap').querySelector('[data-name]');
+      quickAction(deck, row.dataset.kind, row.dataset.name, act.dataset.act);
+      return;
+    }
     const b = e.target.closest('[data-name]');
-    if (!b) return;
+    if (b) openFromList(b);
+  };
+
+  // Apre la scheda della carta toccata (page: 'prints' = direttamente sulle stampe).
+  const openFromList = (b, page) => {
     const list = { cmd: deck.commanders, card: deck.cards, maybe: deck.maybe }[b.dataset.kind];
     const card = list.find((c) => c.name === b.dataset.name);
     // Le carte nell'ordine in cui si vedono (con i doppioni della vista per funzione, senza quelle
@@ -907,13 +936,14 @@ function renderList(el, deck) {
     const filtering = el.classList.contains('filtering');
     const btns = [...el.querySelectorAll('[data-name]')].filter((x) => {
       const sec = x.closest('.lsec');
-      return !x.hidden && !sec?.hidden && (filtering || !sec?.classList.contains('closed'));
+      return !(x.closest('.rwrap') || x).hidden && !sec?.hidden && (filtering || !sec?.classList.contains('closed'));
     });
     // Si ritrovano per nome nel mazzo: quelle tolte nel frattempo si saltano.
     const get = (n) => deck.commanders.find((c) => c.name === n) || deck.cards.find((c) => c.name === n)
       || deck.maybe.find((c) => c.name === n);
-    if (card) openCard(card, { deck, nav: { items: btns.map((x) => x.dataset.name), i: btns.indexOf(b), get } });
+    if (card) openCard(card, { deck, page, nav: { items: btns.map((x) => x.dataset.name), i: Math.max(0, btns.indexOf(b)), get } });
   };
+  listGestures(el, deck, openFromList);
 
   // Arrivati da un anello della testata: si scorre fino a quella funzione, appena sotto le schede.
   if (listScrollTo) {
@@ -931,6 +961,184 @@ function stickyBottom() {
   const tabs = $('.ptabs');
   const bar = $('.dtop');
   return (bar?.offsetHeight || 0) + (tabs?.offsetHeight || 0);
+}
+
+// ---------- v21: gesti sulla lista ----------
+const ACTS = {
+  copy: ['plus', 'Copia', 'a-copy'],
+  minus: ['minus', '−1', 'a-del'],
+  remove: ['trash', 'Togli', 'a-del'],
+  maybe: ['bookmark', 'Forse', 'a-maybe'],
+  deck: ['intoDeck', 'Mazzo', 'a-copy'],
+};
+// Azioni nascoste a destra della riga, rivelate dallo swipe a sinistra.
+function actsHtml(c, kind) {
+  const acts = rowActions(c, kind);
+  if (!acts.length) return '';
+  return `<div class="acts">${acts.map((a) => `<button class="${ACTS[a][2]}" data-act="${a}">${ICON[ACTS[a][0]]}${ACTS[a][1]}</button>`).join('')}</div>`;
+}
+
+// Azione rapida (swipe o anteprima): copia, sposta in forse/mazzo, togli. Togli e sposta si possono annullare.
+function quickAction(deck, kind, name, act) {
+  const list = kind === 'maybe' ? deck.maybe : deck.cards;
+  const card = list.find((c) => c.name === name);
+  if (!card) return;
+  const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
+  const nm = frontFace(displayName(card));
+  let msg;
+  if (act === 'copy') { changeQty(deck, name, 1); toast(`${nm}: ${card.qty} copie`); }
+  else if (act === 'maybe') { addMaybe(deck, card); msg = `In forse: ${nm}`; }
+  else if (act === 'deck') { if (addCard(deck, card)) msg = `Nel mazzo: ${nm}`; }
+  else if (act === 'minus') { changeQty(deck, name, -1); msg = `Tolta una copia: ${nm} (${card.qty})`; }
+  else if (act === 'remove') {
+    if (kind === 'maybe') removeMaybe(deck, name); else changeQty(deck, name, -1);
+    msg = `Tolta: ${nm}`;
+  }
+  if (msg) {
+    toast(msg, { label: 'Annulla', fn: () => {
+      const old = JSON.parse(snap);
+      deck.cards = old.cards;
+      deck.maybe = old.maybe;
+      store.touch(deck);
+      if (location.hash.includes(deck.id)) refreshDeck(deck);
+    } });
+  }
+  refreshDeck(deck);
+}
+
+// Swipe a sinistra sulle righe (azioni) e pressione lunga su righe e carte della griglia (anteprima).
+// Il tocco normale resta all'onclick della lista; dopo un gesto il click che segue viene ignorato.
+function listGestures(el, deck, openFromList) {
+  let g = null;
+  let openWrap = null;
+  let swallowUntil = 0;
+  const width = (wrap) => wrap.querySelectorAll('.acts button').length * CONFIG.ROW_SWIPE_PX[1];
+  const setX = (wrap, x, anim) => { wrap.classList.toggle('anim', anim); wrap.style.setProperty('--x', `${x}px`); };
+  const closeOpen = () => { if (openWrap) { setX(openWrap, 0, true); openWrap = null; } };
+
+  el.addEventListener('touchstart', (e) => {
+    g = null;
+    if (e.touches.length > 1 || e.target.closest('.acts')) return;
+    // Con una riga aperta, il primo tocco altrove (o sulla riga stessa) la richiude e basta.
+    if (openWrap && !openWrap.contains(e.target)) { closeOpen(); g = { swallow: true }; return; }
+    const item = e.target.closest('.crow, .gcard');
+    if (!item) return;
+    const t = e.touches[0];
+    const wrap = item.closest('.rwrap');
+    g = { item, wrap, x0: t.clientX, y0: t.clientY, dx: 0, dir: null, base: wrap && wrap === openWrap ? -width(wrap) : 0 };
+    g.timer = setTimeout(() => {
+      if (!g || g.dir) return;
+      g.long = true;
+      navigator.vibrate?.(15);
+      peekCard(deck, item, openFromList);
+    }, CONFIG.LONG_PRESS_MS);
+  }, { passive: true });
+
+  el.addEventListener('touchmove', (e) => {
+    if (!g?.item) return;
+    const t = e.touches[0];
+    const dx = t.clientX - g.x0;
+    const dy = t.clientY - g.y0;
+    g.dx = dx;
+    if (Math.hypot(dx, dy) > 8) clearTimeout(g.timer);
+    if (!g.dir && Math.hypot(dx, dy) > 10) g.dir = Math.abs(dx) > Math.abs(dy) * CONFIG.SWIPE_RATIO ? 'h' : 'v';
+    if (g.dir !== 'h' || !g.wrap || g.long) return;
+    const w = width(g.wrap);
+    if (!w) return;
+    let x = g.base + dx;
+    // Oltre i bordi la riga si sposta poco (elastico).
+    if (x > 0) x *= 0.2;
+    if (x < -w) x = -w + (x + w) * 0.2;
+    setX(g.wrap, x, false);
+  }, { passive: true });
+
+  const end = () => {
+    if (!g) return;
+    clearTimeout(g.timer);
+    if (g.swallow || g.long || g.dir === 'h') swallowUntil = Date.now() + 500;
+    if (g.dir === 'h' && g.wrap && !g.long && width(g.wrap)) {
+      const x = g.base + g.dx;
+      if (x < -CONFIG.ROW_SWIPE_PX[0]) {
+        if (openWrap && openWrap !== g.wrap) closeOpen();
+        setX(g.wrap, -width(g.wrap), true);
+        openWrap = g.wrap;
+      } else {
+        setX(g.wrap, 0, true);
+        if (openWrap === g.wrap) openWrap = null;
+      }
+    } else if (!g.dir && !g.long && openWrap && openWrap.contains(g.item)) {
+      // Tocco sulla riga aperta: si richiude.
+      closeOpen();
+      swallowUntil = Date.now() + 500;
+    }
+    g = null;
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
+  // Il click dopo uno swipe, una pressione lunga o una chiusura non apre la scheda.
+  el.addEventListener('click', (e) => {
+    if (Date.now() < swallowUntil && !e.target.closest('.acts')) { e.stopPropagation(); e.preventDefault(); swallowUntil = 0; }
+  }, true);
+  // Niente menu del browser (salva immagine...) tenendo premuto su righe e carte.
+  el.addEventListener('contextmenu', (e) => { if (e.target.closest('.crow, .gcard')) e.preventDefault(); });
+}
+
+// Anteprima con la pressione lunga: sfondo sfocato, carta grande, set e prezzo, azioni.
+// Si chiude toccando fuori o col tasto indietro (ha un passo nella cronologia).
+function peekCard(deck, item, openFromList) {
+  const kind = item.dataset.kind;
+  const list = { cmd: deck.commanders, card: deck.cards, maybe: deck.maybe }[kind];
+  const card = list?.find((c) => c.name === item.dataset.name);
+  const page = $('.deckpage');
+  if (!card || !page || $('.peek')) return;
+  const acts = [['card', 'card', 'Scheda'], ['prints', 'layers', 'Stampe']];
+  if (kind === 'card') acts.push(['maybe', 'bookmark', 'Forse'], [card.qty > 1 ? 'minus' : 'remove', 'trash', card.qty > 1 ? 'Togli 1' : 'Togli']);
+  if (kind === 'maybe') acts.push(['deck', 'intoDeck', 'Mazzo'], ['remove', 'trash', 'Togli']);
+  const pk = document.createElement('div');
+  pk.className = 'peek';
+  pk.innerHTML = `
+    <div class="pk-card"><img src="${esc(card.img || card.img_small)}" alt="${esc(card.name)}"></div>
+    <div class="pk-info">
+      <div class="pk-n">${esc(frontFace(displayName(card)))}</div>
+      <div class="pk-s">${esc(card.set_name || '')}${card.set_name ? ' · ' : ''}${card.foil ? 'foil · ' : ''}${euro(cardPrice(card) || null)}</div>
+    </div>
+    <div class="pk-acts">${acts.map(([a, ic, label]) => `<button data-pk="${a}" class="${a === 'remove' || a === 'minus' ? 'd' : ''}">${ICON[ic]}${label}</button>`).join('')}</div>`;
+  // Sul body (non dentro la pagina) perché lo sfondo sfocato veda la lista dietro; i colori del mazzo si copiano.
+  pk.style.cssText = page.style.cssText;
+  document.body.append(pk);
+  document.body.classList.add('noscroll');
+  pk.getBoundingClientRect();
+  requestAnimationFrame(() => pk.classList.add('on'));
+  history.pushState({ peek: true }, '');
+
+  let then = null;
+  const onPop = () => {
+    window.removeEventListener('popstate', onPop);
+    pk.classList.remove('on');
+    document.body.classList.remove('noscroll');
+    setTimeout(() => pk.remove(), 300);
+    if (then) then();
+  };
+  window.addEventListener('popstate', onPop);
+  // Si chiude sempre tornando indietro nella cronologia; l'azione scelta parte dopo.
+  // Una volta sola: un secondo tocco durante la chiusura tornerebbe indietro di un altro passo (fuori dall'app).
+  let closing = false;
+  const close = (fn = null) => { if (closing) return; closing = true; then = fn; history.back(); };
+  // Il click che il browser genera quando si alza il dito della pressione lunga non deve chiudere
+  // l'anteprima: i tocchi valgono solo dopo che quel dito è stato alzato.
+  let armed = false;
+  const arm = () => { document.removeEventListener('touchend', arm); setTimeout(() => { armed = true; }, 350); };
+  document.addEventListener('touchend', arm);
+  setTimeout(() => { armed = true; }, 2500);
+  pk.onclick = (e) => {
+    if (!armed) return;
+    const a = e.target.closest('[data-pk]')?.dataset.pk;
+    if (!a) { if (!e.target.closest('.pk-card')) close(); return; }
+    if (a === 'card') close(() => openFromList(item));
+    else if (a === 'prints') close(() => openFromList(item, 'prints'));
+    else close(() => quickAction(deck, kind, card.name, a));
+  };
+  pk.oncontextmenu = (e) => e.preventDefault();
 }
 
 // Pannello Vista: lingua, lista/immagini, raggruppamento, ordine, sezione Forse.
@@ -1490,6 +1698,7 @@ function openCard(card, ctx = {}) {
   };
 
   render();
+  if (ctx.page === 'prints' && owned()) openPrints();
   if (lang() === 'it') loadItalian().then(render);
 }
 

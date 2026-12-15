@@ -388,3 +388,17 @@ export function sectionSummary(list) {
   const top = [...list].filter((c) => cardPrice(c) > 0).sort((a, b) => cardPrice(b) - cardPrice(a)).slice(0, 3);
   return { count, total, top };
 }
+
+// ---------- v21: gesti sulla lista ----------
+// Azioni dello swipe a sinistra su una riga, da destra verso il centro come appaiono.
+// kind: 'cmd' (comandante, nessuna azione), 'card' (mazzo), 'maybe' (lista forse).
+// copy = +1 copia (solo se se ne possono avere altre), maybe = sposta in forse, deck = sposta nel mazzo,
+// remove = togli (una copia se ce n'è più di una: minus).
+export function rowActions(card, kind) {
+  if (kind === 'maybe') return ['deck', 'remove'];
+  if (kind !== 'card') return [];
+  const out = [];
+  if ((card.qty || 1) < maxCopies(card)) out.push('copy');
+  out.push('maybe', (card.qty || 1) > 1 ? 'minus' : 'remove');
+  return out;
+}

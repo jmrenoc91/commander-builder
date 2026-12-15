@@ -48,6 +48,7 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - sezioni (v20) con titolo in Cinzel, conteggio, ventaglio delle 3 carte più care, totale € (`sectionSummary`) e freccia per richiudere; le sezioni chiuse restano chiuse (impostazione `closed`, chiavi `type:Creature`, `func:draw`, `type:maybe`…), con il filtro attivo si riaprono; toccando un anello la sezione si apre;
   - righe (v20, `.crow`): art crop a destra che sfuma, linea del colore dell'identità a sinistra (`edgeColor`), nome (faccia davanti, `frontFace`) con "N×" se più copie, sottotipo (`subtypeOf`, il tipo se non c'è), costo di mana e prezzo in etichetta con "F" se foil; Forse più trasparente;
   - vista Immagini (v20, `.grid3`): 3 colonne, immagine `normal`, angoli veri della carta, bollino quantità nei colori del mazzo, prezzo sotto;
+  - gesti (v21, `listGestures`): swipe a sinistra su una riga (`.rwrap` con `.acts` dietro, la riga scorre con `--x` e le azioni si scoprono con `clip-path`; soglie `ROW_SWIPE_PX`) → Copia (solo se si possono avere altre copie), Forse, Togli (o "−1" se più copie); nelle carte di Forse: Mazzo, Togli; il comandante non ha azioni (`rowActions` in `rules.js`). Una riga aperta si richiude al tocco successivo, che non apre la scheda. Pressione lunga (`LONG_PRESS_MS`) su righe e carte della griglia → anteprima (`peekCard`, sul body): sfondo sfocato, carta grande, set e prezzo, Scheda / Stampe (apre la scheda già sulle stampe, `openCard(..., { page: 'prints' })`) / Forse / Togli; si chiude toccando fuori o col tasto indietro (un passo nella cronologia). Dopo Forse/Togli/Mazzo messaggio con "Annulla" (`toast(msg, { label, fn })`, `UNDO_MS`), che rimette mazzo e Forse com'erano (`quickAction`);
   - nomi EN/IT, raggruppamento per tipo o per funzione, sezione "Forse", mano di prova;
   - Cerca: filtri solo comandanti / colori del comandante / legali, ordinamento per popolarità EDHREC, ricerca anche col nome italiano;
   - Idee (EDHREC), tre viste:
@@ -140,19 +141,18 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - `.deckpage` ha `overflow-x: clip`: l'alone della carta sporgeva di 3px a destra e sul telefono la pagina si allargava (pannello Vista tagliato);
   - le righe della lista sono ancora quelle vecchie: cambiano nella v20.
 
+- **v21:** gesti sulla lista: swipe a sinistra sulle righe (Copia, Forse, Togli), pressione lunga con anteprima, "Annulla" dopo togli e sposta (vedi "Funzioni presenti"). Trovati e corretti durante le prove, prima del rilascio:
+  - il click che il browser genera quando si alza il dito dopo la pressione lunga chiudeva subito l'anteprima: ora l'anteprima accetta tocchi solo dopo che quel dito è stato alzato;
+  - due tocchi rapidi sullo sfondo dell'anteprima tornavano indietro due volte e uscivano dall'app: la chiusura parte una volta sola;
+  - l'entrata animata delle righe usa `translate` invece di `transform`, che serve allo swipe.
+
 - **v20:** nuove sezioni, righe e vista Immagini della scheda Mazzo (dal bozzetto 4): vedi "Funzioni presenti". Righe e carte arrivano in cascata nell'entrata. Il bozzetto 1 della griglia non era salvato: fatta dalla descrizione. I sottotipi restano in inglese anche in modalità IT. Le art crop delle righe passano dalla cache immagini del service worker (max 400).
 
-## Lavoro in corso: nuovo aspetto della scheda Mazzo (v21)
+## Nuovo aspetto della scheda Mazzo (v19–v21, completato)
 
-Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`): è il riferimento per il resto (in `mock4.css` ci sono già `.acts`, `.rwrap.swiped`, `.peek`, `.pk-*`). La cartella non fa parte dell'app.
+Bozzetto approvato in `bozzetti/v19-mazzo/` (`v4.html`, screenshot, `mock3.css` + `mock4.css`, `build4.mjs`); la cartella non fa parte dell'app. Regole di stile chieste da Rabbit, da rispettare anche nei lavori futuri: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni, nome nell'anteprima). Le altre parti dell'app (home, scheda carta, Cerca, Idee, Stats, Controlli) hanno ancora l'aspetto vecchio, a parte i caratteri: rifarle è un possibile lavoro futuro, con bozzetto.
 
-Regole di stile chieste da Rabbit: **niente emoji né cose "stile IA"**, solo icone SVG a linea sottile (`ICON` in `app.js`) e simboli di mana veri; immagini curate come ManaBox ma più belle ("effetto wow"). Cinzel solo per i titoli (nome del mazzo, barra in alto, titoli delle sezioni).
-
-**v19 e v20 fatte** (testata, riquadro, schede, barra Filtra, pannello Vista, caratteri; sezioni, righe, vista Immagini).
-
-**v21, gesti:**
-- Swipe a sinistra su una riga: Copia (+1), Forse, Togli. Da non confondere con lo swipe tra le carte nella scheda aperta.
-- Tenere premuto su una carta: sfondo sfocato, carta ingrandita, set e prezzo, azioni Scheda, Stampe, Forse, Togli. Il tocco normale apre la scheda come oggi.
+Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispatchTouchEvent`: touchStart, touchMove, touchEnd).
 
 ## Idee non ancora fatte
 

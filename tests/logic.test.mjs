@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary } from '../js/rules.js';
+import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 
 const card = (o) => ({
@@ -607,4 +607,12 @@ test('sectionSummary: copie, valore e le 3 più care', () => {
   assert.equal(s.count, 6);
   assert.equal(s.total, 20);
   assert.deepEqual(s.top.map((c) => c.name), ['B', 'D', 'E']);
+});
+
+test('rowActions: singleton, terre base, forse, comandante', () => {
+  assert.deepEqual(rowActions(card({ name: 'Sol Ring', type_line: 'Artifact' }), 'card'), ['maybe', 'remove']);
+  assert.deepEqual(rowActions(card({ name: 'Forest', type_line: 'Basic Land — Forest', qty: 10 }), 'card'), ['copy', 'maybe', 'minus']);
+  assert.deepEqual(rowActions(card({ name: 'Forest', type_line: 'Basic Land — Forest' }), 'card'), ['copy', 'maybe', 'remove']);
+  assert.deepEqual(rowActions(card({ name: 'X' }), 'maybe'), ['deck', 'remove']);
+  assert.deepEqual(rowActions(card({ name: 'X' }), 'cmd'), []);
 });
