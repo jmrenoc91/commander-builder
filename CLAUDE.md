@@ -55,7 +55,7 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - ordine di riempimento: esuberi (esce una carta solo se nessuna sua voce scende sotto l'obiettivo, dalla meno giocata) → terre (mazzo senza terre: prima le base del mazzo medio con le loro quantità; poi non base sinergiche, poi più giocate; poi altre base a giro) → funzioni sotto l'obiettivo (più giocate) → posti liberi (sinergia ≥ `FILL_SYNERGY_MIN`, poi più giocate, saltando le carte di voci già all'obiettivo);
   - passo 2: anteprima con tabella Ora/Agg./Dopo/Obiettivo, Escono, Possibili scambi (tua carta meno giocata contro una della stessa funzione con almeno `FILL_SWAP_GAP` punti in più, solo suggerimento), Entrano per motivo;
   - candidate: le prime `FILL_POOL` carte della pagina EDHREC più il mazzo medio; obiettivi tenuti finché la scheda Idee è aperta.
-- **Scheda carta:** EN/IT (stampa italiana), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
+- **Scheda carta:** EN/IT (stampa italiana nitida se c'è, altrimenti immagine inglese col testo italiano), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
 - **Menu del mazzo:** mano di prova, rinomina, condividi (`navigator.share`), esporta, aggiorna prezzi, elimina.
 
 ## Storico
@@ -92,6 +92,12 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - fix della scheda Idee bloccata su "Carico…" quando si cambia vista durante un caricamento: a fine caricamento `ensure()` ricontrolla la vista attuale (`missingData()`);
   - le terre che cercano terre (fetch land, Evolving Wilds) non contano più come ramp.
 
+- **v11:** immagini italiane leggibili:
+  - su Scryfall le stampe non inglesi sono quasi tutte scansioni a bassa risoluzione (`highres_image: false`), sfocate anche se la dimensione chiesta è la stessa;
+  - `slim()` salva `hires`; `italian()` sceglie prima la stampa IT nitida più recente, poi una qualsiasi con immagine;
+  - nella scheda carta, se la stampa IT scelta è sfocata, si mostra l'immagine inglese con la nota "Immagine in inglese: la scansione italiana è sfocata."; nome, tipo e testo restano in italiano;
+  - le voci di `cb.it` salvate prima (senza `hires`) vengono riscaricate quando si apre la carta.
+
 ## Idee non ancora fatte
 
 - Collezione/binder: carte possedute e mancanti per ogni mazzo.
@@ -99,3 +105,4 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 - Mazzo medio raggruppato per tipo, con "ne hai X su Y" per tipo.
 - Se EDHREC non ha il mazzo medio (comandanti nuovissimi): costruirne uno dalle carte più giocate rispettando i conteggi medi per tipo.
 - Completa su misura: salvare gli obiettivi per mazzo o come preset personale; toccare una carta in "Restano fuori"/scambi per scambiarla.
+- Tipo in italiano mancante per alcune stampe (es. Sol Ring TRC mostra "Artifact"): Scryfall non ha `printed_type_line`, si potrebbe prendere da un'altra stampa IT.
