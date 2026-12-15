@@ -13,7 +13,7 @@ https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul 
   - aumentare `VERSION` in `sw.js`;
   - aumentare `APP_VERSION` in `js/config.js`, il numero che compare nel menu ⋯ della home;
   - far girare `npm test` (`node --test`, test in `tests/logic.test.mjs`).
-- **Sandbox:** nell'ambiente cloud "commander-builder" api.scryfall.com e json.edhrec.com sono raggiungibili, quindi si può provare l'interfaccia con Playwright sui dati veri. Le immagini (cards.scryfall.io, svgs.scryfall.io) restano bloccate, ma non servono per le prove. In altri ambienti si usano risposte simulate. La logica pura sta in `js/rules.js` e `js/deckio.js`, testabili con Node.
+- **Sandbox:** nell'ambiente cloud "commander-builder" api.scryfall.com e json.edhrec.com sono raggiungibili, quindi si può provare l'interfaccia con Playwright sui dati veri. Dalla v14 sono raggiungibili anche le immagini (cards.scryfall.io, svgs.scryfall.io), utili per i bozzetti. In altri ambienti si usano risposte simulate. La logica pura sta in `js/rules.js` e `js/deckio.js`, testabili con Node.
 - **GitHub:** le impostazioni del repo, comprese Pages, le cambia Rabbit.
 - **Parametri:** tempi e limiti regolabili stanno in cima a `js/config.js`. Rabbit preferisce i tempi come coppie, es. `API_GAP_MS: [100, 1000]`.
 - **Fine di ogni lavoro:** aggiornare questo file (stato e storico) e la memoria del progetto, così Rabbit può fare clear della chat.
@@ -55,7 +55,7 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - ordine di riempimento: esuberi (esce una carta solo se nessuna sua voce scende sotto l'obiettivo, dalla meno giocata) → terre (mazzo senza terre: prima le base del mazzo medio con le loro quantità; poi non base sinergiche, poi più giocate; poi altre base a giro) → funzioni sotto l'obiettivo (più giocate) → posti liberi (sinergia ≥ `FILL_SYNERGY_MIN`, poi più giocate, saltando le carte di voci già all'obiettivo);
   - passo 2: anteprima con tabella Ora/Agg./Dopo/Obiettivo, Escono, Possibili scambi (tua carta meno giocata contro una della stessa funzione con almeno `FILL_SWAP_GAP` punti in più, solo suggerimento), Entrano per motivo;
   - candidate: le prime `FILL_POOL` carte della pagina EDHREC più il mazzo medio; obiettivi tenuti finché la scheda Idee è aperta.
-- **Scheda carta:** EN/IT (stampa italiana nitida se c'è, altrimenti immagine inglese col testo italiano; tipo e testo italiani presi da un'altra stampa IT se mancano), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
+- **Scheda carta:** EN/IT (immagine sempre della stampa del prezzo: italiana se quella stampa esiste in IT nitida, altrimenti inglese con nota; etichetta IT nelle stampe; nome, tipo e testo italiani sotto, presi da un'altra stampa IT se mancano), percentuale e sinergia EDHREC col comandante (se la pagina è in cache), prezzo Cardmarket normale e foil, stampe e artwork, quantità, foil, comandante, forse, funzioni correggibili a mano.
 - **Menu del mazzo:** mano di prova, rinomina, condividi (`navigator.share`), esporta, aggiorna prezzi, elimina.
 
 ## Storico
@@ -108,6 +108,14 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - `pickItalian()` riconosce l'inglese se il testo è uguale all'oracle o contiene almeno 2 parole di `EN_WORDS` (provata su 1000 testi IT veri: nessun falso allarme; "creature" esclusa perché è anche italiana);
   - `ITALIAN_V` = 3: le traduzioni in cache vengono riscaricate;
   - se nessuna stampa IT ha il testo italiano (es. set nuovissimi come EOE), resta l'inglese.
+
+- **v14:** l'immagine è sempre della stampa di cui si vede il prezzo (regola voluta da Rabbit: niente immagini di una stampa col prezzo di un'altra):
+  - i prezzi Scryfall sono per stampa (set + numero) e uguali per tutte le lingue; gli oggetti IT non hanno prezzo;
+  - `pickItalian()` salva anche `itHi` (stampe IT nitide: `[set, numero, img, img_back]`) e `itLow` (`"set:numero"` sfocate); `ITALIAN_V` = 4;
+  - in modalità IT l'immagine è quella italiana solo se la stessa stampa esiste in italiano nitida; altrimenti quella inglese della stessa stampa, con la nota del motivo (sfocata / non uscita in italiano) e il rimando alle stampe con IT;
+  - in "Stampe e artwork" etichetta verde **IT** sulle stampe con scansione italiana nitida;
+  - corregge la v11, che mostrava l'immagine della stampa IT nitida più recente anche con il prezzo di un'altra stampa;
+  - scartata l'idea di disegnare il testo italiano sopra l'immagine inglese: mostrava carte inesistenti con il prezzo di un'altra stampa.
 
 ## Idee non ancora fatte
 
