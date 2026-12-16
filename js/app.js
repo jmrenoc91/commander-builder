@@ -1218,7 +1218,7 @@ function comboSectionHtml(deck, closed) {
         <span class="cbsum">${fan}<span>${loading ? 'Cerco le combo su Commander Spellbook…' : summary}</span></span>
       </button>
       <div class="cbbody">
-        ${grp('two', 'Da 2 carte', two, 'vietate fino al bracket 3')}
+        ${grp('two', 'Da 2 carte', two, 'ammesse dal bracket 4')}
         ${grp('more', 'Da 3 o più carte', more)}
         ${grp('almost', 'Ti manca una carta', almost, 'dalle più giocate')}
         ${loading ? '<div class="bsrc">Cerco le combo su Commander Spellbook…</div>' : `<div class="bsrc">${src}</div>`}
@@ -3481,11 +3481,11 @@ function bracketHtml(deck, r, d) {
 
   // Perché l'app dice quel bracket.
   const why = [];
-  if (r.mins.mld === 5) why.push(`<b>${esc(r.mld.map((c) => frontFace(c.name)).join(', '))}</b> ${r.mld.length === 1 ? 'è' : 'sono'} distruzione di terre di massa, vietata fino al bracket 4`);
-  if (r.mins.gc === 5) why.push(`<b>${r.gc.length} Game Changer</b>, ${r.fast} di mana veloce: nel 4 ne sono ammessi fino a 6, al massimo 3 di mana veloce`);
-  if (r.mins.gc === 4 && r.app === 4) why.push(`<b>${r.gc.length} Game Changer</b>${r.fast ? `, ${r.fast} di mana veloce` : ''}: nel 3 fino a 3, niente mana veloce`);
-  if (r.mins.two === 4 && r.app === 4) why.push(`<b>${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} da 2 carte</b>, vietate fino al bracket 3`);
-  if (r.mins.extra === 4 && r.app === 4) why.push(`<b>${r.extra.length} carte con turni extra</b>: fino al 3 al massimo una`);
+  if (r.mins.mld === 5) why.push(`<b>${esc(r.mld.map((c) => frontFace(c.name)).join(', '))}</b> ${r.mld.length === 1 ? 'è' : 'sono'} distruzione di terre di massa, ammessa solo nel bracket 5`);
+  if (r.mins.gc === 5) why.push(`<b>${r.gc.length} Game Changer</b>, ${r.fast} di mana veloce: nel bracket 4 ne sono ammessi fino a 6, al massimo 3 di mana veloce`);
+  if (r.mins.gc === 4 && r.app === 4) why.push(`<b>${r.gc.length} Game Changer</b>${r.fast ? `, ${r.fast} di mana veloce` : ''}: nel bracket 3 ne sono ammessi fino a 3, senza mana veloce`);
+  if (r.mins.two === 4 && r.app === 4) why.push(`<b>${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} da 2 carte</b>, ammesse dal bracket 4`);
+  if (r.mins.extra === 4 && r.app === 4) why.push(`<b>${r.extra.length} carte con turni extra</b>: più di una è ammessa dal bracket 4`);
   // Già 4 o più per le regole: la velocità non cambia il bracket, si confronta coi mazzi bracket 4.
   const rulesB = Math.max(r.mins.gc, r.mins.extra, r.mins.mld, r.mins.two);
   const vs4 = rulesB >= 4;
@@ -3497,7 +3497,12 @@ function bracketHtml(deck, r, d) {
   // Criteri: neutri se alzano il bracket (con la pillola del bracket minimo), spunta se no.
   const st = (k) => (r.mins[k] > 1 ? 'info' : 'ok');
   const ic = (s) => (s === 'ok' ? CK.ok : s === 'err' ? CK.err : CK.info);
-  const pill = (k) => (r.mins[k] > 1 ? `<span class="bmin">${r.mins[k] === 5 ? 'Bracket 5' : `Bracket ${r.mins[k]}+`}</span>` : '');
+  // v43: frasi al positivo ("ammesse dal bracket N"); un criterio sotto il bracket del mazzo non lo decide:
+  // niente pillola e "ok nel bracket N" (a un mazzo 5 non serve sapere cosa è vietato nel 3).
+  const below = (k) => r.mins[k] > 1 && r.mins[k] < r.app;
+  const okIn = (k) => (below(k) ? `: ok nel bracket ${r.app}` : '');
+  const from = (k, f = 'ammesse') => (r.mins[k] === 5 ? `${f} solo nel bracket 5` : `${f} dal bracket ${r.mins[k]}`) + okIn(k);
+  const pill = (k) => (r.mins[k] > 1 && !below(k) ? `<span class="bmin">${r.mins[k] === 5 ? 'Bracket 5' : `Bracket ${r.mins[k]}+`}</span>` : '');
   const head = (k, title, detail, tog = false) => `<div class="krule ${st(k)} ${tog ? 'tog' : ''} ${brOpen.has(k) ? 'open' : ''}" ${tog ? `data-tog="${k}"` : ''}><span class="kic">${ic(st(k))}</span>
     <div class="ktx"><b>${title}</b><span>${detail}</span></div>${pill(k)}${tog ? `<span class="bchev">${ICON.chev}</span>` : ''}</div>`;
   const kind = (c) => (deck.commanders.includes(c) ? 'cmd' : 'card');
@@ -3508,12 +3513,12 @@ function bracketHtml(deck, r, d) {
   const comboWait = loading ? 'cerco le combo su Commander Spellbook…' : err ? 'Spellbook ed EDHREC non rispondono' : null;
   const sec = (k, list) => `<div class="bsec ${brOpen.has(k) ? 'open' : ''}" data-sec="${k}"><div class="bcombos">${list.map(combo).join('')}</div></div>`;
   const crits = [
-    { k: 'mld', html: head('mld', 'Distruzione di terre', r.mld.length ? `${r.mld.length === 1 ? 'una carta' : `${r.mld.length} carte`} · vietata fino al bracket 4` : 'nessuna carta') + rows('mld', r.mld) },
-    { k: 'two', html: head('two', 'Combo da 2 carte', comboWait || (r.two.length ? `${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} · vietate fino al bracket 3` : 'nessuna'), r.two.length > 0)
+    { k: 'mld', html: head('mld', 'Distruzione di terre', r.mld.length ? `${r.mld.length === 1 ? 'una carta' : `${r.mld.length} carte`} · ${from('mld', 'ammessa')}` : 'nessuna carta') + rows('mld', r.mld) },
+    { k: 'two', html: head('two', 'Combo da 2 carte', comboWait || (r.two.length ? `${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} · ${from('two', r.two.length === 1 ? 'ammessa' : 'ammesse')}` : 'nessuna'), r.two.length > 0)
       + (r.two.length ? sec('two', r.two) : '') },
-    { k: 'gc', html: head('gc', 'Game Changer', `${r.gc.length ? `${r.gc.length}${r.fast ? `, di cui ${r.fast} di mana veloce` : ''}` : 'nessuno'}`)
+    { k: 'gc', html: head('gc', 'Game Changer', `${r.gc.length ? `${r.gc.length}${r.fast ? `, di cui ${r.fast} di mana veloce` : ''} · ${from('gc', r.gc.length === 1 ? 'ammesso' : 'ammessi')}` : 'nessuno'}`)
       + rows('gc', [...r.gc].sort((a, b) => GC_CATS[a.cat].localeCompare(GC_CATS[b.cat])).map((x) => x.card), (c) => `${GC_CATS[gameChanger(c)]} · Game Changer`) },
-    { k: 'extra', html: head('extra', 'Turni extra', r.extra.length ? `${r.extra.length === 1 ? 'una carta' : `${r.extra.length} carte`} · fino al bracket 3 al massimo una` : 'nessuna carta') + rows('extra', r.extra) },
+    { k: 'extra', html: head('extra', 'Turni extra', r.extra.length > 1 ? `${r.extra.length} carte · più di una ${from('extra', 'ammessa')}` : r.extra.length ? 'una carta · una è ammessa in tutti i bracket' : 'nessuna carta') + rows('extra', r.extra) },
   ];
   const ord = { err: 0, info: 1, ok: 2 };
   crits.sort((a, b) => ord[st(a.k)] - ord[st(b.k)]);
