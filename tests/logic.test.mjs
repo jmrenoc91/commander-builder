@@ -933,6 +933,21 @@ test('pezzi generici di Spellbook contano come carte (v42)', () => {
   assert.equal(r2.app, 4);
 });
 
+test('pezzi presi dal grimorio non contano come carte (v43)', () => {
+  const use = (name, zones) => ({ card: { name }, zoneLocations: zones });
+  const json = { results: { included: [
+    { uses: [use('Conspicuous Snoop', ['B']), use('Kiki-Jiki, Mirror Breaker', ['L']), use('Goblin Recruiter', ['H'])], requires: [], produces: [], popularity: 30 },
+  ] } };
+  const [snoop] = parseSpellbook(json);
+  assert.equal(comboSize(snoop), 2);
+  assert.equal(comboSize({ ...snoop, zones: [['B'], ['B', 'L'], ['H']] }), 3); // non solo dal grimorio: conta
+  const deck = { commanders: [{ name: 'Krenko, Mob Boss' }], cards: ['Conspicuous Snoop', 'Kiki-Jiki, Mirror Breaker', 'Goblin Recruiter'].map((name) => ({ name, qty: 1 })) };
+  const r = bracketReport(deck, [snoop], null);
+  assert.equal(r.two.length, 1);
+  assert.equal(r.more.length, 0);
+  assert.equal(r.app, 4);
+});
+
 test('canBeCommander: Veicoli e Astronavi leggendari con forza e costituzione, Grist (v39)', () => {
   const hearthhull = { name: 'Hearthhull, the Worldseed', type_line: 'Legendary Artifact — Spacecraft', pt: '6/7', oracle_text: 'Station (Tap another creature you control: ...)' };
   const shorikai = { name: 'Shorikai, Genesis Engine', type_line: 'Legendary Artifact — Vehicle', pt: '8/8', oracle_text: 'Crew 8' };
