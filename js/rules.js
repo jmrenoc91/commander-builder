@@ -37,6 +37,11 @@ export function canBeCommander(card) {
   const t = frontType(card);
   if (t.includes('Legendary') && t.includes('Creature')) return true;
   if (/can be your commander/i.test(card.oracle_text || '')) return true;
+  // v39: anche Veicoli e Astronavi leggendari con forza e costituzione (regola Commander attuale, come is:commander
+  // di Scryfall). Le carte salvate prima della v23 non hanno pt: si considerano valide.
+  if (t.includes('Legendary') && /\b(Vehicle|Spacecraft)\b/.test(t) && (card.pt === undefined || card.pt)) return true;
+  // Grist e simili: creatura in tutte le zone tranne il campo di battaglia.
+  if (t.includes('Legendary') && /isn't on the battlefield, it's a [^.]*\bcreature\b/i.test(card.oracle_text || '')) return true;
   return false;
 }
 

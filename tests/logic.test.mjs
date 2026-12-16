@@ -906,3 +906,20 @@ test('parseSpellbook: combo da Commander Spellbook (v37)', () => {
   assert.equal(deckCombos(deck, list).length, 1);
   assert.deepEqual(parseSpellbook(null), []);
 });
+
+test('canBeCommander: Veicoli e Astronavi leggendari con forza e costituzione, Grist (v39)', () => {
+  const hearthhull = { name: 'Hearthhull, the Worldseed', type_line: 'Legendary Artifact — Spacecraft', pt: '6/7', oracle_text: 'Station (Tap another creature you control: ...)' };
+  const shorikai = { name: 'Shorikai, Genesis Engine', type_line: 'Legendary Artifact — Vehicle', pt: '8/8', oracle_text: 'Crew 8' };
+  const vecchia = { name: 'Heart of Kiran', type_line: 'Legendary Artifact — Vehicle', oracle_text: 'Crew 3' }; // salvata prima della v23
+  const ds9 = { name: 'Deep Space 9', type_line: 'Legendary Artifact — Spacecraft', pt: null, oracle_text: 'Station' };
+  const veicolo = { name: 'Smuggler\'s Copter', type_line: 'Artifact — Vehicle', pt: '3/3', oracle_text: 'Crew 1' };
+  const grist = { name: 'Grist, the Hunger Tide', type_line: 'Legendary Planeswalker — Grist', oracle_text: "As long as Grist, the Hunger Tide isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types." };
+  const teferi = { name: 'Teferi, Hero of Dominaria', type_line: 'Legendary Planeswalker — Teferi', oracle_text: '+1: Draw a card.' };
+  assert.ok(canBeCommander(hearthhull));
+  assert.ok(canBeCommander(shorikai));
+  assert.ok(canBeCommander(vecchia));
+  assert.ok(canBeCommander(grist));
+  assert.ok(!canBeCommander(ds9));
+  assert.ok(!canBeCommander(veicolo));
+  assert.ok(!canBeCommander(teferi));
+});
