@@ -6,7 +6,7 @@ import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
 import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
-import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboText, manaInfo, simulate, bracketReport, GAME_CHANGERS } from '../js/bracket.js';
+import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboSize, comboText, manaInfo, simulate, bracketReport, GAME_CHANGERS } from '../js/bracket.js';
 import { featureIt, comboResultsIt } from '../js/comboit.js';
 
 const card = (o) => ({
@@ -906,6 +906,31 @@ test('parseSpellbook: combo da Commander Spellbook (v37)', () => {
   const deck = { commanders: [{ name: 'Etali, Primal Conqueror // Etali, Primal Sickness' }], cards: [{ name: 'Solo' }, { name: 'Food Chain' }] };
   assert.equal(deckCombos(deck, list).length, 1);
   assert.deepEqual(parseSpellbook(null), []);
+});
+
+test('pezzi generici di Spellbook contano come carte (v42)', () => {
+  const card = (name) => ({ card: { name } });
+  const json = { results: { included: [
+    { uses: [card('Hullbreaker Horror'), card('Sol Ring')], requires: [{ template: { name: 'Permanent Castable for {C}' }, quantity: 1 }],
+      easyPrerequisites: 'All permanents on the battlefield.', produces: [{ feature: { name: 'Infinite colorless mana' } }], popularity: 50 },
+    { uses: [card('Dualcaster Mage'), card('Twinflame')], requires: [], produces: [], popularity: 10 },
+  ] } };
+  const [hull, dual] = parseSpellbook(json);
+  assert.deepEqual(hull.req, [{ name: 'Permanent Castable for {C}', n: 1 }]);
+  // il pezzo generico non sta più tra le condizioni di "Ti serve"
+  assert.deepEqual(hull.pre, ['All permanents on the battlefield.']);
+  assert.equal(comboSize(hull), 3);
+  assert.equal(comboSize(dual), 2);
+  assert.equal(comboSize({ cards: ['A', 'B'] }), 2); // combo EDHREC, senza req
+  // nel bracket: Hullbreaker + Sol Ring è da 3 carte e non alza il bracket; Dualcaster + Twinflame sì
+  const base = { commanders: [{ name: 'Jace' }], cards: ['Hullbreaker Horror', 'Sol Ring'].map((name) => ({ name, qty: 1 })) };
+  const r = bracketReport(base, [hull], null);
+  assert.equal(r.two.length, 0);
+  assert.equal(r.more.length, 1);
+  assert.equal(r.app, 1);
+  const r2 = bracketReport({ ...base, cards: [...base.cards, { name: 'Dualcaster Mage', qty: 1 }, { name: 'Twinflame', qty: 1 }] }, [hull, dual], null);
+  assert.equal(r2.two.length, 1);
+  assert.equal(r2.app, 4);
 });
 
 test('canBeCommander: Veicoli e Astronavi leggendari con forza e costituzione, Grist (v39)', () => {
