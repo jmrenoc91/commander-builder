@@ -1,0 +1,2085 @@
+{
+ "ranking": [
+  {
+   "name": "Y'shtola, Night's Blessed",
+   "rank": 1,
+   "decks": 7375,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/c/7/c7f2c2d5-e052-49e8-b5de-712858c2ea78.jpg?1783906373"
+   ],
+   "ci": [
+    "B",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Cat Warlock"
+  },
+  {
+   "name": "Teval, the Balanced Scale",
+   "rank": 2,
+   "decks": 6211,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/b/5/b5d1955a-9ff0-4f8b-9af8-341371957299.jpg?1783907184"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "type": "Legendary Creature — Spirit Dragon"
+  },
+  {
+   "name": "Edgar Markov",
+   "rank": 3,
+   "decks": 6008,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/a/5/a577ba08-0aa8-45be-aa83-d5078770127c.jpg?1783908078"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Vampire Knight"
+  },
+  {
+   "name": "The Ur-Dragon",
+   "rank": 4,
+   "decks": 5537,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/1/0/10d42b35-844f-4a64-9981-c6118d45e826.jpg?1783915607"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Dragon Avatar"
+  },
+  {
+   "name": "Hearthhull, the Worldseed",
+   "rank": 5,
+   "decks": 5531,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/6/b/6b913e79-a9f6-44d4-bb37-c4f6f66b8151.jpg?1783906067"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R"
+   ],
+   "type": "Legendary Artifact — Spacecraft"
+  },
+  {
+   "name": "Sauron, the Dark Lord",
+   "rank": 6,
+   "decks": 5525,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/0/3/034e0929-b2c7-4b5f-94f2-8eaf4fb1a2a1.jpg?1783916249"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Avatar Horror"
+  },
+  {
+   "name": "Pantlaza, Sun-Favored",
+   "rank": 7,
+   "decks": 5313,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/2/5/2524645e-b066-4351-885b-10faa8d819d7.jpg?1783913937"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Dinosaur"
+  },
+  {
+   "name": "Ms. Bumbleflower",
+   "rank": 8,
+   "decks": 4876,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/4/2/42bbedc1-6b83-46b4-8b3b-a4e05ce77d87.jpg?1783910739"
+   ],
+   "ci": [
+    "G",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Rabbit Citizen"
+  },
+  {
+   "name": "Cloud, Ex-SOLDIER",
+   "rank": 9,
+   "decks": 4725,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/0/7/07b4e4f8-6a31-4533-be51-668ce3ddc84f.jpg?1783906375"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Soldier Mercenary"
+  },
+  {
+   "name": "Giada, Font of Hope",
+   "rank": 10,
+   "decks": 4642,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/a/8ae6fc26-cfad-4da8-98d9-49c27c24d293.jpg?1783909085"
+   ],
+   "ci": [
+    "W"
+   ],
+   "type": "Legendary Creature — Angel"
+  },
+  {
+   "name": "Atraxa, Praetors' Voice",
+   "rank": 11,
+   "decks": 4316,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/d/0/d0d33d52-3d28-4635-b985-51e126289259.jpg?1783930136"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Phyrexian Angel Horror"
+  },
+  {
+   "name": "Sephiroth, Fabled SOLDIER",
+   "rank": 12,
+   "decks": 4039,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/5/85eaf5e7-77dc-4842-a70c-ce4ac7f724df.jpg?1783906617"
+   ],
+   "ci": [
+    "B"
+   ],
+   "type": "Legendary Creature — Human Avatar Soldier // Legendary Creature — Angel Nightmare Avatar"
+  },
+  {
+   "name": "Lathril, Blade of the Elves",
+   "rank": 13,
+   "decks": 4023,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/d/8d4e5480-a287-4a25-b855-a26dae555b1c.jpg?1783909053"
+   ],
+   "ci": [
+    "B",
+    "G"
+   ],
+   "type": "Legendary Creature — Elf Noble"
+  },
+  {
+   "name": "Kaalia of the Vast",
+   "rank": 14,
+   "decks": 4005,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/e/7/e71c8c39-3fbb-4a42-9cf6-b3224f5a56fc.jpg?1783911211"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Cleric"
+  },
+  {
+   "name": "The Wise Mothman",
+   "rank": 15,
+   "decks": 3992,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/c/f/cfb80c75-4b1b-4f25-923a-933855e7345c.jpg?1783904269"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "type": "Legendary Creature — Insect Mutant"
+  },
+  {
+   "name": "Frodo, Adventurous Hobbit // Sam, Loyal Attendant",
+   "rank": 16,
+   "decks": 3889,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/3/2/328df403-7428-4b17-bdd1-9759fc0f32d8.jpg?1783916041",
+    "https://cards.scryfall.io/art_crop/front/6/8/687a2b76-3f05-4732-bd9b-513d06d16300.jpg?1783916039"
+   ],
+   "ci": [
+    "B",
+    "W",
+    "G"
+   ],
+   "type": "Legendary Creature — Halfling Scout"
+  },
+  {
+   "name": "Valgavoth, Harrower of Souls",
+   "rank": 17,
+   "decks": 3809,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/d/8d7c1f6c-af45-4449-8cf8-e13830b3df8a.jpg?1783909662"
+   ],
+   "ci": [
+    "B",
+    "R"
+   ],
+   "type": "Legendary Creature — Elder Demon"
+  },
+  {
+   "name": "Fire Lord Azula",
+   "rank": 18,
+   "decks": 3805,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/b/c/bc6146bf-f0c6-4557-af6a-74c643d5fc01.jpg?1783904927"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Human Noble"
+  },
+  {
+   "name": "Tidus, Yuna's Guardian",
+   "rank": 19,
+   "decks": 3579,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/2/c/2cfd4494-346c-4cbc-8072-e267254cefcc.jpg?1783906372"
+   ],
+   "ci": [
+    "G",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Warrior"
+  },
+  {
+   "name": "Ureni of the Unwritten",
+   "rank": 20,
+   "decks": 3432,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/f/5/f54ecbf1-83df-4486-bd6a-7d1f173b6863.jpg?1783907187"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Spirit Dragon"
+  },
+  {
+   "name": "Jodah, the Unifier",
+   "rank": 21,
+   "decks": 3396,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/e/4/e4b1aa1e-b4e3-4346-8937-76b312501c70.jpg?1783921283"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Wizard"
+  },
+  {
+   "name": "Toph, the First Metalbender",
+   "rank": 22,
+   "decks": 3384,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/7/0/70b6670f-a9fa-4d75-b0a7-c01b5071a514.jpg?1783904920"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Warrior Ally"
+  },
+  {
+   "name": "Miirym, Sentinel Wyrm",
+   "rank": 23,
+   "decks": 3354,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/a/9/a934590b-5c70-4f07-af67-fbe817a99531.jpg?1783922689"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Dragon Spirit"
+  },
+  {
+   "name": "Ashling, the Limitless",
+   "rank": 24,
+   "decks": 3338,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/5/9/5924c01f-2815-4e37-b700-3ba6cc81e0e4.jpg?1783904607"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Elemental Sorcerer"
+  },
+  {
+   "name": "Vivi Ornitier",
+   "rank": 25,
+   "decks": 3334,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/e/c/ecc1027a-8c07-44a0-bdde-fa2844cff694.jpg?1783906561"
+   ],
+   "ci": [
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Wizard"
+  },
+  {
+   "name": "Isshin, Two Heavens as One",
+   "rank": 26,
+   "decks": 3286,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/a/0/a062a004-984e-4b62-960c-af7288f7a3e9.jpg?1783923833"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Samurai"
+  },
+  {
+   "name": "Krenko, Mob Boss",
+   "rank": 27,
+   "decks": 3254,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/2/824b2d73-2151-4e5e-9f05-8f63e2bdcaa9.jpg?1783909065"
+   ],
+   "ci": [
+    "R"
+   ],
+   "type": "Legendary Creature — Goblin Warrior"
+  },
+  {
+   "name": "Nekusar, the Mindrazer",
+   "rank": 28,
+   "decks": 3141,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/4/a/4afdc65d-3c97-47af-83fa-df340389802e.jpg?1783915612"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Zombie Wizard"
+  },
+  {
+   "name": "Kefka, Court Mage",
+   "rank": 29,
+   "decks": 3069,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/f/8fcf3fbb-1ddd-437e-81c1-f5a3133f5ee8.jpg?1783906572"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Human Wizard // Legendary Creature — Avatar Wizard"
+  },
+  {
+   "name": "Felothar the Steadfast",
+   "rank": 30,
+   "decks": 3054,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/2/c/2c3549f6-25df-4ea7-84ad-922ccd4af6b2.jpg?1783907190"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Warrior"
+  }
+ ],
+ "themes": [
+  {
+   "slug": "reanimator",
+   "name": "Reanimator",
+   "decks": 1265
+  },
+  {
+   "slug": "lands-matter",
+   "name": "Lands Matter",
+   "decks": 804
+  },
+  {
+   "slug": "mill",
+   "name": "Mill",
+   "decks": 772
+  },
+  {
+   "slug": "self-mill",
+   "name": "Self-Mill",
+   "decks": 577
+  },
+  {
+   "slug": "graveyard",
+   "name": "Graveyard",
+   "decks": 511
+  },
+  {
+   "slug": "tokens",
+   "name": "Tokens",
+   "decks": 492
+  },
+  {
+   "slug": "ramp",
+   "name": "Ramp",
+   "decks": 298
+  },
+  {
+   "slug": "dredge",
+   "name": "Dredge",
+   "decks": 291
+  },
+  {
+   "slug": "combo",
+   "name": "Combo",
+   "decks": 211
+  },
+  {
+   "slug": "landfall",
+   "name": "Landfall",
+   "decks": 163
+  },
+  {
+   "slug": "midrange",
+   "name": "Midrange",
+   "decks": 137
+  },
+  {
+   "slug": "zombies",
+   "name": "Zombies",
+   "decks": 130
+  }
+ ],
+ "all3": 6211,
+ "theme": "reanimator",
+ "decks": null,
+ "commander": {
+  "name": "Teval, the Balanced Scale",
+  "art": "https://cards.scryfall.io/art_crop/front/b/5/b5d1955a-9ff0-4f8b-9af8-341371957299.jpg?1783907184",
+  "img": "https://cards.scryfall.io/normal/front/b/5/b5d1955a-9ff0-4f8b-9af8-341371957299.jpg?1783907184",
+  "ci": [
+   "B",
+   "G",
+   "U"
+  ],
+  "mana_cost": "{1}{B}{G}{U}",
+  "type_line": "Legendary Creature — Spirit Dragon"
+ },
+ "targets": {
+  "land": 37,
+  "rocks": 2,
+  "ramp": 15,
+  "draw": 6,
+  "removal": 5,
+  "wipe": 1,
+  "tutor": 0,
+  "counter": 2
+ },
+ "after": {
+  "land": 37,
+  "rocks": 2,
+  "ramp": 15,
+  "draw": 6,
+  "removal": 5,
+  "wipe": 1,
+  "tutor": 0,
+  "counter": 2
+ },
+ "bracket": {
+  "app": 3,
+  "gc": [
+   "Field of the Dead",
+   "Crop Rotation"
+  ],
+  "two": [],
+  "speed": null
+ },
+ "price": 388,
+ "cards": [
+  {
+   "name": "Forest",
+   "qty": 4,
+   "type_line": "Basic Land — Forest",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/2/e/2e781bfd-f8cb-4d20-b977-4359f3a21311.jpg?1791578317",
+   "img": "https://cards.scryfall.io/normal/front/2/e/2e781bfd-f8cb-4d20-b977-4359f3a21311.jpg?1791578317",
+   "ci": [
+    "G"
+   ],
+   "eur": null,
+   "inc": 97,
+   "syn": 5,
+   "why": "basic"
+  },
+  {
+   "name": "Island",
+   "qty": 3,
+   "type_line": "Basic Land — Island",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/1/3/1335d293-3dd2-4f13-bd2c-22181f4528ee.jpg?1791578424",
+   "img": "https://cards.scryfall.io/normal/front/1/3/1335d293-3dd2-4f13-bd2c-22181f4528ee.jpg?1791578424",
+   "ci": [
+    "U"
+   ],
+   "eur": null,
+   "inc": 95,
+   "syn": 4,
+   "why": "basic"
+  },
+  {
+   "name": "Swamp",
+   "qty": 4,
+   "type_line": "Basic Land — Swamp",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/b/2/b233b117-9369-45c1-80c5-cc857386b6be.jpg?1791578437",
+   "img": "https://cards.scryfall.io/normal/front/b/2/b233b117-9369-45c1-80c5-cc857386b6be.jpg?1791578437",
+   "ci": [
+    "B"
+   ],
+   "eur": null,
+   "inc": 97,
+   "syn": 6,
+   "why": "basic"
+  },
+  {
+   "name": "Command Beacon",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/e/5/e537cbf9-1e27-48bf-bb52-97daf3e5b41d.jpg?1793111989",
+   "img": "https://cards.scryfall.io/normal/front/e/5/e537cbf9-1e27-48bf-bb52-97daf3e5b41d.jpg?1793111989",
+   "ci": [],
+   "eur": "3.70",
+   "inc": 54,
+   "syn": 42,
+   "why": "land"
+  },
+  {
+   "name": "Field of the Dead",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/4/7/470ca3f4-29aa-4c4c-8ff2-8cdd70c69943.jpg?1797251270",
+   "img": "https://cards.scryfall.io/normal/front/4/7/470ca3f4-29aa-4c4c-8ff2-8cdd70c69943.jpg?1797251270",
+   "ci": [],
+   "eur": "27.16",
+   "inc": 49,
+   "syn": 38,
+   "why": "land"
+  },
+  {
+   "name": "Cephalid Coliseum",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/0/3/03b9c9ed-fb6f-4f8d-bb1d-7999dec4245c.jpg?1783906997",
+   "img": "https://cards.scryfall.io/normal/front/0/3/03b9c9ed-fb6f-4f8d-bb1d-7999dec4245c.jpg?1783906997",
+   "ci": [
+    "U"
+   ],
+   "eur": "0.27",
+   "inc": 43,
+   "syn": 34,
+   "why": "land"
+  },
+  {
+   "name": "Dreamroot Cascade",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/e/f/ef662b92-5a7f-48c9-bcc1-14b55e091aef.jpg?1783903621",
+   "img": "https://cards.scryfall.io/normal/front/e/f/ef662b92-5a7f-48c9-bcc1-14b55e091aef.jpg?1783903621",
+   "ci": [
+    "G",
+    "U"
+   ],
+   "eur": "1.13",
+   "inc": 65,
+   "syn": 33,
+   "why": "land"
+  },
+  {
+   "name": "Memorial to Folly",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/2/c/2c5c070e-91d3-4613-8a46-0323ee425027.jpg?1783906979",
+   "img": "https://cards.scryfall.io/normal/front/2/c/2c5c070e-91d3-4613-8a46-0323ee425027.jpg?1783906979",
+   "ci": [
+    "B"
+   ],
+   "eur": "0.16",
+   "inc": 36,
+   "syn": 31,
+   "why": "land"
+  },
+  {
+   "name": "Shifting Woodland",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/0/5/059164e1-894d-4586-9800-e60d6fbd6eb6.jpg?1783911237",
+   "img": "https://cards.scryfall.io/normal/front/0/5/059164e1-894d-4586-9800-e60d6fbd6eb6.jpg?1783911237",
+   "ci": [
+    "G"
+   ],
+   "eur": "5.44",
+   "inc": 43,
+   "syn": 30,
+   "why": "land"
+  },
+  {
+   "name": "Crypt of Agadeem",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/1/8/18adafe6-de67-4101-8b39-b53ab695ec4a.jpg?1783906990",
+   "img": "https://cards.scryfall.io/normal/front/1/8/18adafe6-de67-4101-8b39-b53ab695ec4a.jpg?1783906990",
+   "ci": [
+    "B"
+   ],
+   "eur": "4.53",
+   "inc": 31,
+   "syn": 25,
+   "why": "land"
+  },
+  {
+   "name": "Foreboding Landscape",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/c/f/cf53f97c-dd4c-44bd-93ba-faa6d64c985a.jpg?1783906986",
+   "img": "https://cards.scryfall.io/normal/front/c/f/cf53f97c-dd4c-44bd-93ba-faa6d64c985a.jpg?1783906986",
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "eur": "0.20",
+   "inc": 46,
+   "syn": 24,
+   "why": "land"
+  },
+  {
+   "name": "Takenuma, Abandoned Mire",
+   "qty": 1,
+   "type_line": "Legendary Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/4/9/499037cc-a577-41cb-8ca2-5e117945634f.jpg?1783923812",
+   "img": "https://cards.scryfall.io/normal/front/4/9/499037cc-a577-41cb-8ca2-5e117945634f.jpg?1783923812",
+   "ci": [
+    "B"
+   ],
+   "eur": "11.42",
+   "inc": 35,
+   "syn": 24,
+   "why": "land"
+  },
+  {
+   "name": "Llanowar Wastes",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/2/6/266316d3-3bbc-4283-aab8-69629855909f.jpg?1783903726",
+   "img": "https://cards.scryfall.io/normal/front/2/6/266316d3-3bbc-4283-aab8-69629855909f.jpg?1783903726",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "1.57",
+   "inc": 55,
+   "syn": 22,
+   "why": "land"
+  },
+  {
+   "name": "Underground Mortuary",
+   "qty": 1,
+   "type_line": "Land — Swamp Forest",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/f/6/f6ca59cd-8779-4a84-a54b-e863b79c61f0.jpg?1783912822",
+   "img": "https://cards.scryfall.io/normal/front/f/6/f6ca59cd-8779-4a84-a54b-e863b79c61f0.jpg?1783912822",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "16.50",
+   "inc": 40,
+   "syn": 22,
+   "why": "land"
+  },
+  {
+   "name": "Woodland Cemetery",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/4/d/4d6f6c96-f813-4864-b4e1-b2a0aa8be1e8.jpg?1783903713",
+   "img": "https://cards.scryfall.io/normal/front/4/d/4d6f6c96-f813-4864-b4e1-b2a0aa8be1e8.jpg?1783903713",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "1.38",
+   "inc": 67,
+   "syn": 21,
+   "why": "land"
+  },
+  {
+   "name": "Drownyard Temple",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/d/b/dbc8512a-9f6c-40d4-8049-14505e260746.jpg?1783906990",
+   "img": "https://cards.scryfall.io/normal/front/d/b/dbc8512a-9f6c-40d4-8049-14505e260746.jpg?1783906990",
+   "ci": [],
+   "eur": "0.21",
+   "inc": 26,
+   "syn": 21,
+   "why": "land"
+  },
+  {
+   "name": "Golgari Rot Farm",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/4/2/42486edd-24b7-4299-84fa-50559917b2a8.jpg?1783904527",
+   "img": "https://cards.scryfall.io/normal/front/4/2/42486edd-24b7-4299-84fa-50559917b2a8.jpg?1783904527",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "0.26",
+   "inc": 37,
+   "syn": 18,
+   "why": "land"
+  },
+  {
+   "name": "Hedge Maze",
+   "qty": 1,
+   "type_line": "Land — Forest Island",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/5/2/5260f8ae-805b-4eae-badf-62de0f768867.jpg?1783912824",
+   "img": "https://cards.scryfall.io/normal/front/5/2/5260f8ae-805b-4eae-badf-62de0f768867.jpg?1783912824",
+   "ci": [
+    "G",
+    "U"
+   ],
+   "eur": "13.76",
+   "inc": 37,
+   "syn": 18,
+   "why": "land"
+  },
+  {
+   "name": "Fabled Passage",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/5/e/5ea98881-83bf-4daa-9d53-9e638340ea2e.jpg?1793112001",
+   "img": "https://cards.scryfall.io/normal/front/5/e/5ea98881-83bf-4daa-9d53-9e638340ea2e.jpg?1793112001",
+   "ci": [],
+   "eur": "0.72",
+   "inc": 37,
+   "syn": 18,
+   "why": "land"
+  },
+  {
+   "name": "Undercity Sewers",
+   "qty": 1,
+   "type_line": "Land — Island Swamp",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/2/b/2b5801fb-2026-4f25-98bc-ebb2f99684b9.jpg?1786507741",
+   "img": "https://cards.scryfall.io/normal/front/2/b/2b5801fb-2026-4f25-98bc-ebb2f99684b9.jpg?1786507741",
+   "ci": [
+    "B",
+    "U"
+   ],
+   "eur": "19.98",
+   "inc": 34,
+   "syn": 17,
+   "why": "land"
+  },
+  {
+   "name": "Hinterland Harbor",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/b/e/be99af65-ca51-48f4-a004-baf21e267cc8.jpg?1793281457",
+   "img": "https://cards.scryfall.io/normal/front/b/e/be99af65-ca51-48f4-a004-baf21e267cc8.jpg?1793281457",
+   "ci": [
+    "G",
+    "U"
+   ],
+   "eur": "0.28",
+   "inc": 64,
+   "syn": 16,
+   "why": "land"
+  },
+  {
+   "name": "Overgrown Tomb",
+   "qty": 1,
+   "type_line": "Land — Swamp Forest",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/a/d/ad7e18e2-c033-4b6c-86e8-d0e5cc824cfd.jpg?1793894789",
+   "img": "https://cards.scryfall.io/normal/front/a/d/ad7e18e2-c033-4b6c-86e8-d0e5cc824cfd.jpg?1793894789",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "6.71",
+   "inc": 64,
+   "syn": 15,
+   "why": "land"
+  },
+  {
+   "name": "Polluted Delta",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/6/e/6e288374-2b71-4ace-b1d2-a19fee6cb4af.jpg?1783911240",
+   "img": "https://cards.scryfall.io/normal/front/6/e/6e288374-2b71-4ace-b1d2-a19fee6cb4af.jpg?1783911240",
+   "ci": [],
+   "eur": "19.62",
+   "inc": 51,
+   "syn": 15,
+   "why": "land"
+  },
+  {
+   "name": "Watery Grave",
+   "qty": 1,
+   "type_line": "Land — Island Swamp",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/5/5/5525d6a6-e532-4047-9da4-bfae7927fecc.jpg?1784036860",
+   "img": "https://cards.scryfall.io/normal/front/5/5/5525d6a6-e532-4047-9da4-bfae7927fecc.jpg?1784036860",
+   "ci": [
+    "B",
+    "U"
+   ],
+   "eur": "7.59",
+   "inc": 62,
+   "syn": 14,
+   "why": "land"
+  },
+  {
+   "name": "Verdant Catacombs",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/9/4/94c229ea-90da-4aa0-bfda-b162fb3b5b8b.jpg?1783926791",
+   "img": "https://cards.scryfall.io/normal/front/9/4/94c229ea-90da-4aa0-bfda-b162fb3b5b8b.jpg?1783926791",
+   "ci": [],
+   "eur": "27.01",
+   "inc": 49,
+   "syn": 14,
+   "why": "land"
+  },
+  {
+   "name": "Fetid Pools",
+   "qty": 1,
+   "type_line": "Land — Island Swamp",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/3/a/3a9ef172-58c3-4854-a3d5-cd467d38b1ba.jpg?1793021307",
+   "img": "https://cards.scryfall.io/normal/front/3/a/3a9ef172-58c3-4854-a3d5-cd467d38b1ba.jpg?1793021307",
+   "ci": [
+    "B",
+    "U"
+   ],
+   "eur": "0.17",
+   "inc": 26,
+   "syn": 14,
+   "why": "land"
+  },
+  {
+   "name": "Sunken Hollow",
+   "qty": 1,
+   "type_line": "Land — Island Swamp",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/a/f/af0eb74d-c203-42ea-a24f-c70429b3e4c3.jpg?1793021388",
+   "img": "https://cards.scryfall.io/normal/front/a/f/af0eb74d-c203-42ea-a24f-c70429b3e4c3.jpg?1793021388",
+   "ci": [
+    "B",
+    "U"
+   ],
+   "eur": "0.25",
+   "inc": 49,
+   "syn": 12,
+   "why": "land"
+  },
+  {
+   "name": "Breeding Pool",
+   "qty": 1,
+   "type_line": "Land — Forest Island",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/6/3/63e4dc07-c742-41bd-8301-861637908fd1.jpg?1784036820",
+   "img": "https://cards.scryfall.io/normal/front/6/3/63e4dc07-c742-41bd-8301-861637908fd1.jpg?1784036820",
+   "ci": [
+    "G",
+    "U"
+   ],
+   "eur": "7.31",
+   "inc": 60,
+   "syn": 11,
+   "why": "land"
+  },
+  {
+   "name": "Bojuka Bog",
+   "qty": 1,
+   "type_line": "Land",
+   "mana_cost": "",
+   "cmc": 0,
+   "art": "https://cards.scryfall.io/art_crop/front/5/5/55b5b094-9d2d-4d96-b90c-78fecdae725a.jpg?1783903734",
+   "img": "https://cards.scryfall.io/normal/front/5/5/55b5b094-9d2d-4d96-b90c-78fecdae725a.jpg?1783903734",
+   "ci": [
+    "B"
+   ],
+   "eur": "2.55",
+   "inc": 37,
+   "syn": 11,
+   "why": "land"
+  },
+  {
+   "name": "Sol Ring",
+   "qty": 1,
+   "type_line": "Artifact",
+   "mana_cost": "{1}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/f/c/fc817e07-c1f3-469f-9cf7-0945dea7400f.jpg?1793021181",
+   "img": "https://cards.scryfall.io/normal/front/f/c/fc817e07-c1f3-469f-9cf7-0945dea7400f.jpg?1793021181",
+   "ci": [],
+   "eur": "1.19",
+   "inc": 77,
+   "syn": -4,
+   "why": "rocks"
+  },
+  {
+   "name": "Arcane Signet",
+   "qty": 1,
+   "type_line": "Artifact",
+   "mana_cost": "{2}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/7/9/795df2ee-fbfc-4961-852c-e3ec50cc52da.jpg?1793021117",
+   "img": "https://cards.scryfall.io/normal/front/7/9/795df2ee-fbfc-4961-852c-e3ec50cc52da.jpg?1793021117",
+   "ci": [],
+   "eur": "0.43",
+   "inc": 66,
+   "syn": -4,
+   "why": "rocks"
+  },
+  {
+   "name": "Teval's Judgment",
+   "qty": 1,
+   "type_line": "Enchantment",
+   "mana_cost": "{2}{B}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/4/0/40ed0cef-8ff6-4169-a9f3-7dd5cf56b79f.jpg?1783907175",
+   "img": "https://cards.scryfall.io/normal/front/4/0/40ed0cef-8ff6-4169-a9f3-7dd5cf56b79f.jpg?1783907175",
+   "ci": [
+    "B"
+   ],
+   "eur": "11.35",
+   "inc": 83,
+   "syn": 70,
+   "why": "ramp"
+  },
+  {
+   "name": "Icetill Explorer",
+   "qty": 1,
+   "type_line": "Creature — Insect Scout",
+   "mana_cost": "{2}{G}{G}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/d/9/d9482aab-6ddf-48e1-84fa-b13d5ff81e69.jpg?1783905935",
+   "img": "https://cards.scryfall.io/normal/front/d/9/d9482aab-6ddf-48e1-84fa-b13d5ff81e69.jpg?1783905935",
+   "ci": [
+    "G"
+   ],
+   "eur": "25.40",
+   "inc": 64,
+   "syn": 46,
+   "why": "ramp"
+  },
+  {
+   "name": "The Gitrog Monster",
+   "qty": 1,
+   "type_line": "Legendary Creature — Frog Horror",
+   "mana_cost": "{3}{B}{G}",
+   "cmc": 5,
+   "art": "https://cards.scryfall.io/art_crop/front/4/0/40489e28-878d-44a2-847f-07beef1aa0f8.jpg?1783906028",
+   "img": "https://cards.scryfall.io/normal/front/4/0/40489e28-878d-44a2-847f-07beef1aa0f8.jpg?1783906028",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "1.09",
+   "inc": 62,
+   "syn": 46,
+   "why": "ramp"
+  },
+  {
+   "name": "Kheru Goldkeeper",
+   "qty": 1,
+   "type_line": "Creature — Dragon",
+   "mana_cost": "{1}{B}{G}{U}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/8/d/8d11183a-57f5-4ddb-8a6e-15fff704b114.jpg?1783907312",
+   "img": "https://cards.scryfall.io/normal/front/8/d/8d11183a-57f5-4ddb-8a6e-15fff704b114.jpg?1783907312",
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "eur": "0.35",
+   "inc": 58,
+   "syn": 47,
+   "why": "ramp"
+  },
+  {
+   "name": "Insidious Roots",
+   "qty": 1,
+   "type_line": "Enchantment",
+   "mana_cost": "{B}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/0/b/0bb91a22-2040-4a37-85f8-5f22de8c5907.jpg?1783912846",
+   "img": "https://cards.scryfall.io/normal/front/0/b/0bb91a22-2040-4a37-85f8-5f22de8c5907.jpg?1783912846",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "1.83",
+   "inc": 57,
+   "syn": 48,
+   "why": "ramp"
+  },
+  {
+   "name": "Farseek",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{1}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/d/d/dde15e36-ad2d-4438-9b51-78a04bc80779.jpg?1793281387",
+   "img": "https://cards.scryfall.io/normal/front/d/d/dde15e36-ad2d-4438-9b51-78a04bc80779.jpg?1793281387",
+   "ci": [
+    "G"
+   ],
+   "eur": "0.64",
+   "inc": 56,
+   "syn": 10,
+   "why": "ramp"
+  },
+  {
+   "name": "Sakura-Tribe Elder",
+   "qty": 1,
+   "type_line": "Creature — Snake Shaman",
+   "mana_cost": "{1}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/7/a/7a8b1c49-8594-426d-b585-41140235bb0e.jpg?1783903761",
+   "img": "https://cards.scryfall.io/normal/front/7/a/7a8b1c49-8594-426d-b585-41140235bb0e.jpg?1783903761",
+   "ci": [
+    "G"
+   ],
+   "eur": "0.58",
+   "inc": 48,
+   "syn": 26,
+   "why": "ramp"
+  },
+  {
+   "name": "Skull Prophet",
+   "qty": 1,
+   "type_line": "Creature — Human Druid",
+   "mana_cost": "{B}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/e/a/ea53e2c9-0a3f-4fda-a6ab-9a558bb8f126.jpg?1783907020",
+   "img": "https://cards.scryfall.io/normal/front/e/a/ea53e2c9-0a3f-4fda-a6ab-9a558bb8f126.jpg?1783907020",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "1.13",
+   "inc": 48,
+   "syn": 35,
+   "why": "ramp"
+  },
+  {
+   "name": "Wight of the Reliquary",
+   "qty": 1,
+   "type_line": "Creature — Zombie Knight",
+   "mana_cost": "{B}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/a/8/a8c6ee26-fa74-4859-9a94-89b476d218d2.jpg?1783903742",
+   "img": "https://cards.scryfall.io/normal/front/a/8/a8c6ee26-fa74-4859-9a94-89b476d218d2.jpg?1783903742",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "0.92",
+   "inc": 39,
+   "syn": 32,
+   "why": "ramp"
+  },
+  {
+   "name": "Deathrite Shaman",
+   "qty": 1,
+   "type_line": "Creature — Elf Shaman",
+   "mana_cost": "{B/G}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/c/f/cfdb1c47-14be-491f-88b3-bed03489dbc5.jpg?1783913292",
+   "img": "https://cards.scryfall.io/normal/front/c/f/cfdb1c47-14be-491f-88b3-bed03489dbc5.jpg?1783913292",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "7.75",
+   "inc": 36,
+   "syn": 19,
+   "why": "ramp"
+  },
+  {
+   "name": "Harrow",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{2}{G}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/3/e/3e76be46-cf81-4fef-bc5b-f87666cb0413.jpg?1783906034",
+   "img": "https://cards.scryfall.io/normal/front/3/e/3e76be46-cf81-4fef-bc5b-f87666cb0413.jpg?1783906034",
+   "ci": [
+    "G"
+   ],
+   "eur": "0.25",
+   "inc": 33,
+   "syn": 20,
+   "why": "ramp"
+  },
+  {
+   "name": "Crop Rotation",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/5/2/523414cb-f8db-407a-808a-01454e03d8b9.jpg?1783918448",
+   "img": "https://cards.scryfall.io/normal/front/5/2/523414cb-f8db-407a-808a-01454e03d8b9.jpg?1783918448",
+   "ci": [
+    "G"
+   ],
+   "eur": "4.07",
+   "inc": 32,
+   "syn": 19,
+   "why": "ramp"
+  },
+  {
+   "name": "Nature's Lore",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{1}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/6/a/6a55cafa-cb5c-482c-b3c9-1b1f4f0c698d.jpg?1793281413",
+   "img": "https://cards.scryfall.io/normal/front/6/a/6a55cafa-cb5c-482c-b3c9-1b1f4f0c698d.jpg?1793281413",
+   "ci": [
+    "G"
+   ],
+   "eur": "2.18",
+   "inc": 32,
+   "syn": 2,
+   "why": "ramp"
+  },
+  {
+   "name": "Rampant Growth",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{1}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/0/9/099c081d-06ae-4ca5-ab3b-f70d01509258.jpg?1793281421",
+   "img": "https://cards.scryfall.io/normal/front/0/9/099c081d-06ae-4ca5-ab3b-f70d01509258.jpg?1793281421",
+   "ci": [
+    "G"
+   ],
+   "eur": "0.41",
+   "inc": 32,
+   "syn": -4,
+   "why": "ramp"
+  },
+  {
+   "name": "Birds of Paradise",
+   "qty": 1,
+   "type_line": "Creature — Bird",
+   "mana_cost": "{G}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/4/9/492c2f9a-51e7-4e0f-9899-23bf43ea988b.jpg?1783903230",
+   "img": "https://cards.scryfall.io/normal/front/4/9/492c2f9a-51e7-4e0f-9899-23bf43ea988b.jpg?1783903230",
+   "ci": [
+    "G"
+   ],
+   "eur": "8.45",
+   "inc": 27,
+   "syn": -2,
+   "why": "ramp"
+  },
+  {
+   "name": "Kishla Skimmer",
+   "qty": 1,
+   "type_line": "Creature — Bird Scout",
+   "mana_cost": "{G}{U}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/b/5/b5f1acb0-d73e-4814-8158-3645daf5c4cc.jpg?1783907309",
+   "img": "https://cards.scryfall.io/normal/front/b/5/b5f1acb0-d73e-4814-8158-3645daf5c4cc.jpg?1783907309",
+   "ci": [
+    "G",
+    "U"
+   ],
+   "eur": "0.16",
+   "inc": 52,
+   "syn": 43,
+   "why": "draw"
+  },
+  {
+   "name": "River Kelpie",
+   "qty": 1,
+   "type_line": "Creature — Beast",
+   "mana_cost": "{3}{U}{U}",
+   "cmc": 5,
+   "art": "https://cards.scryfall.io/art_crop/front/7/2/7203136a-2556-4489-ae1e-1ff13a488f39.jpg?1783907097",
+   "img": "https://cards.scryfall.io/normal/front/7/2/7203136a-2556-4489-ae1e-1ff13a488f39.jpg?1783907097",
+   "ci": [
+    "U"
+   ],
+   "eur": "0.32",
+   "inc": 36,
+   "syn": 29,
+   "why": "draw"
+  },
+  {
+   "name": "Tatyova, Benthic Druid",
+   "qty": 1,
+   "type_line": "Legendary Creature — Merfolk Druid",
+   "mana_cost": "{3}{G}{U}",
+   "cmc": 5,
+   "art": "https://cards.scryfall.io/art_crop/front/e/a/eabc978a-0666-472d-bdc6-d4b29d29eca4.jpg?1783909051",
+   "img": "https://cards.scryfall.io/normal/front/e/a/eabc978a-0666-472d-bdc6-d4b29d29eca4.jpg?1783909051",
+   "ci": [
+    "G",
+    "U"
+   ],
+   "eur": "0.15",
+   "inc": 34,
+   "syn": 17,
+   "why": "draw"
+  },
+  {
+   "name": "Assassin's Trophy",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{B}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/a/a/aaf258fc-3ba4-4b83-bdbf-10a07e0b6c03.jpg?1783903757",
+   "img": "https://cards.scryfall.io/normal/front/a/a/aaf258fc-3ba4-4b83-bdbf-10a07e0b6c03.jpg?1783903757",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "1.86",
+   "inc": 57,
+   "syn": 18,
+   "why": "removal"
+  },
+  {
+   "name": "Tear Asunder",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{1}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/e/4/e408c673-4a1f-45db-827a-75c501e1b3d6.jpg?1783906030",
+   "img": "https://cards.scryfall.io/normal/front/e/4/e408c673-4a1f-45db-827a-75c501e1b3d6.jpg?1783906030",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "0.26",
+   "inc": 49,
+   "syn": 37,
+   "why": "removal"
+  },
+  {
+   "name": "Lethal Scheme",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{2}{B}{B}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/b/2/b2d9c467-6e56-401c-ade1-95dad7e4e766.jpg?1783903236",
+   "img": "https://cards.scryfall.io/normal/front/b/2/b2d9c467-6e56-401c-ade1-95dad7e4e766.jpg?1783903236",
+   "ci": [
+    "B"
+   ],
+   "eur": "0.31",
+   "inc": 36,
+   "syn": 31,
+   "why": "removal"
+  },
+  {
+   "name": "Putrefy",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{1}{B}{G}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/a/d/ad6ed9f1-2014-49e2-91c6-2b55c8d60cdc.jpg?1783904538",
+   "img": "https://cards.scryfall.io/normal/front/a/d/ad6ed9f1-2014-49e2-91c6-2b55c8d60cdc.jpg?1783904538",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "0.19",
+   "inc": 29,
+   "syn": 7,
+   "why": "removal"
+  },
+  {
+   "name": "Awaken the Honored Dead",
+   "qty": 1,
+   "type_line": "Enchantment — Saga",
+   "mana_cost": "{B}{G}{U}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/1/4/14078a49-2230-4ad7-aea0-0c253813c646.jpg?1783907325",
+   "img": "https://cards.scryfall.io/normal/front/1/4/14078a49-2230-4ad7-aea0-0c253813c646.jpg?1783907325",
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "eur": "0.43",
+   "inc": 29,
+   "syn": 22,
+   "why": "removal"
+  },
+  {
+   "name": "Toxic Deluge",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{2}{B}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/1/d/1df2c2a6-94a9-4365-9bd5-dd5f2854c562.jpg?1793023039",
+   "img": "https://cards.scryfall.io/normal/front/1/d/1df2c2a6-94a9-4365-9bd5-dd5f2854c562.jpg?1793023039",
+   "ci": [
+    "B"
+   ],
+   "eur": "3.46",
+   "inc": 27,
+   "syn": 8,
+   "why": "wipe"
+  },
+  {
+   "name": "Counterspell",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{U}{U}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/4/f/4f616706-ec97-4923-bb1e-11a69fbaa1f8.jpg?1783909630",
+   "img": "https://cards.scryfall.io/normal/front/4/f/4f616706-ec97-4923-bb1e-11a69fbaa1f8.jpg?1783909630",
+   "ci": [
+    "U"
+   ],
+   "eur": "4.79",
+   "inc": 30,
+   "syn": -7,
+   "why": "counter"
+  },
+  {
+   "name": "An Offer You Can't Refuse",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{U}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/a/8/a829747f-cf9b-4d81-ba66-9f0630ed4565.jpg?1783909078",
+   "img": "https://cards.scryfall.io/normal/front/a/8/a829747f-cf9b-4d81-ba66-9f0630ed4565.jpg?1783909078",
+   "ci": [
+    "U"
+   ],
+   "eur": "4.04",
+   "inc": 29,
+   "syn": 5,
+   "why": "counter"
+  },
+  {
+   "name": "Colossal Grave-Reaver",
+   "qty": 1,
+   "type_line": "Creature — Dragon",
+   "mana_cost": "{6}{B}{G}",
+   "cmc": 8,
+   "art": "https://cards.scryfall.io/art_crop/front/7/c/7c3f7d76-528a-490a-852a-071adcd7bd55.jpg?1783907165",
+   "img": "https://cards.scryfall.io/normal/front/7/c/7c3f7d76-528a-490a-852a-071adcd7bd55.jpg?1783907165",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "13.50",
+   "inc": 85,
+   "syn": 68,
+   "why": "syn"
+  },
+  {
+   "name": "Life from the Loam",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{1}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/c/d/cdb6432f-3f56-4c92-b09a-2a5b64620c04.jpg?1783907137",
+   "img": "https://cards.scryfall.io/normal/front/c/d/cdb6432f-3f56-4c92-b09a-2a5b64620c04.jpg?1783907137",
+   "ci": [
+    "G"
+   ],
+   "eur": "5.99",
+   "inc": 78,
+   "syn": 61,
+   "why": "syn"
+  },
+  {
+   "name": "Hedron Crab",
+   "qty": 1,
+   "type_line": "Creature — Crab",
+   "mana_cost": "{U}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/d/1/d109b70e-862f-4d8a-8b40-ef6dc904868f.jpg?1783907106",
+   "img": "https://cards.scryfall.io/normal/front/d/1/d109b70e-862f-4d8a-8b40-ef6dc904868f.jpg?1783907106",
+   "ci": [
+    "U"
+   ],
+   "eur": "3.32",
+   "inc": 74,
+   "syn": 58,
+   "why": "syn"
+  },
+  {
+   "name": "Victimize",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{2}{B}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/e/e/ee008d81-df28-49a8-917d-44f66527e469.jpg?1783907079",
+   "img": "https://cards.scryfall.io/normal/front/e/e/ee008d81-df28-49a8-917d-44f66527e469.jpg?1783907079",
+   "ci": [
+    "B"
+   ],
+   "eur": "0.98",
+   "inc": 73,
+   "syn": 55,
+   "why": "syn"
+  },
+  {
+   "name": "Six",
+   "qty": 1,
+   "type_line": "Legendary Creature — Treefolk",
+   "mana_cost": "{2}{G}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/f/9/f9246b68-580f-4f53-883d-7900880e4b0d.jpg?1783911256",
+   "img": "https://cards.scryfall.io/normal/front/f/9/f9246b68-580f-4f53-883d-7900880e4b0d.jpg?1783911256",
+   "ci": [
+    "G"
+   ],
+   "eur": "4.86",
+   "inc": 70,
+   "syn": 54,
+   "why": "syn"
+  },
+  {
+   "name": "Ripples of Undeath",
+   "qty": 1,
+   "type_line": "Enchantment",
+   "mana_cost": "{1}{B}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/a/2/a201d1bc-e3fe-4f59-bd48-3683996ac308.jpg?1783911276",
+   "img": "https://cards.scryfall.io/normal/front/a/2/a201d1bc-e3fe-4f59-bd48-3683996ac308.jpg?1783911276",
+   "ci": [
+    "B"
+   ],
+   "eur": "7.39",
+   "inc": 68,
+   "syn": 53,
+   "why": "syn"
+  },
+  {
+   "name": "Gravecrawler",
+   "qty": 1,
+   "type_line": "Creature — Zombie",
+   "mana_cost": "{B}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/6/9/6987d609-ba0f-42bf-9b61-bdfb943c03b5.jpg?1783907138",
+   "img": "https://cards.scryfall.io/normal/front/6/9/6987d609-ba0f-42bf-9b61-bdfb943c03b5.jpg?1783907138",
+   "ci": [
+    "B"
+   ],
+   "eur": "1.29",
+   "inc": 62,
+   "syn": 52,
+   "why": "syn"
+  },
+  {
+   "name": "Living Death",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5,
+   "art": "https://cards.scryfall.io/art_crop/front/4/a/4ac29c46-f8ee-42ba-a98c-d785ba65485e.jpg?1783907088",
+   "img": "https://cards.scryfall.io/normal/front/4/a/4ac29c46-f8ee-42ba-a98c-d785ba65485e.jpg?1783907088",
+   "ci": [
+    "B"
+   ],
+   "eur": "5.75",
+   "inc": 64,
+   "syn": 51,
+   "why": "syn"
+  },
+  {
+   "name": "Wonder",
+   "qty": 1,
+   "type_line": "Creature — Incarnation",
+   "mana_cost": "{3}{U}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/5/6/567abd78-d4a3-4a33-9b5b-b5ca361059cc.jpg?1783907096",
+   "img": "https://cards.scryfall.io/normal/front/5/6/567abd78-d4a3-4a33-9b5b-b5ca361059cc.jpg?1783907096",
+   "ci": [
+    "U"
+   ],
+   "eur": "2.04",
+   "inc": 64,
+   "syn": 51,
+   "why": "syn"
+  },
+  {
+   "name": "Dread Return",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{2}{B}{B}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/3/4/34a87901-98bb-41dd-b566-bcb510c20022.jpg?1783915677",
+   "img": "https://cards.scryfall.io/normal/front/3/4/34a87901-98bb-41dd-b566-bcb510c20022.jpg?1783915677",
+   "ci": [
+    "B"
+   ],
+   "eur": "0.28",
+   "inc": 60,
+   "syn": 49,
+   "why": "syn"
+  },
+  {
+   "name": "Muldrotha, the Gravetide",
+   "qty": 1,
+   "type_line": "Legendary Creature — Elemental Avatar",
+   "mana_cost": "{3}{B}{G}{U}",
+   "cmc": 6,
+   "art": "https://cards.scryfall.io/art_crop/front/7/0/705b4d97-2f50-47f7-9053-d748f4337553.jpg?1783904538",
+   "img": "https://cards.scryfall.io/normal/front/7/0/705b4d97-2f50-47f7-9053-d748f4337553.jpg?1783904538",
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "eur": "0.88",
+   "inc": 70,
+   "syn": 48,
+   "why": "syn"
+  },
+  {
+   "name": "Stitcher's Supplier",
+   "qty": 1,
+   "type_line": "Creature — Zombie",
+   "mana_cost": "{B}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/2/e/2edcde06-b326-476e-884d-770187c785fe.jpg?1783907080",
+   "img": "https://cards.scryfall.io/normal/front/2/e/2edcde06-b326-476e-884d-770187c785fe.jpg?1783907080",
+   "ci": [
+    "B"
+   ],
+   "eur": "0.72",
+   "inc": 58,
+   "syn": 44,
+   "why": "syn"
+  },
+  {
+   "name": "Will of the Sultai",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{4}{G}",
+   "cmc": 5,
+   "art": "https://cards.scryfall.io/art_crop/front/3/7/37155f69-1d72-4fcb-80b3-548b7d78f9ec.jpg?1783907165",
+   "img": "https://cards.scryfall.io/normal/front/3/7/37155f69-1d72-4fcb-80b3-548b7d78f9ec.jpg?1783907165",
+   "ci": [
+    "G"
+   ],
+   "eur": "2.88",
+   "inc": 52,
+   "syn": 43,
+   "why": "syn"
+  },
+  {
+   "name": "Sidisi, Brood Tyrant",
+   "qty": 1,
+   "type_line": "Legendary Creature — Snake Shaman",
+   "mana_cost": "{1}{B}{G}{U}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/6/b/6b8e44d4-db67-4bf4-97c0-ffe6a0eb2954.jpg?1783915610",
+   "img": "https://cards.scryfall.io/normal/front/6/b/6b8e44d4-db67-4bf4-97c0-ffe6a0eb2954.jpg?1783915610",
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "eur": "0.82",
+   "inc": 50,
+   "syn": 39,
+   "why": "syn"
+  },
+  {
+   "name": "Hedge Shredder",
+   "qty": 1,
+   "type_line": "Artifact — Vehicle",
+   "mana_cost": "{2}{G}{G}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/3/9/39e83502-2ffd-4169-94e3-116701323ed5.jpg?1783909453",
+   "img": "https://cards.scryfall.io/normal/front/3/9/39e83502-2ffd-4169-94e3-116701323ed5.jpg?1783909453",
+   "ci": [
+    "G"
+   ],
+   "eur": "2.21",
+   "inc": 52,
+   "syn": 37,
+   "why": "syn"
+  },
+  {
+   "name": "Conduit of Worlds",
+   "qty": 1,
+   "type_line": "Artifact",
+   "mana_cost": "{2}{G}{G}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/8/3/8380eb8d-d1c3-4f96-b3b9-54845188c1d1.jpg?1783903232",
+   "img": "https://cards.scryfall.io/normal/front/8/3/8380eb8d-d1c3-4f96-b3b9-54845188c1d1.jpg?1783903232",
+   "ci": [
+    "G"
+   ],
+   "eur": "1.29",
+   "inc": 51,
+   "syn": 36,
+   "why": "syn"
+  },
+  {
+   "name": "Aftermath Analyst",
+   "qty": 1,
+   "type_line": "Creature — Elf Detective",
+   "mana_cost": "{1}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/6/6/66f135b4-8cb3-4a4e-86ae-81a3cf4b7259.jpg?1783906036",
+   "img": "https://cards.scryfall.io/normal/front/6/6/66f135b4-8cb3-4a4e-86ae-81a3cf4b7259.jpg?1783906036",
+   "ci": [
+    "G"
+   ],
+   "eur": "1.49",
+   "inc": 50,
+   "syn": 36,
+   "why": "syn"
+  },
+  {
+   "name": "The Scarab God",
+   "qty": 1,
+   "type_line": "Legendary Creature — God",
+   "mana_cost": "{3}{U}{B}",
+   "cmc": 5,
+   "art": "https://cards.scryfall.io/art_crop/front/f/4/f4f414ef-84a2-4694-9e98-51bee4576c84.jpg?1783915611",
+   "img": "https://cards.scryfall.io/normal/front/f/4/f4f414ef-84a2-4694-9e98-51bee4576c84.jpg?1783915611",
+   "ci": [
+    "B",
+    "U"
+   ],
+   "eur": "3.98",
+   "inc": 42,
+   "syn": 36,
+   "why": "syn"
+  },
+  {
+   "name": "Timeless Witness",
+   "qty": 1,
+   "type_line": "Creature — Human Shaman",
+   "mana_cost": "{2}{G}{G}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/8/b/8b63ec86-670b-4acd-b14c-3d90acbde087.jpg?1783907036",
+   "img": "https://cards.scryfall.io/normal/front/8/b/8b63ec86-670b-4acd-b14c-3d90acbde087.jpg?1783907036",
+   "ci": [
+    "G"
+   ],
+   "eur": "0.25",
+   "inc": 44,
+   "syn": 35,
+   "why": "syn"
+  },
+  {
+   "name": "Reanimate",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{B}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/3/6/368b6903-5fc4-43e7-bd44-46b8107c8bb4.jpg?1783909614",
+   "img": "https://cards.scryfall.io/normal/front/3/6/368b6903-5fc4-43e7-bd44-46b8107c8bb4.jpg?1783909614",
+   "ci": [
+    "B"
+   ],
+   "eur": "10.23",
+   "inc": 58,
+   "syn": 34,
+   "why": "syn"
+  },
+  {
+   "name": "Meren of Clan Nel Toth",
+   "qty": 1,
+   "type_line": "Legendary Creature — Human Shaman",
+   "mana_cost": "{2}{B}{G}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/5/0/508b1442-bf2c-4ad6-9bcf-bd894e081ab6.jpg?1783907026",
+   "img": "https://cards.scryfall.io/normal/front/5/0/508b1442-bf2c-4ad6-9bcf-bd894e081ab6.jpg?1783907026",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "3.22",
+   "inc": 41,
+   "syn": 34,
+   "why": "syn"
+  },
+  {
+   "name": "Craterhoof Behemoth",
+   "qty": 1,
+   "type_line": "Creature — Beast",
+   "mana_cost": "{5}{G}{G}{G}",
+   "cmc": 8,
+   "art": "https://cards.scryfall.io/art_crop/front/2/7/276f5cee-a501-4658-bd4d-7a044bf1ccbc.jpg?1783907345",
+   "img": "https://cards.scryfall.io/normal/front/2/7/276f5cee-a501-4658-bd4d-7a044bf1ccbc.jpg?1783907345",
+   "ci": [
+    "G"
+   ],
+   "eur": "24.84",
+   "inc": 40,
+   "syn": 32,
+   "why": "syn"
+  },
+  {
+   "name": "Phyrexian Reclamation",
+   "qty": 1,
+   "type_line": "Enchantment",
+   "mana_cost": "{B}",
+   "cmc": 1,
+   "art": "https://cards.scryfall.io/art_crop/front/1/0/10c09b68-1d92-42da-8d4d-0d60453a6aa7.jpg?1783907081",
+   "img": "https://cards.scryfall.io/normal/front/1/0/10c09b68-1d92-42da-8d4d-0d60453a6aa7.jpg?1783907081",
+   "ci": [
+    "B"
+   ],
+   "eur": "2.93",
+   "inc": 39,
+   "syn": 32,
+   "why": "syn"
+  },
+  {
+   "name": "Syr Konrad, the Grim",
+   "qty": 1,
+   "type_line": "Legendary Creature — Human Knight",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5,
+   "art": "https://cards.scryfall.io/art_crop/front/4/4/443a4eac-f972-4027-aed4-552d4edc2ce1.jpg?1783909613",
+   "img": "https://cards.scryfall.io/normal/front/4/4/443a4eac-f972-4027-aed4-552d4edc2ce1.jpg?1783909613",
+   "ci": [
+    "B"
+   ],
+   "eur": "1.11",
+   "inc": 46,
+   "syn": 30,
+   "why": "syn"
+  },
+  {
+   "name": "Eternal Witness",
+   "qty": 1,
+   "type_line": "Creature — Human Shaman",
+   "mana_cost": "{1}{G}{G}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/3/9/39704000-65d3-4d39-849e-a3b617376bbc.jpg?1783915632",
+   "img": "https://cards.scryfall.io/normal/front/3/9/39704000-65d3-4d39-849e-a3b617376bbc.jpg?1783915632",
+   "ci": [
+    "G"
+   ],
+   "eur": "0.75",
+   "inc": 52,
+   "syn": 29,
+   "why": "syn"
+  },
+  {
+   "name": "Ob Nixilis, the Fallen",
+   "qty": 1,
+   "type_line": "Legendary Creature — Demon",
+   "mana_cost": "{3}{B}{B}",
+   "cmc": 5,
+   "art": "https://cards.scryfall.io/art_crop/front/d/c/dc9d3ada-9d0d-489a-89b7-08f53f6601e1.jpg?1783907081",
+   "img": "https://cards.scryfall.io/normal/front/d/c/dc9d3ada-9d0d-489a-89b7-08f53f6601e1.jpg?1783907081",
+   "ci": [
+    "B"
+   ],
+   "eur": "2.47",
+   "inc": 38,
+   "syn": 29,
+   "why": "syn"
+  },
+  {
+   "name": "Avenger of Zendikar",
+   "qty": 1,
+   "type_line": "Creature — Elemental",
+   "mana_cost": "{5}{G}{G}",
+   "cmc": 7,
+   "art": "https://cards.scryfall.io/art_crop/front/c/6/c6f1e60f-a195-4590-80b0-86767de6c423.jpg?1783904552",
+   "img": "https://cards.scryfall.io/normal/front/c/6/c6f1e60f-a195-4590-80b0-86767de6c423.jpg?1783904552",
+   "ci": [
+    "G"
+   ],
+   "eur": "0.64",
+   "inc": 39,
+   "syn": 27,
+   "why": "syn"
+  },
+  {
+   "name": "Cauldron of Essence",
+   "qty": 1,
+   "type_line": "Artifact",
+   "mana_cost": "{1}{B}{G}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/b/7/b7091740-e70c-4cf2-8d3d-b8e1ac1fbbdd.jpg?1783903647",
+   "img": "https://cards.scryfall.io/normal/front/b/7/b7091740-e70c-4cf2-8d3d-b8e1ac1fbbdd.jpg?1783903647",
+   "ci": [
+    "B",
+    "G"
+   ],
+   "eur": "3.23",
+   "inc": 35,
+   "syn": 27,
+   "why": "syn"
+  },
+  {
+   "name": "Kotis, Sibsig Champion",
+   "qty": 1,
+   "type_line": "Legendary Creature — Zombie Warrior",
+   "mana_cost": "{B}{G}{U}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/b/9/b9ea2e9c-c1c7-4870-877a-023118909f56.jpg?1783907189",
+   "img": "https://cards.scryfall.io/normal/front/b/9/b9ea2e9c-c1c7-4870-877a-023118909f56.jpg?1783907189",
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "eur": "0.48",
+   "inc": 32,
+   "syn": 27,
+   "why": "syn"
+  },
+  {
+   "name": "Grapple with the Past",
+   "qty": 1,
+   "type_line": "Instant",
+   "mana_cost": "{1}{G}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/7/6/76c25c9a-245b-41c7-a75d-8061eb231389.jpg?1783907045",
+   "img": "https://cards.scryfall.io/normal/front/7/6/76c25c9a-245b-41c7-a75d-8061eb231389.jpg?1783907045",
+   "ci": [
+    "G"
+   ],
+   "eur": "0.17",
+   "inc": 33,
+   "syn": 26,
+   "why": "syn"
+  },
+  {
+   "name": "Afterlife from the Loam",
+   "qty": 1,
+   "type_line": "Sorcery",
+   "mana_cost": "{5}{B}{B}{B}",
+   "cmc": 8,
+   "art": "https://cards.scryfall.io/art_crop/front/9/3/9361b548-a8d9-4e57-98cf-0c464742e1c9.jpg?1783907179",
+   "img": "https://cards.scryfall.io/normal/front/9/3/9361b548-a8d9-4e57-98cf-0c464742e1c9.jpg?1783907179",
+   "ci": [
+    "B"
+   ],
+   "eur": "1.27",
+   "inc": 32,
+   "syn": 26,
+   "why": "syn"
+  },
+  {
+   "name": "Lost Monarch of Ifnir",
+   "qty": 1,
+   "type_line": "Creature — Zombie Noble",
+   "mana_cost": "{3}{B}",
+   "cmc": 4,
+   "art": "https://cards.scryfall.io/art_crop/front/c/a/cae37ab0-9d60-45e9-98cb-e7427e508bc5.jpg?1783907751",
+   "img": "https://cards.scryfall.io/normal/front/c/a/cae37ab0-9d60-45e9-98cb-e7427e508bc5.jpg?1783907751",
+   "ci": [
+    "B"
+   ],
+   "eur": "1.34",
+   "inc": 26,
+   "syn": 23,
+   "why": "syn"
+  },
+  {
+   "name": "Grave Researcher // Reanimate",
+   "qty": 1,
+   "type_line": "Creature — Troll Warlock // Sorcery",
+   "mana_cost": "{2}{B} // {B}",
+   "cmc": 3,
+   "art": "https://cards.scryfall.io/art_crop/front/8/b/8b1e10e8-ea14-4761-910b-4072e2a18456.jpg?1783903680",
+   "img": "https://cards.scryfall.io/normal/front/8/b/8b1e10e8-ea14-4761-910b-4072e2a18456.jpg?1783903680",
+   "ci": [
+    "B"
+   ],
+   "eur": "2.38",
+   "inc": 28,
+   "syn": 22,
+   "why": "syn"
+  },
+  {
+   "name": "Liliana the Repentant",
+   "qty": 1,
+   "type_line": "Legendary Creature — Human Warlock",
+   "mana_cost": "{1}{B}",
+   "cmc": 2,
+   "art": "https://cards.scryfall.io/art_crop/front/1/e/1eb25a6c-d6b4-465d-990e-f1ab86b26b69.jpg?1788329273",
+   "img": "https://cards.scryfall.io/normal/front/1/e/1eb25a6c-d6b4-465d-990e-f1ab86b26b69.jpg?1788329273",
+   "ci": [
+    "B"
+   ],
+   "eur": "0.71",
+   "inc": 25,
+   "syn": 22,
+   "why": "syn"
+  }
+ ],
+ "blocked": [
+  {
+   "name": "Tortured Existence",
+   "why": "combo da 2 carte con Kheru Goldkeeper",
+   "inc": 45,
+   "img": "https://cards.scryfall.io/normal/front/1/7/1754b92b-d6f9-4503-af01-dee03f72a048.jpg?1783946558",
+   "art": "https://cards.scryfall.io/art_crop/front/1/7/1754b92b-d6f9-4503-af01-dee03f72a048.jpg?1783946558",
+   "check": true
+  },
+  {
+   "name": "Dakmor Salvage",
+   "why": "combo da 2 carte con The Gitrog Monster",
+   "inc": 27,
+   "img": "https://cards.scryfall.io/normal/front/7/2/72474b66-1dda-409d-8703-b026c1777081.jpg?1783906015",
+   "art": "https://cards.scryfall.io/art_crop/front/7/2/72474b66-1dda-409d-8703-b026c1777081.jpg?1783906015",
+   "check": true
+  },
+  {
+   "name": "Cyclonic Rift",
+   "why": "Game Changer oltre i 3",
+   "inc": 15,
+   "img": "https://cards.scryfall.io/normal/front/d/f/dfb7c4b9-f2f4-4d4e-baf2-86551c8150fe.jpg?1783913339",
+   "art": "https://cards.scryfall.io/art_crop/front/d/f/dfb7c4b9-f2f4-4d4e-baf2-86551c8150fe.jpg?1783913339"
+  },
+  {
+   "name": "Fierce Guardianship",
+   "why": "Game Changer oltre i 3",
+   "inc": 10,
+   "img": "https://cards.scryfall.io/normal/front/f/7/f7f3dd95-bd14-4e0f-a388-444f9cf1b0dc.jpg?1783915698",
+   "art": "https://cards.scryfall.io/art_crop/front/f/7/f7f3dd95-bd14-4e0f-a388-444f9cf1b0dc.jpg?1783915698"
+  },
+  {
+   "name": "Glacial Chasm",
+   "why": "Game Changer oltre i 3",
+   "inc": 10,
+   "img": "https://cards.scryfall.io/normal/front/0/c/0c008129-daba-46bc-829c-d2c0c13ecdd3.jpg?1783942589",
+   "art": "https://cards.scryfall.io/art_crop/front/0/c/0c008129-daba-46bc-829c-d2c0c13ecdd3.jpg?1783942589"
+  },
+  {
+   "name": "Gifts Ungiven",
+   "why": "Game Changer oltre i 3",
+   "inc": 9,
+   "img": "https://cards.scryfall.io/normal/front/c/c/cc950b6c-0346-4939-b36b-9f10a75f7a32.jpg?1783921916",
+   "art": "https://cards.scryfall.io/art_crop/front/c/c/cc950b6c-0346-4939-b36b-9f10a75f7a32.jpg?1783921916"
+  },
+  {
+   "name": "Mana Drain",
+   "why": "Game Changer oltre i 3",
+   "inc": 8,
+   "img": "https://cards.scryfall.io/normal/front/3/c/3c429c40-2389-41e5-8681-4bb274e25eba.jpg?1797246727",
+   "art": "https://cards.scryfall.io/art_crop/front/3/c/3c429c40-2389-41e5-8681-4bb274e25eba.jpg?1797246727"
+  },
+  {
+   "name": "Rhystic Study",
+   "why": "Game Changer oltre i 3",
+   "inc": 6,
+   "img": "https://cards.scryfall.io/normal/front/9/f/9f37c5b6-a59c-45cd-9a99-e9357fe9ea1b.jpg?1783919146",
+   "art": "https://cards.scryfall.io/art_crop/front/9/f/9f37c5b6-a59c-45cd-9a99-e9357fe9ea1b.jpg?1783919146"
+  },
+  {
+   "name": "Demonic Tutor",
+   "why": "Game Changer oltre i 3",
+   "inc": 5,
+   "img": "https://cards.scryfall.io/normal/front/a/2/a24b4cb6-cebb-428b-8654-74347a6a8d63.jpg?1783915679",
+   "art": "https://cards.scryfall.io/art_crop/front/a/2/a24b4cb6-cebb-428b-8654-74347a6a8d63.jpg?1783915679"
+  }
+ ],
+ "bc": {
+  "1": 46550,
+  "2": 885516,
+  "3": 966397,
+  "4": 398461,
+  "5": 145866
+ }
+}

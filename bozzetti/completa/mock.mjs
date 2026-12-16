@@ -11,7 +11,7 @@ const css = fs.readFileSync(dir + 'completa.css', 'utf8');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const front = (n) => n.split(' // ')[0];
 const art = (n) => deck.cards.find((c) => front(c.name) === n)?.art || '';
-const mana = (m) => (front(m || '').match(/\{[^}]+\}/g) || []).map((t) => `<img class="ms" src="https://svgs.scryfall.io/card-symbols/${t.replace(/[{}/]/g, '')}.svg" alt="">`).join('');
+const mana = (m) => (front(m || '').match(/\{[^}]+\}/g) || []).map((t) => `<img class="sym" src="https://svgs.scryfall.io/card-symbols/${t.replace(/[{}/]/g, '')}.svg" alt="">`).join('');
 const ICON = {
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
