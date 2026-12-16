@@ -1,0 +1,184 @@
+{
+ "bracket": 3,
+ "decks": null,
+ "before": {
+  "app": 4,
+  "two": [
+   [
+    "Orthion, Hero of Lavabrink",
+    "Terror of the Peaks"
+   ],
+   [
+    "Rionya, Fire Dancer",
+    "Terror of the Peaks"
+   ],
+   [
+    "Devastating Onslaught",
+    "Terror of the Peaks"
+   ]
+  ],
+  "gc": [
+   "The One Ring",
+   "Jeska's Will"
+  ]
+ },
+ "after": {
+  "app": 3,
+  "two": [],
+  "gc": [
+   "The One Ring",
+   "Jeska's Will"
+  ]
+ },
+ "counts": {
+  "now": {
+   "land": 33,
+   "rocks": 6,
+   "ramp": 19,
+   "draw": 9,
+   "removal": 11,
+   "wipe": 1,
+   "tutor": 2,
+   "counter": 1
+  },
+  "targets": {
+   "land": 35,
+   "rocks": 5,
+   "ramp": 20,
+   "draw": 7,
+   "removal": 3,
+   "wipe": 1,
+   "tutor": 0,
+   "counter": 0
+  },
+  "before": {
+   "land": 33,
+   "rocks": 6,
+   "ramp": 19,
+   "draw": 9,
+   "removal": 10,
+   "wipe": 1,
+   "tutor": 2,
+   "counter": 1
+  },
+  "after": {
+   "land": 34,
+   "rocks": 6,
+   "ramp": 19,
+   "draw": 9,
+   "removal": 10,
+   "wipe": 1,
+   "tutor": 2,
+   "counter": 1
+  }
+ },
+ "out": [
+  {
+   "name": "Terror of the Peaks",
+   "reason": "in 3 combo da 2 carte",
+   "combos": [
+    [
+     "Orthion, Hero of Lavabrink",
+     "Terror of the Peaks"
+    ],
+    [
+     "Rionya, Fire Dancer",
+     "Terror of the Peaks"
+    ],
+    [
+     "Devastating Onslaught",
+     "Terror of the Peaks"
+    ]
+   ],
+   "art": "https://cards.scryfall.io/art_crop/front/9/0/904ff94a-4db4-44a6-8593-89c32905b3fc.jpg?1783911813",
+   "img": "https://cards.scryfall.io/normal/front/9/0/904ff94a-4db4-44a6-8593-89c32905b3fc.jpg?1783911813",
+   "mana_cost": "{3}{R}{R}",
+   "type_line": "Creature — Dragon",
+   "color_identity": [
+    "R"
+   ],
+   "inc": 17
+  }
+ ],
+ "remove": [],
+ "add": [
+  {
+   "name": "Command Beacon",
+   "qty": 1,
+   "why": "land",
+   "img": "https://cards.scryfall.io/normal/front/e/5/e537cbf9-1e27-48bf-bb52-97daf3e5b41d.jpg?1793111989",
+   "inc": 23,
+   "syn": 17
+  }
+ ],
+ "swaps": [
+  {
+   "key": "ramp",
+   "out": "_____ Goblin",
+   "in": "Cultivate",
+   "outArt": "https://cards.scryfall.io/art_crop/front/5/8/5819e3f3-da49-4003-88ce-f3b7bb495787.jpg?1784072707",
+   "inImg": "https://cards.scryfall.io/normal/front/a/7/a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba.jpg?1793281380",
+   "inArt": "https://cards.scryfall.io/art_crop/front/a/7/a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba.jpg?1793281380",
+   "outInc": 11,
+   "inInc": 60
+  },
+  {
+   "key": "draw",
+   "out": "Vaultborn Tyrant",
+   "in": "Rishkar's Expertise",
+   "outArt": "https://cards.scryfall.io/art_crop/front/6/2/62b3f560-262b-4bc3-9aef-535fd7082c28.jpg?1784634289",
+   "inImg": "https://cards.scryfall.io/normal/front/e/f/efa9d2dc-b3b8-4475-bbfc-2db457ee4ffd.jpg?1783913855",
+   "inArt": "https://cards.scryfall.io/art_crop/front/e/f/efa9d2dc-b3b8-4475-bbfc-2db457ee4ffd.jpg?1783913855",
+   "inInc": 37
+  },
+  {
+   "key": "removal",
+   "out": "Kogla, the Titan Ape",
+   "in": "Lightning Bolt",
+   "outArt": "https://cards.scryfall.io/art_crop/front/3/c/3c35ca79-eb72-427a-a8ed-404b2214389a.jpg?1783931034",
+   "inImg": "https://cards.scryfall.io/normal/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg?1783903008",
+   "inArt": "https://cards.scryfall.io/art_crop/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg?1783903008",
+   "inInc": 24
+  },
+  {
+   "key": "tutor",
+   "out": "Formidable Speaker",
+   "in": "Worldly Tutor",
+   "outArt": "https://cards.scryfall.io/art_crop/front/2/6/265522eb-4f6a-40e7-b374-3833fa63c80b.jpg?1783904430",
+   "inImg": "https://cards.scryfall.io/normal/front/f/3/f39aa2e9-e294-4ce6-bf5e-e1f579101a7a.jpg?1783918434",
+   "inArt": "https://cards.scryfall.io/art_crop/front/f/3/f39aa2e9-e294-4ce6-bf5e-e1f579101a7a.jpg?1783918434",
+   "inInc": 23
+  }
+ ],
+ "blocked": [
+  {
+   "name": "Ancient Tomb",
+   "why": "Game Changer",
+   "inc": 20,
+   "art": "https://cards.scryfall.io/art_crop/front/b/d/bd3d4b4b-cf31-4f89-8140-9650edb03c7b.jpg?1797249743",
+   "img": "https://cards.scryfall.io/normal/front/b/d/bd3d4b4b-cf31-4f89-8140-9650edb03c7b.jpg?1797249743"
+  },
+  {
+   "name": "Gemstone Caverns",
+   "why": "Game Changer",
+   "inc": 15,
+   "art": "https://cards.scryfall.io/art_crop/front/7/f/7f273641-c5f3-48bc-b89e-3cff52d26a0b.jpg?1797246648",
+   "img": "https://cards.scryfall.io/normal/front/7/f/7f273641-c5f3-48bc-b89e-3cff52d26a0b.jpg?1797246648"
+  },
+  {
+   "name": "Mana Vault",
+   "why": "Game Changer",
+   "inc": 12,
+   "art": "https://cards.scryfall.io/art_crop/front/c/1/c1a31d52-a407-4ded-bfca-cc812f11afa0.jpg?1783921790",
+   "img": "https://cards.scryfall.io/normal/front/c/1/c1a31d52-a407-4ded-bfca-cc812f11afa0.jpg?1783921790"
+  },
+  {
+   "name": "Gaea's Cradle",
+   "why": "Game Changer",
+   "inc": 6,
+   "art": "https://cards.scryfall.io/art_crop/front/2/5/25b0b816-0583-44aa-9dc5-f3ff48993a51.jpg?1783946299",
+   "img": "https://cards.scryfall.io/normal/front/2/5/25b0b816-0583-44aa-9dc5-f3ff48993a51.jpg?1783946299"
+  }
+ ],
+ "deckSize": 100
+}
