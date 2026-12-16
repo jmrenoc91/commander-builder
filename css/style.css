@@ -1212,3 +1212,11 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .cbsteps li::marker { color: var(--ag2); font-weight: 600; }
 .cbmore { width: 100%; padding: 10px; font-size: 13px; color: var(--ag1); border-radius: 12px; background: rgba(255,255,255,.04); }
 .cbsec .bsrc { margin: 4px 4px 0; border-top: 0; padding-top: 0; }
+/* v40: intestazione delle Combo in un riquadro di vetro con il riepilogo */
+.cbsec > .sh { margin: 14px 2px 8px; width: calc(100% - 4px); padding: 14px 14px 12px; border-radius: 18px; background: rgba(22,24,31,.6);
+  border: 1px solid var(--gline, var(--line)); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); flex-wrap: wrap; row-gap: 8px; }
+.cbsum { flex-basis: 100%; display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12.5px; color: #aab0bd; }
+.cbsum > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cbsum b { color: #e8eaef; font-weight: 600; }
+.cbfan { display: flex; padding-left: 9px; flex: none; }
+.cbfan img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; margin-left: -9px; border: 1.5px solid #16181f; background: var(--surface-2); box-shadow: 0 2px 6px rgba(0,0,0,.5); }
