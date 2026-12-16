@@ -838,6 +838,33 @@ test('bracket: simulazione con seme (stessi numeri a ogni apertura), comandante 
   assert.equal(simulate({ deck, combos: [], games: 100 }).comboBy[10], 0);
 });
 
+test('bracket: correzioni della simulazione (v38)', () => {
+  // carte che il testo non faceva riconoscere
+  assert.equal(manaInfo(card({ name: 'Arbor Elf', type_line: 'Creature — Elf Druid', oracle_text: '{T}: Untap target Forest.' })).kind, 'dork');
+  assert.equal(manaInfo(card({ name: 'Wild Growth', type_line: 'Enchantment — Aura', cmc: 1, oracle_text: 'Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an additional {G}.' })).kind, 'rock');
+  assert.equal(manaInfo(card({ name: "Jeska's Will", type_line: 'Sorcery', cmc: 3 })).n, 3);
+  // Cultivate: una terra in campo tappata
+  assert.deepEqual(manaInfo(card({ name: 'Cultivate', type_line: 'Sorcery', cmc: 3, oracle_text: 'Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.' })), { kind: 'fetchland', n: 1, tapped: true });
+  // shockland e Game Trail stappate, Commercial District tappata
+  assert.equal(manaInfo(card({ name: 'Stomping Ground', type_line: 'Land — Mountain Forest', oracle_text: '({T}: Add {R} or {G}.)\nAs Stomping Ground enters, you may pay 2 life. If you don\'t, it enters tapped.' })).tapped, false);
+  assert.equal(manaInfo(card({ name: 'Game Trail', type_line: 'Land', oracle_text: 'As Game Trail enters, you may reveal a Mountain or Forest card from your hand. If you don\'t, Game Trail enters tapped.\n{T}: Add {R} or {G}.' })).tapped, false);
+  assert.equal(manaInfo(card({ name: 'Commercial District', type_line: 'Land — Mountain Forest', oracle_text: '({T}: Add {R} or {G}.)\nCommercial District enters tapped.' })).tapped, true);
+  // un comandante da 7 con 7 rituali da +2: i rituali servono anche al comandante
+  const big = (extra) => ({ ...simDeck(extra), commanders: [card({ name: 'Big Boss', type_line: 'Legendary Creature — Dinosaur', cmc: 7 })] });
+  const rit = Array.from({ length: 12 }, (_, i) => card({ name: `Song ${i}`, type_line: 'Instant', cmc: 1, oracle_text: 'Add {R}{R}{R}.' }));
+  const without = simulate({ deck: big([]), combos: [], games: 400 }).cmdTurn;
+  const withRit = simulate({ deck: big(rit), combos: [], games: 400 }).cmdTurn;
+  assert.ok(withRit < without - 0.5, `${withRit} vs ${without}`);
+  // Spirit Guide: si esiliano dalla mano senza pagare
+  const sg = Array.from({ length: 12 }, () => card({ name: 'Simian Spirit Guide', type_line: 'Creature — Ape Spirit', cmc: 3 }));
+  assert.ok(simulate({ deck: big(sg), combos: [], games: 400 }).cmdTurn < without - 0.5);
+  // carta a due facce con una terra sul retro: conta come terra
+  const mdfc = Array.from({ length: 20 }, (_, i) => card({ name: `Disciple ${i}`, type_line: 'Creature — Elf // Land', cmc: 6, oracle_text: '—\n—\n{T}: Add {G}.' }));
+  const lands = { ...simDeck([]), cards: [card({ name: 'Mountain', type_line: 'Basic Land — Mountain', oracle_text: '({T}: Add {R}.)', qty: 16 }), ...Array.from({ length: 63 }, (_, i) => card({ name: `Bear ${i}`, type_line: 'Creature — Bear', cmc: 4 })), ...mdfc] };
+  const noMdfc = { ...lands, cards: lands.cards.map((c) => c.name.startsWith('Disciple') ? { ...c, type_line: 'Creature — Elf' } : c) };
+  assert.ok(simulate({ deck: lands, combos: [], games: 400 }).cmdTurn < simulate({ deck: noMdfc, combos: [], games: 400 }).cmdTurn);
+});
+
 test('bracket: bracket secondo le regole e la velocità', () => {
   const gc = (names) => names.map((name) => card({ name }));
   const base = { commanders: [card({ name: 'Boss' })], cards: [] };

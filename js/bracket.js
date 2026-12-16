@@ -127,7 +127,10 @@ const FIXED = {
   "Lion's Eye Diamond": { kind: 'ritual', n: 3 }, 'Jeweled Lotus': { kind: 'ritual', n: 3 }, 'Lotus Petal': { kind: 'ritual', n: 1 },
   'Chrome Mox': { kind: 'rock', n: 1 }, 'Mox Diamond': { kind: 'rock', n: 1 }, 'Mox Opal': { kind: 'rock', n: 1 }, 'Mox Amber': { kind: 'rock', n: 1 },
   'Dockside Extortionist': { kind: 'treasure', n: 3 }, 'Smothering Tithe': { kind: 'treasure', n: 1, each: true },
-  'Rite of Flame': { kind: 'ritual', n: 2 }, 'Simian Spirit Guide': { kind: 'ritual', n: 1 }, 'Elvish Spirit Guide': { kind: 'ritual', n: 1 },
+  'Rite of Flame': { kind: 'ritual', n: 2 }, 'Simian Spirit Guide': { kind: 'ritual', n: 1, free: true }, 'Elvish Spirit Guide': { kind: 'ritual', n: 1, free: true },
+  // v38: carte che il testo non fa riconoscere (stappa una Foresta, Aura sulla terra, sacrificio, mana per carta in mano)
+  'Arbor Elf': { kind: 'dork', n: 1 }, 'Wild Growth': { kind: 'rock', n: 1 }, 'Tinder Wall': { kind: 'ritual', n: 1 },
+  "Jeska's Will": { kind: 'ritual', n: 3 },
   Exploration: { kind: 'extraLand', n: 1 }, 'Azusa, Lost but Seeking': { kind: 'extraLand', n: 2 }, Burgeoning: { kind: 'extraLand', n: 1 },
 };
 const countAdd = (txt) => {
@@ -142,12 +145,12 @@ export function manaInfo(c) {
   if (FIXED[name]) return FIXED[name];
   const t = c.type_line || '';
   const o = (c.oracle_text || '').split('\n—\n')[0];
-  const tapped = /enters (the battlefield )?tapped(?![^.]*unless)/i.test(o);
+  const tapped = /enters (the battlefield )?tapped(?![^.]*unless)/i.test(o) && !/you may (pay \d+ life|reveal)/i.test(o);
   if (/\bLand\b/.test(t) && !/^Instant|^Sorcery/.test(t)) return { kind: 'land', n: Math.max(1, Math.min(2, countAdd(o) || 1)), tapped };
   if (/you may play (an|two) additional lands?/i.test(o)) return { kind: 'extraLand', n: /two additional/.test(o) ? 2 : 1 };
-  const landSearch = o.match(/search your library for (?:up to )?(a|an|one|two|three) (?:basic )?(?:\w+ )?(?:land|Forest|Plains|Island|Swamp|Mountain)[^.]*?put (?:it|them|that card|those cards|one of (?:them|those cards)) onto the battlefield( tapped)?/i);
+  const landSearch = o.match(/search your library for (?:up to )?(a|an|one|two|three) (?:basic )?(?:\w+ )?(?:land|Forest|Plains|Island|Swamp|Mountain)[^.]*?put (?:it|them|that card|those cards|one|one of (?:them|those cards)) onto the battlefield( tapped)?/i);
   if (landSearch && !/\bLand\b/.test(t)) {
-    const n = /put one of (them|those cards) onto the battlefield/i.test(o) ? 1 : NUM[landSearch[1]] || 1;
+    const n = /put one (of (them|those cards) )?onto the battlefield/i.test(o) ? 1 : NUM[landSearch[1]] || 1;
     return { kind: 'fetchland', n, tapped: !!landSearch[2] };
   }
   if (/spells? you cast costs? \{1\} less|costs? \{1\} less to cast/i.test(o) && !/Instant|Sorcery/.test(t)) return { kind: 'reducer', n: 1 };
@@ -174,12 +177,12 @@ export function simCard(card) {
   const o = (card.oracle_text || '').split('\n—\n')[0];
   const t = card.type_line || '';
   const m = manaInfo(card);
-  const land = /\bLand\b/.test(t.split(' // ')[0]) && !/^(Instant|Sorcery)/.test(t);
+  const land = /\bLand\b/.test(t) && !/^(Instant|Sorcery)/.test(t); // v38: anche col retro terra (Disciple of Freyalise)
   const tutor = !land && /search your library for (a|an|any|up to (one|two|three)) (?!basic)(?![^.]*\bland\b)[^.]*card/i.test(o);
   const dm = o.match(/draws? (a|an|one|two|three|four) cards?/i);
   const permanent = !/Instant|Sorcery/.test(t);
   const drawEach = permanent && dm && /whenever|at the beginning/i.test(o) ? 1 : 0;
-  return { front: front(card.name), cmc: land ? 0 : card.cmc || 0, land, m, tutor, tutorTop: tutor && /top of your library/i.test(o),
+  return { front: front(card.name), cmc: land || m.free ? 0 : card.cmc || 0, land, m, tutor, tutorTop: tutor && /top of your library/i.test(o),
     drawEach, drawOnce: dm && !drawEach ? NUMW[dm[1].toLowerCase()] || 1 : 0, permanent };
 }
 // Generatore casuale con seme: stesso mazzo, stessi numeri a ogni apertura.
@@ -197,6 +200,7 @@ export function simulate({ deck, combos, games = 2000, maxT = 10, seed = 1 }) {
   const commanders = deck.commanders.map(simCard);
   const pieces = combos.map((c) => c.cards);
   const cmdNames = new Set(commanders.map((c) => c.front));
+  const cmdCost = Math.max(0, ...commanders.map((c) => c.cmc));
   const allPieces = new Set(pieces.flat());
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   let cmdSum = 0, cmdCount = 0;
@@ -208,14 +212,17 @@ export function simulate({ deck, combos, games = 2000, maxT = 10, seed = 1 }) {
       lib = shuffle([...library]); hand = lib.splice(0, 7);
       const L = hand.filter((c) => c.land).length;
       const fast = hand.filter((c) => !c.land && c.cmc <= 2 && RAMP.has(c.m.kind)).length;
-      if ((L >= 2 && L <= 5) || (L >= 1 && fast >= 2) || mull === 2) { hand.sort((a, b) => b.cmc - a.cmc); lib.push(...hand.splice(0, mull)); break; }
+      // v38: con un comandante da 5 o più mana la prima mano da 7 deve avere almeno 4 tra terre e ramp economico
+      const ramp = hand.filter((c) => !c.land && RAMP.has(c.m.kind) && c.cmc <= 3).length;
+      const okBig = cmdCost < 5 || mull > 0 || (L >= 2 && L + ramp >= 4);
+      if ((((L >= 2 && L <= 5) || (L >= 1 && fast >= 2)) && okBig) || mull === 2) { hand.sort((a, b) => b.cmc - a.cmc); lib.push(...hand.splice(0, mull)); break; }
     }
     const bf = new Set(), cmdIn = new Set();
     let lands = 0, tappedLands = 0, rocks = 0, sick = 0, dorks = 0, reduce = 0, extraLand = 0, treasureEach = 0, drawEach = 0, comboT = 0, cmdT = 0;
     for (let t = 1; t <= maxT && !comboT; t++) {
       dorks += sick; sick = 0; lands += tappedLands; tappedLands = 0;
       const draw = (n) => { for (let i = 0; i < n && lib.length; i++) hand.push(lib.shift()); };
-      if (t > 1) draw(1);
+      if (t > 1 || g % 4) draw(1); // v38: in 4 giocatori si gioca per primi solo 1 volta su 4
       draw(drawEach);
       for (let k = 0; k <= extraLand; k++) {
         const li = hand.findIndex((c) => c.land);
@@ -273,7 +280,17 @@ export function simulate({ deck, combos, games = 2000, maxT = 10, seed = 1 }) {
       }
       // ramp economica, comandante, altra ramp, pezzi di combo permanenti, pescate
       for (let c; (c = hand.filter((x) => !x.land && RAMP.has(x.m.kind) && cost(x) <= mana && cost(x) <= 2).sort((a, b) => cost(a) - cost(b))[0]);) cast(c);
-      for (const cm of commanders) if (!cmdIn.has(cm.front) && cost(cm) <= mana) { mana -= cost(cm); cmdIn.add(cm.front); bf.add(cm.front); if (!cmdT) cmdT = t; }
+      for (const cm of commanders) {
+        if (cmdIn.has(cm.front)) continue;
+        // v38: i rituali in mano servono anche a lanciare il comandante (prima i più grandi, solo se bastano)
+        const rits = hand.filter((x) => x.m.kind === 'ritual' && x.m.n > 0).sort((a, b) => b.m.n - a.m.n);
+        const use = [];
+        let extra = 0, pay = 0;
+        for (const r of rits) { if (cost(cm) <= mana + extra) break; if (pay + cost(r) > mana + extra) continue; use.push(r); pay += cost(r); extra += r.m.n; }
+        if (cost(cm) > mana + extra) continue;
+        for (const r of use) { hand.splice(hand.indexOf(r), 1); mana += r.m.n; }
+        mana -= cost(cm); cmdIn.add(cm.front); bf.add(cm.front); if (!cmdT) cmdT = t;
+      }
       for (const c of hand.filter((x) => !x.land && RAMP.has(x.m.kind)).sort((a, b) => cost(a) - cost(b))) if (hand.includes(c) && cost(c) <= mana) cast(c);
       for (const c of hand.filter((x) => allPieces.has(x.front) && x.permanent).sort((a, b) => cost(a) - cost(b))) if (hand.includes(c) && cost(c) <= mana) cast(c);
       for (const c of hand.filter((x) => (x.drawOnce || x.drawEach) && !x.land).sort((a, b) => cost(a) - cost(b))) if (hand.includes(c) && cost(c) <= mana) cast(c);
