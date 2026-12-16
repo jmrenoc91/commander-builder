@@ -1108,7 +1108,10 @@ function renderList(el, deck) {
       || deck.maybe.find((c) => c.name === n);
     if (card) openCard(card, { deck, page, nav: { items: btns.map((x) => x.dataset.name), i: Math.max(0, btns.indexOf(b)), get } });
   };
-  listGestures(el, deck, openFromList);
+  // I gesti si attaccano una volta sola: dalla scheda carta la lista si ridisegna nella stessa #tab e
+  // prima si aggiungeva ogni volta un'altra copia (v44). A ogni disegno si aggiorna solo la funzione che apre la carta.
+  el._openFromList = openFromList;
+  if (!el.dataset.gest) { el.dataset.gest = '1'; listGestures(el, deck, (...a) => el._openFromList(...a)); }
 
   // Arrivati da un anello della testata: si scorre fino a quella funzione, appena sotto le schede.
   if (listScrollTo) {

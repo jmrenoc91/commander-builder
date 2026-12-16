@@ -238,6 +238,8 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - riquadro Bracket senza riferimenti ai bracket più bassi (Rabbit non voleva né "vietate fino al bracket 3" né "ammesse dal bracket 4: ok nel bracket 5"): solo il bracket del mazzo e il motivo; velocità confrontata solo col proprio bracket; tolta la nota del gruppo "Da 2 carte" nella sezione Combo.
   - Nota: in "Ti manca una carta" Hullbreaker Horror + Sol Ring + pezzo a scelta resta, come su Spellbook. Test nuovo.
 
+- **v44:** fix dei gesti della lista del Mazzo moltiplicati: dopo una modifica dalla scheda carta (`afterChange`) `renderList` ridisegna nella stessa `#tab` e chiamava di nuovo `listGestures` (misurato: 1 → 2 → 3 → 4 copie dopo tre modifiche). Effetti quasi invisibili (l'anteprima ha già il blocco su `.peek`): lavoro ripetuto a ogni tocco e, raramente, un tocco perso se una riga era aperta. Ora i gesti si attaccano una volta sola (`data-gest`, come in Controlli) e chiamano `el._openFromList`, aggiornata a ogni disegno. Provato con tocchi veri (CDP): resta 1 copia, swipe, pressione lunga e scheda funzionano. Prossimi lavori concordati con Rabbit, in quest'ordine: Tesori come ramp, Goblin Matron/Recruiter come tutor, finestra di Completa su misura nel nuovo stile, Cerca con pressione lunga e "togli ricerca recente".
+
 - **v25:** testo delle carte senza traduzione su Scryfall:
   - verificato su tutte le stampe IT dal 2024: solo Edge of Eternities (EOE, 300 su 316) e EOE Commander (EOC, 162 su 167) hanno su Scryfall il testo italiano in inglese, e spesso niente tipo italiano. Per le ristampe basta il ripiego della v13; le carte nuove di quei set non hanno nessun testo italiano. Gatherer e MTGJSON non sono usabili dall'app; scartata la traduzione automatica;
   - `pickItalian` mette `printed_text: null` e `textEn: true` quando nessuna stampa ha il testo italiano: la scheda mostra l'oracle inglese (aggiornato, con il trattino giusto) e la nota "Testo in inglese: Scryfall non ha ancora la traduzione…" in fondo al riquadro del testo (`.sc-tnote`, bozzetto approvato);
@@ -294,7 +296,6 @@ Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispa
 
 - Bracket, rimandati: E pillola "B3" in home/testata; F carta "concordata al tavolo" che non conta; Idee con le carte del bracket scelto (pagine EDHREC per bracket); `functionsOf` non riconosce Goblin Matron/Recruiter come tutor.
 - Rifacimenti grafici nello stile nuovo, in quest'ordine: finestra di Completa su misura (ancora colori vecchi), poi finestre minori (mano di prova, menu ⋯ e del mazzo, import).
-- Possibile difetto da verificare: `renderList` chiama `listGestures` a ogni ridisegno nella stessa `#tab` (es. dopo una modifica dalla scheda carta), quindi i gesti si registrano più volte (la pressione lunga potrebbe aprire l'anteprima due volte). In Controlli è evitato con `data-gest`.
 - Cerca: pressione lunga sulle carte con l'anteprima (come Idee); togliere una ricerca recente.
 - Home: pressione lunga su un mazzo con Rinomina/Duplica/Elimina (proposta, non scelta per ora).
 
