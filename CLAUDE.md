@@ -294,6 +294,30 @@ Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispa
 - Bozzetto su Krenko (regole → 5 per Blood Moon + Howlsquad Heavy/Staff of Domination; bracket scelto 3 per mostrare i problemi) ed Etali (troppo veloce).
 - Collegamento possibile: EDHREC ha le pagine dei comandanti per bracket (`commanders/<slug>/<exhibition|core|upgraded|optimized|cedh>.json`), Idee potrebbe suggerire le carte del bracket scelto.
 
+## Lavoro in corso: v47 Nuovo mazzo su misura (approvato, da fare)
+
+Bozzetto approvato da Rabbit in `bozzetti/su-misura/` (`dati.mjs` = dati veri EDHREC/Scryfall/Spellbook e prova del motore → `dati.json`; `mock.mjs` + `su-misura.css` (si aggiunge a `bozzetti/completa/completa.css`) → foto `0-home` … `6-anteprima-giu`). Esempio: bracket 3 → Teval, the Balanced Scale → Reanimator.
+
+**Percorso** (pagina a tutto schermo come la `.cf` del bozzetto, barra dei passi argento in alto, "Passo N di 5", pillola "Bracket 3 · Reanimator"):
+- home: la barra in basso diventa **Vuoto · Su misura · Importa** ("Vuoto" = vecchio Nuovo mazzo; "Su misura" pulsante argento con icona a bacchetta, al posto dell'arancione);
+- 1 Bracket: 5 riquadri (numero in Cinzel, nome inglese, riga italiana, regole, numero di mazzi EDHREC = `bracket_counts`); nessuno preselezionato, pulsante "Scegli un bracket" spento finché non si sceglie;
+- 2 Comandante: casella "Cerca un comandante, anche in italiano" (anche fuori classifica), filtro con le gemme WUBRG + incolore, classifica EDHREC del bracket con periodo a pillole **2 anni · Ultimo mese · Ultima settimana** (`.iseg`), righe con arte che sfuma, posizione, nome, gemme (stile `.pips .sym` dell'app), "N mazzi" (separatore delle migliaia col punto), spunta argento sul scelto; le coppie (partner/background) restano su una riga come le dà EDHREC ("Frodo… // Sam…") e si scelgono insieme;
+- 3 Stile: carta del comandante, "N mazzi di bracket 3", "Tutti gli stili" + i temi EDHREC del comandante in quel bracket (primi 12, nomi inglesi come EDHREC, scelta di Rabbit) con numero di mazzi e barretta; nota: sotto la soglia (20 mazzi, in config) si usano tutti i mazzi del tema e si tolgono le carte non ammesse;
+- 4 Obiettivi: terre e funzioni dalla media del mazzo medio bracket+tema, stepper − N + (come Completa su misura), "Crea l'anteprima";
+- 5 Anteprima: arte e carta del comandante, nome del mazzo modificabile ("Teval Reanimator"), 100 carte, valore, mazzi simili; riquadro "Rispetta il bracket 3" (Game Changer usati, niente combo da 2 carte, "Combo controllate su Commander Spellbook"); sezioni per tipo come nel Mazzo (fan, totale €, righe con percentuale EDHREC); "Non entrano per il bracket" (carte grigie con motivo: combo da 2 carte, Game Changer, mana veloce…); "Crea il mazzo" (salva e apre) e "Obiettivi" per tornare.
+- **Stile**: tutto argento come il resto dell'app (pulsanti principali `linear-gradient(135deg, #f3f5f9, #a3abb9)` testo scuro, selezioni con bordo chiaro), gemme vere dell'app; niente colori del mazzo (il mazzo non esiste ancora). Scritta: "creo il mazzo con le carte più giocate nei mazzi di quel bracket, rispettando le sue regole" (tolto "più forte", richiesta di Rabbit).
+
+**Dati EDHREC verificati** (`json.edhrec.com/pages/…`):
+- classifica: `commanders/<exhibition|core|upgraded|optimized|cedh>.json` (2 anni, 100 comandanti, `cardviews[]` con `name`, `sanitized`, `num_decks`, senza colori: servono da Scryfall collection), `…/<bracket>/month.json`, `…/<bracket>/week.json`; "1 anno" non esiste (403); `bracket_counts` = mazzi per bracket; `related_info` = pagine per colori;
+- per colori: `commanders/<sultai|dimir|mono-white|colorless…>/<bracket>.json` (anche `/month`): il filtro con le gemme può usare la classifica vera di quella combinazione;
+- temi del comandante nel bracket: `commanders/<slug>/<bracket>.json` → `panels.taglinks` (`slug`, `value`, `count`);
+- carte: `commanders/<slug>/<bracket>/<tema>.json`; mazzo medio: `average-decks/<slug>/<bracket>/<tema>.json` (anche senza tema: `average-decks/<slug>/<bracket>.json`). L'ordine tema/bracket inverso dà 403.
+
+**Motore** (provato in `dati.mjs`): pool = prime `FILL_POOL` carte della pagina + mazzo medio (Scryfall collection), obiettivi da `averageTargets`, `planFill` su un mazzo vuoto col comandante (makeRoom false). Regole del bracket sulle candidate: Game Changer di mana veloce esclusi dove non ammessi, gli altri Game Changer solo i più giocati fino al limite (3 nel bracket 3), niente distruzione di terre (`isMassLandDenial`), turni extra fino al limite; poi controllo finale su Spellbook (`find-my-combos`) ripetuto (max ~8 giri): se c'è una combo da 2 carte (`comboSize <= 2`) si scarta la carta nuova meno giocata e si rifà il piano. Su Teval Reanimator: scartate Dakmor Salvage (con The Gitrog Monster) e Tortured Existence (con Kheru Goldkeeper), Game Changer usati Field of the Dead e Crop Rotation, 388 €. Senza Spellbook: ripiego sulle combo EDHREC.
+- Parametri nuovi in `config.js`: soglia mazzi minimi per uno stile (20), quanti comandanti in classifica.
+- Rilascio unico v47 (pulsante home, 5 passi, ricerca, coppie, controllo Spellbook, salvataggio). Dopo il rilascio Rabbit prova e dice cosa cambiare.
+- Dopo: "Completa su misura" del mazzo esistente col nuovo motore (bozzetto in `bozzetti/completa/`, approvato nell'idea: bracket scelto dall'utente senza preselezione, non salvato nel mazzo; da aggiungere la scelta dello stile; esempio Etali di Rabbit: esce Terror of the Peaks per 3 combo da 2 carte).
+
 ## Idee non ancora fatte
 
 - Spellbook (v37 fatto A+D, v40 fatto B nella sezione Combo del Mazzo); C bracket stimato da Spellbook (`/estimate-bracket`) come riga piccola, scartato per ora; mana per far partire la combo (`mana`, già salvato) non mostrato.
