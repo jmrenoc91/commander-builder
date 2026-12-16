@@ -96,7 +96,12 @@ export function parseSpellbookAlmost(json, deck) {
 }
 // Quante carte servono: pezzi con un nome più pezzi generici (v42: Hullbreaker Horror + Sol Ring + un permanente
 // lanciabile con {C} sono 3 carte, come per Spellbook; prima contava da 2 e portava al bracket 4).
-export const comboSize = (c) => c.cards.length + (c.req || []).reduce((a, r) => a + r.n, 0);
+// v43: un pezzo che deve stare solo nel grimorio (zona L) lo prende la combo stessa (Goblin Recruiter mette Kiki-Jiki
+// in cima al mazzo) e non conta: Conspicuous Snoop + Goblin Recruiter + Kiki-Jiki sono 2 carte, come per Spellbook.
+// Il comandante conta come carta (scelta di Rabbit). Sotto le 2 carte la combo resta tra quelle "da 2 carte".
+export const fromLibrary = (c, i) => { const z = c.zones?.[i] || []; return z.length === 1 && z[0] === 'L'; };
+export const comboSize = (c) => c.cards.filter((_, i) => !fromLibrary(c, i)).length + (c.req || []).reduce((a, r) => a + r.n, 0);
+export const isTwoCard = (c) => comboSize(c) <= 2;
 // Dove deve stare un pezzo per far partire la combo.
 export const ZONES = { B: 'in campo', H: 'in mano', G: 'nel cimitero', L: 'nel grimorio', E: 'in esilio', C: 'nella zona di comando' };
 // Solo le combo con tutti i pezzi nel mazzo (comandanti compresi).
@@ -308,7 +313,7 @@ export function bracketReport(deck, combos, speed) {
   const mld = all.filter(isMassLandDenial);
   const extra = all.filter(givesExtraTurn);
   const inDeck = combos ? deckCombos(deck, combos) : [];
-  const two = inDeck.filter((c) => comboSize(c) === 2);
+  const two = inDeck.filter(isTwoCard);
   const more = inDeck.filter((c) => comboSize(c) > 2);
   const [T, P] = CONFIG.BRACKET_FAST;
   const mins = {

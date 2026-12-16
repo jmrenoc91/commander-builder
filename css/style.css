@@ -1203,6 +1203,13 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .cbcard.gen .genc b { font-size: 11.5px; font-weight: 600; color: #fff; line-height: 1.35; }
 .cbcard.gen .sym, u.gen .sym { width: 13px; height: 13px; vertical-align: -2px; margin: 0 0 0 1px; }
 .cbcard.gen .sym { display: inline; aspect-ratio: auto; border-radius: 50%; box-shadow: none; background: none; }
+/* pezzi presi dal grimorio dalla combo (v43): tondino tenue col segno del mazzo, nome grigio, riga di spiegazione */
+.libd { position: relative; display: block; flex: none; margin-left: -10px; }
+.libd:first-child { margin-left: 0; }
+.cbrow .pcs .libd img, .bcombo .pcs .libd img { margin-left: 0; opacity: .45; filter: grayscale(.6); border-style: dashed; border-color: var(--ag2); }
+.libd svg { position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgba(0,0,0,.9)); }
+.libnm { color: var(--muted); font-weight: 500; }
+.cbrow .ctx .libn, .bcombo .ctx .libn { margin-top: 2px; font-size: 11.5px; color: var(--ag1); }
 .cbdet { display: none; padding: 2px 12px 14px; }
 .cbit.open > .cbdet { display: block; }
 .cbcards { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 6px; scrollbar-width: none; }

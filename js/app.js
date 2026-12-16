@@ -10,7 +10,7 @@ import {
   SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
-import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, ZONES, simulate, front } from './bracket.js';
+import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front } from './bracket.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
   FILL_KEYS, fillCounts, averageTargets, planFill, TITLES,
@@ -494,6 +494,7 @@ const ICON = {
   trash: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>',
   intoDeck: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M12 9v6M9 12h6"/></svg>',
   card: '<svg viewBox="0 0 24 24"><rect x="5" y="4" width="11" height="15" rx="2"/><path d="M9 8h4M9 11h4"/></svg>',
+  lib: '<svg viewBox="0 0 24 24"><rect x="8" y="7" width="11" height="14" rx="1.5"/><path d="M5 17V5.5A1.5 1.5 0 0 1 6.5 4H15"/></svg>',
   layers: '<svg viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg>',
   fwd: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
   up: '<svg viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></svg>',
@@ -1139,6 +1140,18 @@ const genReq = (c) => (c.req || []).flatMap((r) => Array(r.n).fill(r));
 const genName = (r) => manaHtml(r.name).replace(/ (?=<)/g, '&nbsp;'); // il simbolo resta attaccato alla parola prima
 const genDots = (c) => genReq(c).map(() => `<span class="gen">${ICON.card}</span>`).join('');
 const genNames = (c) => genReq(c).map((r) => ` + <u class="gen" lang="en">${genName(r)}</u>`).join('');
+// Pezzi presi dal grimorio dalla combo stessa (v43): tondino più tenue col segno del grimorio, nome in grigio,
+// riga che spiega perché la combo conta meno carte.
+const libNote = (c) => {
+  const lib = c.cards.filter((_, i) => fromLibrary(c, i));
+  if (!lib.length) return '';
+  const n = comboSize(c);
+  return `<span class="libn">${esc(lib.map(frontFace).map((x) => x.split(',')[0]).join(', '))} ${lib.length === 1 ? 'parte' : 'partono'} dal grimorio: ${n <= 1 ? 'basta 1 carta' : `bastano ${n} carte`}</span>`;
+};
+const pieceDot = (c, i, src, cls = '') => fromLibrary(c, i)
+  ? `<span class="libd"><img class="${cls}" src="${esc(src)}" alt="" loading="lazy">${ICON.lib}</span>`
+  : `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy">`;
+const pieceName = (c, i, html) => (fromLibrary(c, i) ? `<span class="libnm">${html}</span>` : html);
 function comboSectionHtml(deck, closed) {
   if (!deck.commanders.length) return '';
   const d = comboData(deck);
@@ -1146,7 +1159,7 @@ function comboSectionHtml(deck, closed) {
   const all = Array.isArray(d.combos) ? deckCombos(deck, d.combos) : [];
   const names = new Set([...deck.commanders, ...deck.cards].map((c) => front(c.name)));
   const almost = (d.almost || []).map((c) => ({ ...c, missing: c.cards.filter((n) => !names.has(n)) })).filter((c) => c.missing.length === 1);
-  const two = all.filter((c) => comboSize(c) === 2);
+  const two = all.filter(isTwoCard);
   const more = all.filter((c) => comboSize(c) > 2);
   const loading = d.combos === null && !saved && d.loading;
   if (!loading && !all.length && !almost.length) return '';
@@ -1161,8 +1174,8 @@ function comboSectionHtml(deck, closed) {
     const zone = (i) => (c.zones?.[i] || []).map((z) => ZONES[z]).filter(Boolean).join(' o ');
     return `<div class="cbit ${cbOpen.has(k) ? 'open' : ''}" data-q="${esc(c.cards.join(' ').toLowerCase())}">
       <button class="cbrow" data-cbt="${esc(k)}">
-        <span class="pcs">${c.cards.map((n, i) => `<img class="${miss.has(n) ? 'miss' : ''}" src="${esc(art(n, i))}" alt="" loading="lazy">`).join('')}${genDots(c)}</span>
-        <span class="ctx"><b>${c.cards.map((n) => (miss.has(n) ? `<u>${esc(n)}</u>` : esc(n))).join(' + ')}${genNames(c)}</b><span>${esc(res.slice(0, 2).join(', ') || '')}</span></span>
+        <span class="pcs">${c.cards.map((n, i) => pieceDot(c, i, art(n, i), miss.has(n) ? 'miss' : '')).join('')}${genDots(c)}</span>
+        <span class="ctx"><b>${c.cards.map((n, i) => pieceName(c, i, miss.has(n) ? `<u>${esc(n)}</u>` : esc(n))).join(' + ')}${genNames(c)}</b><span>${esc(res.slice(0, 2).join(', ') || '')}</span>${libNote(c)}</span>
         <span class="bchev">${ICON.chev}</span>
       </button>
       <div class="cbdet">
@@ -3489,8 +3502,8 @@ function bracketHtml(deck, r, d) {
   const kind = (c) => (deck.commanders.includes(c) ? 'cmd' : 'card');
   const rows = (key, list, sub) => (list.length ? `<div class="kcards" data-rule="${key}">${list.map((c) => checkRow(c, kind(c), sub?.(c))).join('')}</div>` : '');
   const byFront = (n) => deck.commanders.find((c) => front(c.name) === n) || deck.cards.find((c) => front(c.name) === n);
-  const combo = (c) => `<button class="bcombo ${comboSize(c) === 2 ? 'two' : ''}" data-combo="${esc(c.cards.join('|'))}"><span class="pcs">${c.cards.map((n) => `<img src="${esc(byFront(n)?.art || '')}" alt="" loading="lazy">`).join('')}${genDots(c)}</span>
-    <span class="ctx"><b>${esc(c.cards.join(' + '))}${genNames(c)}</b><span>${esc(comboText(c.results))}</span></span></button>`;
+  const combo = (c) => `<button class="bcombo ${isTwoCard(c) ? 'two' : ''}" data-combo="${esc(c.cards.join('|'))}"><span class="pcs">${c.cards.map((n, i) => pieceDot(c, i, byFront(n)?.art || '')).join('')}${genDots(c)}</span>
+    <span class="ctx"><b>${c.cards.map((n, i) => pieceName(c, i, esc(n))).join(' + ')}${genNames(c)}</b><span>${esc(comboText(c.results))}</span>${libNote(c)}</span></button>`;
   const comboWait = loading ? 'cerco le combo su Commander Spellbook…' : err ? 'Spellbook ed EDHREC non rispondono' : null;
   const sec = (k, list) => `<div class="bsec ${brOpen.has(k) ? 'open' : ''}" data-sec="${k}"><div class="bcombos">${list.map(combo).join('')}</div></div>`;
   const crits = [
