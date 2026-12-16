@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '46',
+  APP_VERSION: '47',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -62,6 +62,12 @@ export const CONFIG = {
   FILL_POOL: 300,
   FILL_SYNERGY_MIN: 10,
   FILL_SWAP_GAP: 20,
+  // Nuovo mazzo su misura (v47): quanti comandanti mostrare nella classifica EDHREC del bracket (EDHREC ne dà 100);
+  // sotto quanti mazzi del bracket per uno stile si usano tutti i mazzi di quello stile (togliendo le carte che il
+  // bracket non ammette); quante volte al massimo rifare il mazzo per togliere le combo da 2 carte trovate da Spellbook.
+  TAILOR_RANKING: 40,
+  TAILOR_MIN_DECKS: 20,
+  TAILOR_COMBO_ROUNDS: 8,
 
   // Bracket (v34): combo pronta entro il turno T in almeno questa quota di partite = troppo veloce per il bracket 3
   // (calibrato su 80 mazzi medi EDHREC, bozzetti/bracket/calibrazione/), e quante partite simulare.

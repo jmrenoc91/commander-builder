@@ -13,8 +13,11 @@ import { parseList, exportList } from './deckio.js';
 import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front } from './bracket.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
-  FILL_KEYS, fillCounts, averageTargets, planFill, TITLES,
+  FILL_KEYS, fillCounts, averageTargets, planFill, TITLES, parsePage, parseAverageDeck,
 } from './edhrec.js';
+import {
+  BRACKET_SUBS, PERIODS, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, defaultTargets, tailoredName, buildTailored,
+} from './sumisura.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const app = $('#app');
@@ -180,6 +183,17 @@ function route() {
     return;
   }
   if (location.hash.startsWith('#/search')) { renderGlobalSearch(); return; }
+  const nw = location.hash.match(/^#\/new(?:\/(\d))?/);
+  if (nw) {
+    // Nuovo mazzo su misura: senza lo stato in memoria (pagina ricaricata) si torna alla home.
+    const step = +(nw[1] || 1);
+    if (!tw || step > tw.max) { location.replace('#/'); return; }
+    tw.step = step;
+    renderTailor();
+    return;
+  }
+  // Dopo "Crea il mazzo" si torna alla home e da lì si apre il mazzo nuovo.
+  if (twAfter) { const id = twAfter; twAfter = null; location.hash = `#/deck/${id}/list`; return; }
   renderHome();
 }
 window.addEventListener('hashchange', route);
@@ -289,14 +303,14 @@ function renderHome() {
         <div class="h-empty glass">
           <div class="fan">${EMPTY_FAN.map((u, i) => `<img src="${u}" style="--r:${(i - 1) * 12}deg" alt="">`).join('')}</div>
           <h2>Il tuo primo mazzo</h2>
-          <p>Crea un mazzo partendo dal comandante, oppure importa una lista da Moxfield, Archidekt o ManaBox.</p>
+          <p>Crea un mazzo vuoto partendo dal comandante, fallo su misura scegliendo il bracket, oppure importa una lista da Moxfield, Archidekt o ManaBox.</p>
         </div>`}
       <a class="h-search glass" href="#/search">${ICON.search}Cerca una carta</a>
       ${rest.length ? `
         <div class="h-sh"><span class="st">Altri mazzi</span><span class="sn">${rest.length}</span><span class="grow"></span>
           <button class="sort" id="home-sort">${HOME_SORTS.find(([k]) => k === sort)[1]}${ICON.chev}</button></div>
         <div class="h-list">${rest.map(homeTile).join('')}</div>` : ''}
-      <div class="h-bar glass"><button class="main" id="new">${ICON.plus}Nuovo mazzo</button><button class="sec" id="import">${ICON.download}Importa lista</button></div>
+      <div class="h-bar glass three"><button class="sec" id="new">${ICON.plus}Vuoto</button><button class="main silver" id="tailor">${ICON.wand}Su misura</button><button class="sec" id="import">${ICON.download}Importa</button></div>
     </div>`;
 
   heroTilt.reset();
@@ -327,6 +341,7 @@ function renderHome() {
     const d = store.createDeck(name.trim());
     location.hash = `#/deck/${d.id}/search`;
   };
+  $('#tailor').onclick = startTailor;
   $('#import').onclick = importFlow;
   $('#home-menu').onclick = homeMenu;
   const sb = $('#home-sort');
@@ -401,6 +416,502 @@ function homeMenu() {
 }
 
 // ---------- import ----------
+// ---------- Nuovo mazzo su misura (v47) ----------
+// Pagina a tutto schermo in 5 passi (bozzetto in bozzetti/su-misura/): bracket → comandante → stile → obiettivi → anteprima.
+// Ogni passo è un indirizzo (#/new/1 … #/new/5): il tasto indietro del telefono torna al passo prima, la ✕ torna alla home.
+// Lo stato resta in memoria (tw); ricaricando la pagina su un passo si torna alla home.
+let tw = null;
+let twAfter = null; // mazzo da aprire dopo "Crea il mazzo", appena si è tornati alla home
+const twMem = new Map(); // pagine EDHREC lette in questa sessione: indirizzo → promessa del JSON
+const twNum = (n) => String(n ?? 0).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); // 6.211 (Intl in italiano non mette il punto sotto 10.000)
+
+function twGet(path) {
+  if (!twMem.has(path)) {
+    const p = api.edhrecGet(path);
+    twMem.set(path, p);
+    p.catch(() => twMem.delete(path));
+  }
+  return twMem.get(path);
+}
+
+function startTailor() {
+  tw = { step: 1, max: 1, n: 0, period: '', colors: [], q: '', ranks: new Map(), search: null, shown: [], pick: null,
+    cmdPages: new Map(), theme: null, datas: new Map(), build: null, building: '', name: '', open: new Set(['Creature']) };
+  location.hash = '#/new/1';
+}
+const twGo = (step) => { tw.max = step; location.hash = `#/new/${step}`; };
+// Chiude tornando alla home (un passo indietro nella cronologia per ogni passo aperto).
+const twClose = () => { const k = tw.step; history.go(-k); };
+
+const twChip = () => {
+  if (tw.step < 2) return '';
+  const th = tw.step >= 4 && tw.theme?.slug ? ` · ${esc(tw.theme.name)}` : '';
+  return `<span class="chip">Bracket ${tw.n}${th}</span>`;
+};
+const twTop = (title, sub) => `<div class="cf-top"><button class="x" data-tw="close" aria-label="Chiudi">${ICON.close}</button>
+  <div class="t"><b>${title}</b><span>${sub}</span></div>${twChip()}</div>
+  <div class="cf-dots">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= tw.step ? 'on' : ''}"></i>`).join('')}</div>`;
+const twBar = (left, go, off = false) => `<div class="cf-bar">${left}<button class="go ${off ? 'off' : ''}" data-tw="next" ${off ? 'disabled' : ''}>${go}</button></div>`;
+const twBack = '<button class="bk" data-tw="back">Indietro</button>';
+const twShort = () => tailoredName(tw.pick.cards);
+// Identità di colore di una o due carte, in ordine WUBRG.
+const twIdentity = (cards) => 'WUBRG'.split('').filter((c) => cards.some((x) => (x.color_identity || []).includes(c)));
+
+// ----- passo 1: bracket -----
+function twStep1() {
+  const c = tw.counts;
+  return `${twTop('Nuovo mazzo su misura', 'Passo 1 di 5 · Bracket')}
+  <div class="cf-body"><div class="spanel"><h4>Che mazzo vuoi?</h4>
+  <p class="hint">Scegli il bracket: ti mostro i comandanti più giocati in quel bracket, poi creo il mazzo con le carte più giocate nei mazzi di quel bracket, rispettando le sue regole.</p>
+  <div class="bk-list">${[1, 2, 3, 4, 5].map((n) => `<button class="bk-item ${n === tw.n ? 'on' : ''}" data-br="${n}"><span class="n">${n}</span>
+    <b>${BRACKETS[n].name}${c?.[n] ? `<small>${twNum(c[n])} mazzi</small>` : ''}</b><span>${esc(BRACKETS[n].it)}</span><em>${esc(BRACKETS[n].rules)}</em></button>`).join('')}</div>
+  </div></div>${twBar('', tw.n ? 'Avanti' : 'Scegli un bracket', !tw.n)}`;
+}
+async function twLoadCounts() {
+  if (tw.counts !== undefined) return;
+  tw.counts = null;
+  try { tw.counts = parseRanking(await twGet(rankingPath(3))).counts; } catch { return; }
+  if (tw?.step === 1) renderTailor();
+}
+
+// ----- passo 2: comandante -----
+const twRankKey = () => rankingPath(tw.n, tw.period, tw.colors);
+async function twLoadRanking() {
+  const key = twRankKey();
+  if (tw.ranks.has(key)) return;
+  const r = { loading: true, list: [], error: null };
+  tw.ranks.set(key, r);
+  try {
+    const top = parseRanking(await twGet(key)).list.slice(0, CONFIG.TAILOR_RANKING);
+    await edhFetchCards(top.flatMap((e) => [e.name, ...e.name.split(' // ')]));
+    r.list = top.map((e, i) => ({ ...e, rank: i + 1, cards: rankingCards(e.name, (x) => edhCards.get(x) || null) })).filter((e) => e.cards.length);
+  } catch (e) {
+    r.error = edhError(e);
+    tw.ranks.delete(key); // si riprova ridisegnando
+    tw.rankErr = { key, msg: r.error };
+  }
+  r.loading = false;
+  if (tw?.step === 2) twDrawList();
+}
+let twSearchTimer = null;
+let twSearchSeq = 0;
+async function twRunSearch() {
+  const q = tw.q.trim();
+  if (!q) { tw.search = null; twDrawList(); return; }
+  const my = ++twSearchSeq;
+  tw.search = { q, loading: true, list: [] };
+  twDrawList();
+  const query = ['is:commander legal:commander', colorQuery(tw.colors), q].filter(Boolean).join(' ');
+  try {
+    let r = await api.search(`${query} prefer:default`);
+    // Niente in inglese: riprovo col nome italiano, poi prendo le versioni inglesi (come in Cerca).
+    if (!r.cards.length) {
+      const it = await api.search(`${query} lang:it`, { multilingual: true });
+      if (it.cards.length) {
+        const { found } = await api.collection([...new Set(it.cards.map((c) => c.oracle_id))].slice(0, 20).map((id) => ({ oracle_id: id })));
+        r = { cards: found };
+      }
+    }
+    if (my !== twSearchSeq || !tw) return;
+    tw.search.list = r.cards.slice(0, 20).map((c) => ({ name: c.name, slug: api.edhrecSlug([c.name]), decks: null, rank: '', cards: [c] }));
+  } catch (e) {
+    if (my !== twSearchSeq || !tw) return;
+    tw.search.error = e.message;
+  }
+  tw.search.loading = false;
+  if (tw.step === 2) twDrawList();
+}
+const twCmdRow = (e, i) => {
+  const on = tw.pick?.name === e.name;
+  const ci = twIdentity(e.cards);
+  return `<button class="cmd ${on ? 'on' : ''}" data-cmd="${i}"><span class="ca">${e.cards.map((c) => (c.art ? `<img src="${esc(c.art)}" alt="" loading="lazy">` : '')).join('')}</span>
+    <span class="rk">${e.rank}</span><span class="mid"><span class="nm">${esc(e.cards.map((c) => frontFace(c.name)).join(' + '))}</span>
+    <span class="sb"><span class="pips">${identityHtml(ci)}</span>${e.decks != null ? `<span>${twNum(e.decks)} mazzi</span>` : ''}</span></span>
+    ${on ? `<span class="ck">${ICON.check}</span>` : ''}</button>`;
+};
+function twListHtml() {
+  if (tw.search) {
+    const s = tw.search;
+    tw.shown = s.list;
+    if (s.loading) return '<p class="empty">Cerco…</p>';
+    if (s.error) return `<p class="empty">${esc(s.error)}</p>`;
+    if (!s.list.length) return '<p class="empty">Nessun comandante trovato.</p>';
+    return `<div class="subh"><b>Risultati</b><small>${s.list.length}</small></div>${s.list.map(twCmdRow).join('')}`;
+  }
+  const key = twRankKey();
+  const r = tw.ranks.get(key);
+  tw.shown = r?.list || [];
+  const per = Math.max(0, PERIODS.findIndex(([k]) => k === tw.period));
+  const head = `<div class="subh"><b>Più giocati nel bracket ${tw.n}</b><small>EDHREC</small></div>
+    <div class="iseg glass" style="--i:${per}"><i class="ipill"></i>${PERIODS.map(([k, l]) => `<button class="${k === tw.period ? 'on' : ''}" data-per="${k}">${l}</button>`).join('')}</div>`;
+  if (!r) {
+    const err = tw.rankErr?.key === key ? tw.rankErr.msg : null;
+    if (err) { tw.rankErr = null; return `${head}<p class="empty">${esc(err)}</p><p class="empty"><button class="btn ghost" data-tw="retry">Riprova</button></p>`; }
+    twLoadRanking();
+    return `${head}<p class="empty">Carico la classifica…</p>`;
+  }
+  if (r.loading) return `${head}<p class="empty">Carico la classifica…</p>`;
+  if (!r.list.length) return `${head}<p class="empty">EDHREC non ha comandanti per questi colori in questo bracket.</p>`;
+  return head + r.list.map(twCmdRow).join('');
+}
+function twDrawList() {
+  const el = $('#tw-list');
+  if (el) el.innerHTML = twListHtml();
+}
+function twStep2() {
+  const gems = 'WUBRGC'.split('');
+  return `${twTop('Scegli il comandante', 'Passo 2 di 5')}
+  <div class="cf-body">
+  <label class="cfield">${ICON.search}<input id="tw-q" type="search" placeholder="Cerca un comandante, anche in italiano" value="${esc(tw.q)}" autocomplete="off" enterkeyhint="search">
+    <button class="clear" data-tw="clearq" aria-label="Cancella" ${tw.q ? '' : 'hidden'}>${ICON.close}</button></label>
+  <div class="cpills ${tw.colors.length ? 'some' : ''}">${gems.map((c) => `<button class="gem ${tw.colors.includes(c) ? 'on' : ''}" data-gem="${c}" aria-label="${c}">${sym(`{${c}}`)}</button>`).join('')}
+    ${tw.colors.length ? `<button class="cpl on" data-tw="allcolors">${esc(colorLabel(tw.colors))}${ICON.close}</button>` : '<span class="cpl">Tutti i colori</span>'}</div>
+  <div id="tw-list">${twListHtml()}</div>
+  </div>${twBar(twBack, tw.pick ? 'Avanti' : 'Scegli un comandante', !tw.pick)}`;
+}
+
+// ----- passo 3: stile -----
+const twCmdKey = () => `${tw.pick.slug}|${tw.n}`;
+async function twLoadCmdPage() {
+  const key = twCmdKey();
+  if (tw.cmdPages.has(key)) return;
+  const r = { loading: true };
+  tw.cmdPages.set(key, r);
+  const sub = BRACKET_SUBS[tw.n];
+  try {
+    try {
+      Object.assign(r, parsePage(await twGet(`commanders/${tw.pick.slug}/${sub}`)), { fallback: false });
+      if (!r.numDecks) throw new Error('vuota');
+    } catch {
+      // EDHREC non ha mazzi di questo bracket col comandante: si usano tutti i suoi mazzi.
+      Object.assign(r, parsePage(await twGet(`commanders/${tw.pick.slug}`)), { fallback: true });
+    }
+  } catch (e) {
+    r.error = edhError(e);
+  }
+  r.loading = false;
+  if (tw?.step === 3) renderTailor();
+}
+function twStep3() {
+  const p = tw.cmdPages.get(twCmdKey());
+  if (!p) twLoadCmdPage();
+  const c0 = tw.pick.cards[0];
+  const ci = twIdentity(tw.pick.cards);
+  const min = CONFIG.TAILOR_MIN_DECKS;
+  let body;
+  if (!p || p.loading) body = '<p class="empty">Carico gli stili da EDHREC…</p>';
+  else if (p.error) body = `<p class="empty">${esc(p.error)}</p><p class="empty"><button class="btn ghost" data-tw="retry3">Riprova</button></p>`;
+  else {
+    const themes = (p.themes || []).slice(0, 12);
+    const max = Math.max(1, ...themes.map((t) => t.count));
+    const all = p.numDecks || 0;
+    tw.themesShown = themes;
+    body = `<div class="subh"><b>Stile del mazzo</b><small>${p.fallback ? 'tutti i mazzi' : `mazzi di bracket ${tw.n}`}</small></div>
+    <div class="tgrid">
+      <button class="thpill all ${tw.theme && !tw.theme.slug ? 'on' : ''}" data-th="-1"><b>Tutti gli stili</b><small>${twNum(all)} mazzi · le carte più giocate con ${esc(twShort())}</small></button>
+      ${themes.map((t, i) => `<button class="thpill ${tw.theme?.slug === t.slug ? 'on' : ''}" data-th="${i}"><b>${esc(t.name)}</b><small>${twNum(t.count)} mazzi</small><i><u style="width:${(t.count / max) * 100}%"></u></i></button>`).join('')}
+    </div>
+    ${p.fallback ? '' : `<p class="note">Con meno di ${min} mazzi di bracket ${tw.n} per uno stile, uso tutti i mazzi di quello stile e tolgo le carte che il bracket ${tw.n} non ammette.</p>`}`;
+  }
+  const txt = !p || p.loading || p.error ? ''
+    : p.fallback ? `EDHREC non ha mazzi di bracket ${tw.n} con questo comandante: uso tutti i suoi mazzi e tolgo le carte che il bracket ${tw.n} non ammette.`
+      : p.numDecks < min ? `Solo ${twNum(p.numDecks)} mazzi di bracket ${tw.n} su EDHREC: uso tutti i mazzi di questo comandante e tolgo le carte che il bracket ${tw.n} non ammette.`
+        : `${twNum(p.numDecks)} mazzi di bracket ${tw.n} su EDHREC. Gli stili sono i temi che EDHREC ha per questo comandante.`;
+  return `${twTop('Scegli lo stile', 'Passo 3 di 5')}
+  <div class="cf-body">
+  <div class="spanel"><div class="thero"><img src="${esc(c0.img)}" alt=""><div><b>${esc(tw.pick.cards.map((c) => frontFace(c.name)).join(' + '))}</b>
+    <span class="pips">${identityHtml(ci)}</span><span>${txt}</span></div></div></div>
+  ${body}
+  </div>${twBar(twBack, tw.theme ? 'Avanti' : 'Scegli uno stile', !tw.theme)}`;
+}
+
+// ----- passo 4: obiettivi -----
+const twDataKey = () => `${twCmdKey()}|${tw.theme.slug}`;
+async function twLoadData() {
+  const key = twDataKey();
+  if (tw.datas.has(key)) return;
+  const d = { loading: true };
+  tw.datas.set(key, d);
+  const cp = tw.cmdPages.get(twCmdKey());
+  const slug = tw.pick.slug;
+  const tail = tw.theme.slug ? `/${tw.theme.slug}` : '';
+  // Pochi mazzi di questo bracket per lo stile: si usano tutti i mazzi dello stile (le regole del bracket valgono comunque).
+  d.inBracket = !cp.fallback && tw.theme.decks >= CONFIG.TAILOR_MIN_DECKS;
+  const where = (base) => (d.inBracket ? `${base}/${slug}/${BRACKET_SUBS[tw.n]}${tail}` : `${base}/${slug}${tail}`);
+  try {
+    let json;
+    try { json = await twGet(where('commanders')); } catch (e) {
+      if (!d.inBracket) throw e;
+      d.inBracket = false;
+      json = await twGet(where('commanders'));
+    }
+    d.page = parsePage(json);
+    d.numDecks = d.page.numDecks || tw.theme.decks;
+    d.idx = pageIndex(d.page);
+    try { d.avg = parseAverageDeck(await twGet(where('average-decks'))); } catch { d.avg = []; }
+    const names = [...d.idx.values()].sort((a, b) => (b.inclusion ?? 0) - (a.inclusion ?? 0)).slice(0, CONFIG.FILL_POOL).map((c) => c.name);
+    // Senza mazzo medio: le terre base dei colori del comandante, per completare le terre a giro.
+    const ci = twIdentity(tw.pick.cards);
+    const basics = ci.length ? ci.map((c) => ({ W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' }[c])) : ['Wastes'];
+    d.pool = await edhFetchCards([...names, ...d.avg.map((a) => a.name), ...(d.avg.length ? [] : basics)]);
+    if (!d.avg.length) d.avg = basics.map((name) => ({ name, qty: 0 }));
+    d.avgTargets = d.avg.some((a) => a.qty) ? averageTargets(d.avg, (x) => edhCards.get(x), catsOf) : null;
+  } catch (e) {
+    d.error = edhError(e);
+  }
+  d.loading = false;
+  if (!d.error) d.targets = { ...(d.avgTargets || defaultTargets()) };
+  if (tw?.step === 4) renderTailor();
+}
+function twStep4() {
+  const d = tw.datas.get(twDataKey());
+  if (!d) twLoadData();
+  const ready = d && !d.loading && !d.error && d.targets;
+  let body;
+  if (!d || d.loading) body = '<div class="spanel"><p class="empty">Preparo le carte da EDHREC…</p></div>';
+  else if (d.error) body = `<div class="spanel"><p class="empty">${esc(d.error)}</p><p class="empty"><button class="btn ghost" data-tw="retry4">Riprova</button></p></div>`;
+  else {
+    const th = tw.theme.slug ? ` ${tw.theme.name}` : '';
+    const who = `${twShort()}${th}`;
+    const avg = d.avgTargets;
+    const hint = avg
+      ? `Si parte dalla media dei mazzi ${esc(who)} ${d.inBracket ? `di bracket ${tw.n}` : 'di tutti i bracket'}. Puoi cambiarle: il resto lo riempio con le carte più in sinergia, poi con le più giocate.`
+      : 'EDHREC non ha un mazzo medio per questa scelta: si parte dalle fasce consigliate. Il resto lo riempio con le carte più in sinergia, poi con le più giocate.';
+    body = `<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
+      ${FILL_KEYS.map((k) => {
+        const tg = d.targets[k];
+        const ref = avg ? avg[k] : tg;
+        const max = Math.max(ref, tg, 4) * 1.4;
+        return `<div class="goal"><span class="gl">${esc(FILL_LABEL[k])}<small>${avg ? `media dei mazzi${esc(th)}: ${avg[k]}` : 'fascia consigliata'}</small></span>
+          <span class="stp ${avg && tg !== avg[k] ? 'chg' : ''}"><button data-goal="${k}" data-d="-1" aria-label="Meno">−</button><b>${tg}</b><button data-goal="${k}" data-d="1" aria-label="Più">+</button></span>
+          <span class="gbar"><span class="tg" style="left:${Math.min(100, (tg / max) * 100)}%"></span>${avg && tg !== avg[k] ? `<span class="av" style="left:${(avg[k] / max) * 100}%"></span>` : ''}</span></div>`;
+      }).join('')}
+      ${avg && FILL_KEYS.some((k) => d.targets[k] !== avg[k]) ? '<button class="btn link reset" data-tw="reset">Ripristina la media</button>' : ''}</div>`;
+  }
+  return `${twTop('Obiettivi', 'Passo 4 di 5')}<div class="cf-body">${body}</div>${twBar(twBack, 'Crea l\'anteprima', !ready)}`;
+}
+
+// ----- passo 5: anteprima -----
+const TW_TYPES = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle', 'Land', 'Other'];
+let twSbDown = false; // Spellbook non ha risposto: per questa creazione si usano le combo EDHREC
+const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}`;
+async function twBuild() {
+  const d = tw.datas.get(twDataKey());
+  const key = twBuildKey();
+  if (tw.building === key) return;
+  tw.building = key;
+  tw.name ||= tailoredName(tw.pick.cards, tw.theme.slug ? tw.theme.name : '');
+  twSbDown = false;
+  let src = 'sb';
+  let edh = null;
+  const names = tw.pick.cards.map((c) => c.name);
+  const findCombos = async (deck) => {
+    if (!twSbDown) {
+      try { return (await api.spellbookCombos(deck)).list; } catch { twSbDown = true; }
+    }
+    src = 'edh';
+    edh ||= await api.edhrecCombos(names);
+    return edh;
+  };
+  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: d.pool, idx: d.idx, avg: d.avg, catsOf, findCombos });
+  if (!tw || tw.building !== key) return;
+  tw.building = '';
+  tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket };
+  if (tw.step === 5) renderTailor();
+}
+function twRow(c, i, sec) {
+  const m = lookup(tw.build.idx, c.name);
+  return `<div class="rwrap"><button class="crow" data-sec="${sec}" data-i="${i}">
+    ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}<i class="edge" style="background:${edgeColor(c)}"></i>
+    <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span><span class="sub">${esc(subtypeOf(c))}</span></span>
+    <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>${m?.inclusion != null ? `<span class="ipct">${m.inclusion}%</span>` : ''}</span></button></div>`;
+}
+const twGroups = () => TW_TYPES.map((k) => ({ k, list: tw.build.deck.cards.filter((c) => mainType(c) === k).sort((a, b) => a.cmc - b.cmc || a.name.localeCompare(b.name)) }))
+  .filter((g) => g.list.length);
+// Carte rimaste fuori per il bracket: quelle che molti mazzi giocano (almeno 5%) e quelle tolte per le combo.
+const twBlocked = () => {
+  const inc = (c) => lookup(tw.build.idx, c.name)?.inclusion ?? 0;
+  return tw.build.blocked.filter((b) => b.with || inc(b.card) >= 5).sort((a, b) => inc(b.card) - inc(a.card)).slice(0, 10).map((b) => ({ ...b, inc: inc(b.card) }));
+};
+function twStep5() {
+  const B = tw.build?.key === twBuildKey() ? tw.build : null;
+  if (!B) {
+    twBuild();
+    return `${twTop('Anteprima', 'Passo 5 di 5')}<div class="cf-body"><div class="spanel"><p class="empty">Creo il mazzo e controllo le combo su Commander Spellbook…</p></div></div>
+      ${twBar('<button class="bk" data-tw="back">Obiettivi</button>', 'Crea il mazzo', true)}`;
+  }
+  const r = B.report;
+  const all = [...tw.pick.cards, ...B.deck.cards];
+  const value = all.reduce((s, c) => s + cardPrice(c) * (c.qty || 1), 0);
+  const count = tw.pick.cards.length + B.deck.cards.reduce((s, c) => s + c.qty, 0);
+  const ok = tw.n <= 2 ? r.app <= 2 : r.app <= tw.n;
+  const gcs = r.gc.map((x) => frontFace(x.card.name));
+  const facts = [
+    !gcs.length ? 'nessun Game Changer' : gcs.length <= 6 ? `${gcs.length} Game Changer (${gcs.join(', ')})`
+      : `${gcs.length} Game Changer (${gcs.slice(0, 5).join(', ')} e altri ${gcs.length - 5})`,
+    r.two.length ? `${r.two.length} combo da 2 carte` : 'nessuna combo da 2 carte',
+    r.mld.length ? `${r.mld.length} ${r.mld.length === 1 ? 'carta' : 'carte'} di distruzione di terre` : 'niente distruzione di terre',
+    r.extra.length ? `${r.extra.length} ${r.extra.length === 1 ? 'carta' : 'carte'} con turni extra` : 'niente turni extra',
+  ];
+  const check = B.src === 'sb' ? 'Combo controllate su Commander Spellbook'
+    : B.src === 'edh' ? 'Spellbook non risponde: combo controllate con EDHREC' : 'Combo non controllate: Spellbook ed EDHREC non rispondono';
+  const blk = twBlocked();
+  tw.blkShown = blk;
+  const combos = blk.filter((b) => b.with);
+  const others = [...new Set(blk.filter((b) => !b.with).map((b) => b.why))];
+  const noteParts = [
+    combos.length ? `${combos.map((b) => frontFace(b.card.name)).join(' e ')} ${combos.length > 1 ? 'farebbero' : 'farebbe'} combo da 2 carte (con ${[...new Set(combos.flatMap((b) => b.with))].join(', ')})` : '',
+    others.length ? `${combos.length ? 'le altre' : 'sono'}: ${others.join(', ')}` : '',
+  ].filter(Boolean);
+  const who = `${twShort()}${tw.theme.slug ? ` ${tw.theme.name}` : ''}`;
+  const groups = twGroups();
+  tw.groups = groups;
+  const closedSec = (k) => !tw.open.has(k);
+  return `${twTop('Anteprima', 'Passo 5 di 5')}
+  <div class="cf-body">
+  <div class="phero"><div class="bgart" style="background-image:${cssUrl(tw.pick.cards[0].art || '')}"></div>
+    <button class="pcard" data-tw="cmdcard"><img class="card" src="${esc(tw.pick.cards[0].img)}" alt=""></button>
+    <div class="ph"><button class="pname" data-tw="rename"><b>${esc(tw.name)}</b><span class="ed">${ICON.edit}Tocca per cambiare il nome</span></button>
+    <div class="kv"><span><b>${count}</b>carte</span><span><b>${euro(Math.round(value)).replace(',00', '')}</b>valore</span><span><b>${twNum(B.numDecks)}</b>mazzi simili</span></div></div></div>
+  <div class="spanel"><div class="res"><div class="big"><b>${tw.n}</b><span>${BRACKETS[tw.n].name}</span></div>
+    <div class="rtx"><b>${ok ? `Rispetta il bracket ${tw.n}` : `Per l'app è bracket ${r.appLabel}`}</b><span>${esc(facts.join(', '))}.</span>
+    <span class="ck">${B.src ? ICON.check : ''}${check}</span></div></div></div>
+  ${B.plan.left ? `<p class="note">Restano ${B.plan.left} posti liberi: tra le carte EDHREC non ce ne sono altre adatte al bracket e agli obiettivi.</p>` : ''}
+  ${groups.map((g, gi) => {
+    const sum = sectionSummary(g.list);
+    return `<div class="lsec ${closedSec(g.k) ? 'closed' : ''}"><button class="sh" data-sec-t="${g.k}" aria-expanded="${!closedSec(g.k)}">
+      <span class="st">${TYPE_NAMES[g.k]}</span><span class="sn">${sum.count}</span><span class="grow"></span>
+      ${sum.top.length ? `<span class="fan">${[...sum.top].reverse().map((c) => `<img src="${esc(c.img_small || c.img)}" alt="">`).join('')}</span>` : ''}
+      <span class="stot">${euro(sum.total)}</span><span class="chev">${ICON.chev}</span></button>
+      <div class="panel">${g.list.map((c, i) => twRow(c, i, gi)).join('')}</div></div>`;
+  }).join('')}
+  ${blk.length ? `<div class="sec"><span class="st">Non entrano per il bracket</span><span class="sn">${blk.length}</span></div>
+  <div class="blk">${blk.map((b, i) => `<button class="bk1" data-blk="${i}"><img src="${esc(b.card.img)}" alt="" loading="lazy"><span>${b.inc}% · ${b.with ? 'combo da 2 carte' : /^Game Changer/.test(b.why) ? 'Game Changer' : esc(b.why)}</span></button>`).join('')}</div>
+  <p class="note">Le giocano molti mazzi ${esc(who)}, ma nel bracket ${tw.n} non sono ammesse${noteParts.length ? `: ${esc(noteParts.join('; '))}` : ''}.</p>` : ''}
+  </div>${twBar('<button class="bk" data-tw="back">Obiettivi</button>', 'Crea il mazzo')}`;
+}
+
+function twCreate() {
+  const B = tw.build;
+  const d = store.createDeck(tw.name);
+  d.commanders = tw.pick.cards.map((c) => ({ ...c }));
+  d.cards = B.deck.cards.map((c) => ({ ...c }));
+  store.touch(d);
+  twAfter = d.id;
+  toast(`Mazzo creato: ${d.name}`);
+  twClose();
+  tw = null;
+}
+
+function renderTailor() {
+  const prev = $('.cf');
+  const keep = prev && prev.dataset.step === String(tw.step);
+  const y = keep ? prev.scrollTop : 0;
+  const html = [null, twStep1, twStep2, twStep3, twStep4, twStep5][tw.step]();
+  const art = tw.step >= 3 ? tw.pick?.cards[0]?.art : null;
+  app.innerHTML = `<div class="cf" data-step="${tw.step}">${art ? `<div class="cf-amb" style="background-image:${cssUrl(art)}"></div>` : ''}${html}</div>`;
+  const cf = $('.cf');
+  cf.scrollTop = y;
+  const top = $('.cf-top', cf);
+  const solid = () => top.classList.toggle('solid', cf.scrollTop > 8);
+  solid();
+  cf.addEventListener('scroll', solid, { passive: true });
+  if (tw.step === 1) twLoadCounts();
+  const q = $('#tw-q', cf);
+  if (q) {
+    q.oninput = () => {
+      tw.q = q.value;
+      $('[data-tw="clearq"]', cf).hidden = !q.value;
+      clearTimeout(twSearchTimer);
+      twSearchTimer = setTimeout(twRunSearch, CONFIG.SEARCH_DEBOUNCE_MS);
+    };
+    q.onkeydown = (e) => { if (e.key === 'Enter') { clearTimeout(twSearchTimer); twRunSearch(); q.blur(); } };
+  }
+  cf.onclick = twClick;
+}
+
+async function twClick(e) {
+  const a = e.target.closest('[data-tw]')?.dataset.tw;
+  if (a === 'close') { twClose(); return; }
+  if (a === 'back') { history.back(); return; }
+  if (a === 'next') { if (tw.step < 5) twGo(tw.step + 1); else twCreate(); return; }
+  if (a === 'retry') { twDrawList(); return; }
+  if (a === 'retry3') { tw.cmdPages.delete(twCmdKey()); renderTailor(); return; }
+  if (a === 'retry4') { tw.datas.delete(twDataKey()); renderTailor(); return; }
+  if (a === 'clearq') { tw.q = ''; tw.search = null; ++twSearchSeq; renderTailor(); return; }
+  if (a === 'allcolors') { tw.colors = []; renderTailor(); if (tw.q.trim()) twRunSearch(); return; }
+  if (a === 'reset') { const d = tw.datas.get(twDataKey()); d.targets = { ...d.avgTargets }; renderTailor(); return; }
+  if (a === 'rename') {
+    const v = await dialog({ title: 'Nome del mazzo', input: tw.name, ok: 'Salva' });
+    if (v !== null && v.trim() && tw) { tw.name = v.trim(); renderTailor(); }
+    return;
+  }
+  if (a === 'cmdcard') { openCard(tw.pick.cards[0], tw.pick.cards.length > 1 ? { nav: { items: tw.pick.cards, i: 0, get: (x) => x } } : {}); return; }
+  const br = e.target.closest('[data-br]');
+  if (br) {
+    const n = +br.dataset.br;
+    if (n !== tw.n) { tw.n = n; tw.pick = null; tw.theme = null; tw.search = null; }
+    renderTailor();
+    return;
+  }
+  const per = e.target.closest('[data-per]');
+  if (per) { tw.period = per.dataset.per; twDrawList(); return; }
+  const gem = e.target.closest('[data-gem]');
+  if (gem) {
+    const c = gem.dataset.gem;
+    if (c === 'C') tw.colors = tw.colors.includes('C') ? [] : ['C'];
+    else tw.colors = tw.colors.includes(c) ? tw.colors.filter((x) => x !== c) : [...tw.colors.filter((x) => x !== 'C'), c];
+    renderTailor();
+    if (tw.q.trim()) twRunSearch();
+    return;
+  }
+  const cmd = e.target.closest('[data-cmd]');
+  if (cmd) {
+    const entry = tw.shown[+cmd.dataset.cmd];
+    if (!entry) return;
+    if (tw.pick?.name !== entry.name) { tw.pick = entry; tw.theme = null; tw.name = ''; }
+    renderTailor();
+    return;
+  }
+  const th = e.target.closest('[data-th]');
+  if (th) {
+    const i = +th.dataset.th;
+    const p = tw.cmdPages.get(twCmdKey());
+    const t = i < 0 ? { slug: '', name: '', decks: p.numDecks || 0 } : { slug: tw.themesShown[i].slug, name: tw.themesShown[i].name, decks: tw.themesShown[i].count };
+    if (tw.theme?.slug !== t.slug) tw.name = '';
+    tw.theme = t;
+    renderTailor();
+    return;
+  }
+  const step = e.target.closest('[data-goal]');
+  if (step) {
+    const k = step.dataset.goal;
+    const T = tw.datas.get(twDataKey()).targets;
+    T[k] = Math.max(0, Math.min(CONFIG.DECK_SIZE - 1, T[k] + +step.dataset.d));
+    renderTailor();
+    return;
+  }
+  const sec = e.target.closest('[data-sec-t]');
+  if (sec) {
+    const k = sec.dataset.secT;
+    if (tw.open.has(k)) tw.open.delete(k); else tw.open.add(k);
+    sec.closest('.lsec').classList.toggle('closed', !tw.open.has(k));
+    sec.setAttribute('aria-expanded', tw.open.has(k));
+    return;
+  }
+  const row = e.target.closest('.crow[data-sec]');
+  if (row) {
+    const list = tw.groups[+row.dataset.sec].list;
+    openCard(list[+row.dataset.i], { nav: { items: list, i: +row.dataset.i, get: (x) => x } });
+    return;
+  }
+  const bk = e.target.closest('[data-blk]');
+  if (bk) {
+    const list = tw.blkShown.map((b) => b.card);
+    openCard(list[+bk.dataset.blk], { nav: { items: list, i: +bk.dataset.blk, get: (x) => x } });
+  }
+}
+
 async function resolveEntries(entries) {
   entries = entries.filter((e) => e.name && e.name.trim());
   if (!entries.length) return { ok: [], missing: [] };
@@ -503,6 +1014,8 @@ const ICON = {
   crown: '<svg viewBox="0 0 24 24"><path d="M4 18h16M5 15L4 7l5 4 3-6 3 6 5-4-1 8z"/></svg>',
   ext: '<svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8"/><path d="M17 14v4a1 1 0 01-1 1H6a1 1 0 01-1-1V8a1 1 0 011-1h4"/></svg>',
   download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3"/></svg>',
+  wand: '<svg viewBox="0 0 24 24"><path d="M4 20L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M10 4.5v1.5M19.5 13H18"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
   flip: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/></svg>',
 };
 

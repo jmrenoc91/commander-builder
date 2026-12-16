@@ -209,6 +209,9 @@ async function edhrecJson(path) {
   throw new Error('EDHREC: troppi reindirizzamenti');
 }
 
+// Pagina qualsiasi di EDHREC (v47, Nuovo mazzo su misura): path = "commanders/upgraded", "average-decks/<slug>/core"…
+export const edhrecGet = (path) => edhrecJson(`/pages/${path}.json`);
+
 // Pagina del comandante; sub = '' (tutti i mazzi), 'budget', 'expensive' o lo slug di un tema.
 export async function edhrecPage(commanderNames, sub = '') {
   const slug = edhrecSlug(commanderNames);

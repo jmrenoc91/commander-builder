@@ -1012,3 +1012,75 @@ test('parseSpellbookAlmost: combo a cui manca una carta sola (v40)', () => {
   assert.deepEqual(list[0].missing, ['Dualcaster Mage']);
   assert.deepEqual(list[0].how, ['Step one', 'Step two']);
 });
+
+// ---------- v47: Nuovo mazzo su misura ----------
+import { colorSlug, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets } from '../js/sumisura.js';
+import { pageIndex as pIdx } from '../js/edhrec.js';
+
+test('su misura: indirizzi EDHREC della classifica e colori', () => {
+  assert.equal(rankingPath(3), 'commanders/upgraded');
+  assert.equal(rankingPath(1, 'week'), 'commanders/exhibition/week');
+  assert.equal(rankingPath(5, 'month', ['G', 'U', 'B']), 'commanders/sultai/cedh/month');
+  assert.equal(colorSlug(['C']), 'colorless');
+  assert.equal(colorSlug(['W', 'U', 'B', 'R', 'G']), 'five-color');
+  assert.equal(colorSlug([]), null);
+  assert.equal(colorLabel(['W']), 'Solo bianco');
+  assert.equal(colorLabel(['R', 'W']), 'Boros');
+  assert.equal(colorQuery(['G', 'B']), 'id=bg');
+  assert.equal(colorQuery(['C']), 'id=c');
+  const r = parseRanking({ bracket_counts: { 3: 9 }, container: { json_dict: { cardlists: [{ cardviews: [{ name: 'Frodo // Sam', sanitized: 'frodo-sam', num_decks: 12 }] }] } } });
+  assert.deepEqual(r, { list: [{ name: 'Frodo // Sam', slug: 'frodo-sam', decks: 12 }], counts: { 3: 9 } });
+  // carta bifronte = una carta sola; coppia = due carte
+  const cards = { 'Esika // Bridge': { name: 'Esika // Bridge' }, Frodo: { name: 'Frodo' }, Sam: { name: 'Sam' } };
+  assert.equal(rankingCards('Esika // Bridge', (n) => cards[n]).length, 1);
+  assert.deepEqual(rankingCards('Frodo // Sam', (n) => cards[n]).map((c) => c.name), ['Frodo', 'Sam']);
+  assert.equal(tailoredName([{ name: 'Teval, the Balanced Scale' }], 'Reanimator'), 'Teval Reanimator');
+  assert.equal(tailoredName([{ name: 'Frodo, Adventurous Hobbit' }, { name: 'Samwise Gamgee' }]), 'Frodo & Samwise');
+  assert.equal(defaultTargets().land, CONFIG.LANDS_RANGE[0] + 1);
+});
+
+test('su misura: le regole del bracket tolgono le carte non ammesse', () => {
+  const inc = { 'Demonic Tutor': 50, 'Cyclonic Rift': 40, 'Rhystic Study': 30, 'Smothering Tithe': 20, 'Mana Vault': 60, Armageddon: 10, 'Time Warp': 15, 'Temporal Manipulation': 12, Opt: 5 };
+  const pool = Object.keys(inc).map((name) => card({ name, oracle_text: /Time Warp|Temporal/.test(name) ? 'Target player takes an extra turn after this one.' : '' }));
+  const b3 = bracketPool(pool, 3, (c) => inc[c.name]);
+  assert.deepEqual(b3.ok.map((c) => c.name).sort(), ['Cyclonic Rift', 'Demonic Tutor', 'Opt', 'Rhystic Study', 'Time Warp']);
+  const why = Object.fromEntries(b3.blocked.map((b) => [b.card.name, b.why]));
+  assert.equal(why['Mana Vault'], 'Game Changer di mana veloce');
+  assert.equal(why['Smothering Tithe'], 'Game Changer oltre i 3');
+  assert.equal(why.Armageddon, 'distruzione di terre');
+  assert.equal(why['Temporal Manipulation'], 'turni extra oltre 1');
+  assert.equal(bracketPool(pool, 2, (c) => inc[c.name]).ok.filter((c) => GAME_CHANGERS[c.name]).length, 0);
+  // il Game Changer del comandante conta nel limite
+  assert.equal(bracketPool(pool, 3, (c) => inc[c.name], [card({ name: 'Tergrid, God of Fright' })]).ok.filter((c) => GAME_CHANGERS[c.name]).length, 2);
+  const b4 = bracketPool(pool, 4, (c) => inc[c.name]);
+  assert.ok(b4.ok.some((c) => c.name === 'Mana Vault') && b4.ok.some((c) => c.name === 'Temporal Manipulation'));
+  assert.ok(!b4.ok.some((c) => c.name === 'Armageddon'));
+  assert.equal(bracketPool(pool, 5, (c) => inc[c.name]).blocked.length, 0);
+});
+
+test('su misura: il mazzo nuovo scarta le combo da 2 carte e rifà il piano', async () => {
+  const cmd = card({ name: 'Boss', type_line: 'Legendary Creature — Elf', color_identity: ['G'] });
+  const forest = card({ name: 'Forest', type_line: 'Basic Land — Forest', color_identity: [] });
+  const spells = Array.from({ length: 70 }, (_, i) => card({ name: `Spell ${i}`, type_line: 'Creature — Elf' }));
+  const pieceA = card({ name: 'Combo A', type_line: 'Creature — Elf' });
+  const pieceB = card({ name: 'Combo B', type_line: 'Creature — Elf' });
+  const page = { lists: [{ title: 'x', cards: [...spells, pieceA, pieceB].map((c, i) => ({ name: c.name, inclusion: c === pieceA ? 90 : c === pieceB ? 80 : 50 - i / 2, synergy: 0 })) }] };
+  const idx = pIdx(page);
+  const targets = { land: 36, rocks: 0, ramp: 0, draw: 0, removal: 0, wipe: 0, tutor: 0, counter: 0 };
+  let calls = 0;
+  const findCombos = async (deck) => { calls++; return [{ cards: ['Combo A', 'Combo B'], results: ['Infinite mana'], count: 1 }]; };
+  const r3 = await buildTailored({ commanders: [cmd], n: 3, targets, pool: [forest, pieceA, pieceB, ...spells], idx, avg: [{ name: 'Forest', qty: 36 }], catsOf: () => [], findCombos });
+  const names = r3.deck.cards.map((c) => c.name);
+  assert.ok(names.includes('Combo A') && !names.includes('Combo B'), 'esce il pezzo meno giocato');
+  assert.equal(r3.deck.cards.reduce((s, c) => s + c.qty, 0), 99);
+  assert.deepEqual(r3.blocked.find((b) => b.with)?.with, ['Combo A']);
+  assert.equal(r3.report.two.length, 0);
+  assert.equal(calls, 2);
+  // nel bracket 4 le combo sono ammesse
+  const r4 = await buildTailored({ commanders: [cmd], n: 4, targets, pool: [forest, pieceA, pieceB, ...spells], idx, avg: [{ name: 'Forest', qty: 36 }], catsOf: () => [], findCombos });
+  assert.equal(r4.report.two.length, 1);
+  // Spellbook che non risponde: il mazzo c'è lo stesso, combo non controllate
+  const r0 = await buildTailored({ commanders: [cmd], n: 3, targets, pool: [forest, ...spells], idx, avg: [{ name: 'Forest', qty: 36 }], catsOf: () => [], findCombos: async () => { throw new Error('giù'); } });
+  assert.equal(r0.checked, false);
+  assert.equal(r0.deck.cards.reduce((s, c) => s + c.qty, 0), 99);
+});
