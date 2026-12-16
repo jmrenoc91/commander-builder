@@ -10,7 +10,7 @@ import {
   SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
-import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, ZONES, simulate, front } from './bracket.js';
+import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, ZONES, simulate, front } from './bracket.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
   FILL_KEYS, fillCounts, averageTargets, planFill, TITLES,
@@ -1133,6 +1133,12 @@ function renderList(el, deck) {
 // Combo complete nel mazzo (da 2 carte, da 3 o più) e combo a cui manca una carta, da Commander Spellbook
 // (loadCombos, le stesse del bracket). Gruppi e combo si aprono toccandoli (solo in memoria, chiusi all'inizio).
 const cbOpen = new Set();
+// Pezzi generici di Spellbook (v42, es. "Permanent Castable for {C}"): uno per copia richiesta, tondino tratteggiato
+// e nome in inglese sottolineato; contano come carte (comboSize).
+const genReq = (c) => (c.req || []).flatMap((r) => Array(r.n).fill(r));
+const genName = (r) => manaHtml(r.name).replace(/ (?=<)/g, '&nbsp;'); // il simbolo resta attaccato alla parola prima
+const genDots = (c) => genReq(c).map(() => `<span class="gen">${ICON.card}</span>`).join('');
+const genNames = (c) => genReq(c).map((r) => ` + <u class="gen" lang="en">${genName(r)}</u>`).join('');
 function comboSectionHtml(deck, closed) {
   if (!deck.commanders.length) return '';
   const d = comboData(deck);
@@ -1140,8 +1146,8 @@ function comboSectionHtml(deck, closed) {
   const all = Array.isArray(d.combos) ? deckCombos(deck, d.combos) : [];
   const names = new Set([...deck.commanders, ...deck.cards].map((c) => front(c.name)));
   const almost = (d.almost || []).map((c) => ({ ...c, missing: c.cards.filter((n) => !names.has(n)) })).filter((c) => c.missing.length === 1);
-  const two = all.filter((c) => c.cards.length === 2);
-  const more = all.filter((c) => c.cards.length > 2);
+  const two = all.filter((c) => comboSize(c) === 2);
+  const more = all.filter((c) => comboSize(c) > 2);
   const loading = d.combos === null && !saved && d.loading;
   if (!loading && !all.length && !almost.length) return '';
   const byFront = (n) => deck.commanders.find((c) => front(c.name) === n) || deck.cards.find((c) => front(c.name) === n);
@@ -1155,13 +1161,14 @@ function comboSectionHtml(deck, closed) {
     const zone = (i) => (c.zones?.[i] || []).map((z) => ZONES[z]).filter(Boolean).join(' o ');
     return `<div class="cbit ${cbOpen.has(k) ? 'open' : ''}" data-q="${esc(c.cards.join(' ').toLowerCase())}">
       <button class="cbrow" data-cbt="${esc(k)}">
-        <span class="pcs">${c.cards.map((n, i) => `<img class="${miss.has(n) ? 'miss' : ''}" src="${esc(art(n, i))}" alt="" loading="lazy">`).join('')}</span>
-        <span class="ctx"><b>${c.cards.map((n) => (miss.has(n) ? `<u>${esc(n)}</u>` : esc(n))).join(' + ')}</b><span>${esc(res.slice(0, 2).join(', ') || '')}</span></span>
+        <span class="pcs">${c.cards.map((n, i) => `<img class="${miss.has(n) ? 'miss' : ''}" src="${esc(art(n, i))}" alt="" loading="lazy">`).join('')}${genDots(c)}</span>
+        <span class="ctx"><b>${c.cards.map((n) => (miss.has(n) ? `<u>${esc(n)}</u>` : esc(n))).join(' + ')}${genNames(c)}</b><span>${esc(res.slice(0, 2).join(', ') || '')}</span></span>
         <span class="bchev">${ICON.chev}</span>
       </button>
       <div class="cbdet">
         <div class="cbcards">${c.cards.map((n, i) => `<button class="cbcard ${miss.has(n) ? 'miss' : ''}" data-cbcard="${esc(n)}">
-          <img src="${esc(img(n, i))}" alt="${esc(n)}" loading="lazy">${miss.has(n) ? '<span class="cbtag">Ti manca</span>' : zone(i) ? `<span class="cbz">${esc(zone(i))}</span>` : ''}</button>`).join('')}</div>
+          <img src="${esc(img(n, i))}" alt="${esc(n)}" loading="lazy">${miss.has(n) ? '<span class="cbtag">Ti manca</span>' : zone(i) ? `<span class="cbz">${esc(zone(i))}</span>` : ''}</button>`).join('')}
+          ${genReq(c).map((r) => `<div class="cbcard gen"><span class="genc">${ICON.card}<span>Una carta a scelta</span><b lang="en">${genName(r)}</b></span></div>`).join('')}</div>
         ${miss.size ? `<button class="cbadd" data-cbadd="${esc(c.missing[0])}">${ICON.plus}Aggiungi ${esc(c.missing[0])}</button>` : ''}
         ${res.length ? `<div class="cbh">Cosa fa</div><ul class="cbres">${res.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
         ${c.mana || c.pre?.length ? `<div class="cbh">Ti serve</div><ul class="cbpre">${c.mana ? `<li>Mana per farla partire: <span class="mc">${manaHtml(c.mana)}</span></li>` : ''}${(c.pre || []).map((p) => `<li lang="en">${manaHtml(p)}</li>`).join('')}</ul>` : ''}
@@ -3390,7 +3397,7 @@ function comboData(deck) {
   if (!d) {
     d = { combos: null, almost: null, src: null, at: 0, csig: null, loading: null, tried: null, failed: false, sig: null, speed: null };
     const saved = store.getSpellbook(deck.id);
-    if (saved) Object.assign(d, { combos: saved.list, almost: saved.almost || null, src: 'sb', at: saved.v === 2 ? saved.t : 0, csig: saved.sig });
+    if (saved) Object.assign(d, { combos: saved.list, almost: saved.almost || null, src: 'sb', at: saved.v === 3 ? saved.t : 0, csig: saved.sig });
     brData.set(deck.id, d);
   }
   return d;
@@ -3409,7 +3416,7 @@ function loadCombos(deck) {
     try {
       const { list, almost } = await api.spellbookCombos(now);
       Object.assign(d, { combos: list, almost, src: 'sb', at: Date.now(), csig: sig, failed: false });
-      store.setSpellbook(deck.id, { sig, list, almost, v: 2 });
+      store.setSpellbook(deck.id, { sig, list, almost, v: 3 });
     } catch {
       d.failed = true;
       // Niente di salvato: le combo di EDHREC. Con combo salvate si tengono quelle (deckCombos toglie le carte uscite).
@@ -3482,8 +3489,8 @@ function bracketHtml(deck, r, d) {
   const kind = (c) => (deck.commanders.includes(c) ? 'cmd' : 'card');
   const rows = (key, list, sub) => (list.length ? `<div class="kcards" data-rule="${key}">${list.map((c) => checkRow(c, kind(c), sub?.(c))).join('')}</div>` : '');
   const byFront = (n) => deck.commanders.find((c) => front(c.name) === n) || deck.cards.find((c) => front(c.name) === n);
-  const combo = (c) => `<button class="bcombo ${c.cards.length === 2 ? 'two' : ''}" data-combo="${esc(c.cards.join('|'))}"><span class="pcs">${c.cards.map((n) => `<img src="${esc(byFront(n)?.art || '')}" alt="" loading="lazy">`).join('')}</span>
-    <span class="ctx"><b>${esc(c.cards.join(' + '))}</b><span>${esc(comboText(c.results))}</span></span></button>`;
+  const combo = (c) => `<button class="bcombo ${comboSize(c) === 2 ? 'two' : ''}" data-combo="${esc(c.cards.join('|'))}"><span class="pcs">${c.cards.map((n) => `<img src="${esc(byFront(n)?.art || '')}" alt="" loading="lazy">`).join('')}${genDots(c)}</span>
+    <span class="ctx"><b>${esc(c.cards.join(' + '))}${genNames(c)}</b><span>${esc(comboText(c.results))}</span></span></button>`;
   const comboWait = loading ? 'cerco le combo su Commander Spellbook…' : err ? 'Spellbook ed EDHREC non rispondono' : null;
   const sec = (k, list) => `<div class="bsec ${brOpen.has(k) ? 'open' : ''}" data-sec="${k}"><div class="bcombos">${list.map(combo).join('')}</div></div>`;
   const crits = [

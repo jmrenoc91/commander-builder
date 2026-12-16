@@ -77,7 +77,9 @@ const sbCombo = (x) => ({
   results: ((x.produces || []).some((p) => p.feature?.status !== 'H') ? x.produces.filter((p) => p.feature?.status !== 'H') : x.produces || [])
     .map((p) => p.feature?.name).filter(Boolean),
   count: x.popularity || 0, mana: x.manaNeeded || '',
-  how: lines(x.description), pre: [...lines(x.easyPrerequisites), ...lines(x.notablePrerequisites), ...(x.requires || []).map((r) => r.template?.name).filter(Boolean)],
+  how: lines(x.description), pre: [...lines(x.easyPrerequisites), ...lines(x.notablePrerequisites)],
+  // pezzi generici (requires, es. "Permanent Castable for {C}"): contano come carte in più (v42)
+  req: (x.requires || []).map((r) => ({ name: r.template?.name, n: r.quantity || 1 })).filter((r) => r.name),
   zones: (x.uses || []).map((u) => u.zoneLocations || []),
   // immagini dei pezzi (servono per quelli che non sono nel mazzo)
   imgs: (x.uses || []).map((u) => u.card?.imageUriFrontNormal || ''), arts: (x.uses || []).map((u) => u.card?.imageUriFrontArtCrop || ''),
@@ -92,6 +94,9 @@ export function parseSpellbookAlmost(json, deck) {
   return sbList(json?.results?.almostIncluded).map((c) => ({ ...c, missing: c.cards.filter((n) => !names.has(n)) }))
     .filter((c) => c.missing.length === 1);
 }
+// Quante carte servono: pezzi con un nome più pezzi generici (v42: Hullbreaker Horror + Sol Ring + un permanente
+// lanciabile con {C} sono 3 carte, come per Spellbook; prima contava da 2 e portava al bracket 4).
+export const comboSize = (c) => c.cards.length + (c.req || []).reduce((a, r) => a + r.n, 0);
 // Dove deve stare un pezzo per far partire la combo.
 export const ZONES = { B: 'in campo', H: 'in mano', G: 'nel cimitero', L: 'nel grimorio', E: 'in esilio', C: 'nella zona di comando' };
 // Solo le combo con tutti i pezzi nel mazzo (comandanti compresi).
@@ -303,8 +308,8 @@ export function bracketReport(deck, combos, speed) {
   const mld = all.filter(isMassLandDenial);
   const extra = all.filter(givesExtraTurn);
   const inDeck = combos ? deckCombos(deck, combos) : [];
-  const two = inDeck.filter((c) => c.cards.length === 2);
-  const more = inDeck.filter((c) => c.cards.length > 2);
+  const two = inDeck.filter((c) => comboSize(c) === 2);
+  const more = inDeck.filter((c) => comboSize(c) > 2);
   const [T, P] = CONFIG.BRACKET_FAST;
   const mins = {
     gc: !gc.length ? 1 : gc.length <= 3 && !fast ? 3 : gc.length <= 6 && fast <= 3 ? 4 : 5,

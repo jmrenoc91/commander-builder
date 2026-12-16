@@ -1191,6 +1191,18 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .cbrow .ctx b { font-size: 13px; font-weight: 600; color: #fff; line-height: 1.3; }
 .cbrow .ctx b u { text-decoration: none; color: var(--ag1); border-bottom: 1px dashed var(--ag2); }
 .cbrow .ctx span { font-size: 12px; color: var(--muted); line-height: 1.35; }
+/* pezzi generici delle combo (v42): tondino tratteggiato, nome sottolineato, carta segnaposto */
+.cbrow .pcs .gen, .bcombo .pcs .gen { width: 34px; height: 34px; margin-left: -10px; border-radius: 50%; border: 1.5px dashed var(--ag2); background: #1b1f27;
+  display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.cbrow .pcs .gen svg, .bcombo .pcs .gen svg { width: 17px; height: 17px; fill: none; stroke: var(--ag1); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cbrow .ctx b u.gen, .bcombo .ctx b u.gen { text-decoration: none; font-weight: 500; color: var(--ag1); border-bottom: 1px dashed var(--ag2); }
+.cbcard.gen .genc { width: 100%; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.4%; border: 1.5px dashed var(--ag2); background: rgba(255,255,255,.03);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; text-align: center; box-sizing: border-box; }
+.cbcard.gen .genc svg { width: 26px; height: 26px; fill: none; stroke: var(--ag1); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.cbcard.gen .genc span { font-size: 11px; color: var(--muted); }
+.cbcard.gen .genc b { font-size: 11.5px; font-weight: 600; color: #fff; line-height: 1.35; }
+.cbcard.gen .sym, u.gen .sym { width: 13px; height: 13px; vertical-align: -2px; margin: 0 0 0 1px; }
+.cbcard.gen .sym { display: inline; aspect-ratio: auto; border-radius: 50%; box-shadow: none; background: none; }
 .cbdet { display: none; padding: 2px 12px 14px; }
 .cbit.open > .cbdet { display: block; }
 .cbcards { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 6px; scrollbar-width: none; }
