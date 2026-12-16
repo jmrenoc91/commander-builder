@@ -281,6 +281,16 @@ Le prove dei gesti con Playwright si fanno con tocchi veri via CDP (`Input.dispa
 - Bozzetto su Krenko (regole → 5 per Blood Moon + Howlsquad Heavy/Staff of Domination; bracket scelto 3 per mostrare i problemi) ed Etali (troppo veloce).
 - Collegamento possibile: EDHREC ha le pagine dei comandanti per bracket (`commanders/<slug>/<exhibition|core|upgraded|optimized|cedh>.json`), Idee potrebbe suggerire le carte del bracket scelto.
 
+## Lavoro in corso: v43 (bozzetto pronto, da far approvare a Rabbit e rilasciare)
+
+Codice già scritto e provato (`npm test` passa), **non ancora su `main`**: sta sul ramo `claude/dreamy-goodall-6wbjhr` (commit "Bozzetto: …"). Per rilasciare: portare su `main` i commit del ramo (sono sopra la v42, avanti veloce), `VERSION` v43 in `sw.js`, `APP_VERSION` 43, test nuovo, aggiornare "Funzioni presenti" e "Storico", togliere questa sezione. Tre modifiche, tutte già approvate nell'idea da Rabbit, manca solo l'ok alle foto:
+
+1. **Pezzi presi dal grimorio non contano** (segnalazione di un tester dopo Hullbreaker): `fromLibrary(c, i)` in `bracket.js` = pezzo con zona Spellbook solo `L`; `comboSize` li esclude, `isTwoCard` = `comboSize <= 2` (sotto 2 resta "da 2 carte"). Conspicuous Snoop + Kiki-Jiki + Goblin Recruiter = 2 carte, come Spellbook (`definitelyTwoCard`). **Scelta di Rabbit: il comandante conta come carta**, quindi comandante + 2 carte resta da 3 (Spellbook le dice "arguably" da 2). Verifica sulle 17 combo più giocate di Spellbook con un pezzo nel grimorio: 16 su 17 uguali a Spellbook, l'unica diversa è col comandante (Saheeli). Grafica: tondino tenue tratteggiato con `ICON.lib` (`pieceDot`), nome grigio (`pieceName`), riga "Kiki-Jiki parte dal grimorio: bastano 2 carte" (`libNote`), in sezione Combo e in Controlli. Bozzetto `bozzetti/combo-grimorio/` (Krenko). Test da scrivere: Snoop + Kiki-Jiki(L) + Recruiter → `comboSize` 2, `bracketReport` la mette in `two`.
+2. **Intestazione della sezione Combo solo con le combo complete**: riepilogo "2 da 2 carte · 10 da 3 o più" (tolto "100 a una carta", che stava già nel gruppo "Ti manca una carta"), tondini solo dalle complete, senza combo complete "Nessuna combo completa" e niente numero. Bozzetto `bozzetti/combo-grimorio/` foto 0, 4, 5 (mazzo "Jace senza combo"). Verificato: il 100 di Krenko era giusto (Spellbook restituisce l'elenco intero, Tymna 147).
+3. **Frasi del riquadro Bracket al positivo** (osservazione di Rabbit: a un mazzo 5 non serve leggere "vietate fino al bracket 3"): "ammesse dal bracket 4", "ammessa solo nel bracket 5", turni extra "più di una ammessa dal bracket 4" / "una è ammessa in tutti i bracket", Game Changer "ammessi dal bracket N"; un criterio sotto il bracket del mazzo (`below`) non ha pillola e dice ": ok nel bracket N" (`okIn`); anche il verdetto in alto e il gruppo "Da 2 carte" della sezione Combo. Bozzetto `bozzetti/bracket-frasi/` (Krenko 5, Etali di Rabbit 4).
+
+Nota per Rabbit (non da fare): in "Ti manca una carta" Hullbreaker Horror + Sol Ring + pezzo a scelta resta, come su Spellbook, anche se oltre a Hullbreaker serve un permanente adatto.
+
 ## Idee non ancora fatte
 
 - Spellbook (v37 fatto A+D, v40 fatto B nella sezione Combo del Mazzo); C bracket stimato da Spellbook (`/estimate-bracket`) come riga piccola, scartato per ora; mana per far partire la combo (`mana`, già salvato) non mostrato.
