@@ -933,6 +933,21 @@ test('pezzi generici di Spellbook contano come carte (v42)', () => {
   assert.equal(r2.app, 4);
 });
 
+test('Tesori come ramp: più volte o almeno 2 insieme, non uno solo una volta (v45)', () => {
+  const ramp = (type_line, oracle_text) => functionsOf({ type_line, oracle_text }).includes('ramp');
+  const T = ' (It\'s an artifact with "{T}, Sacrifice this token: Add one mana of any color.")';
+  assert.ok(ramp('Enchantment', 'Whenever an opponent draws a card, that player may pay {2}. If the player doesn\'t, you create a Treasure token.' + T)); // Smothering Tithe
+  assert.ok(ramp('Legendary Creature — Monkey Pirate', 'Trample, haste\nWhenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player\'s library.'));
+  assert.ok(ramp('Instant', 'Draw two cards and create two Treasure tokens.' + T)); // Big Score
+  assert.ok(ramp('Creature — Dragon', 'Flying\nWhen this creature enters, create two Treasure tokens.')); // Rapacious Dragon
+  assert.ok(ramp('Artifact', '{2}, {T}: Draw a card, then discard a card. Create a Treasure token.')); // Collector's Vault
+  assert.ok(ramp('Enchantment', 'At the beginning of your precombat main phase, choose one or more. Each mode must target a different player.\n• Sell Contraband — Create a Treasure token. You lose 1 life.')); // Black Market Connections
+  assert.ok(!ramp('Instant', 'As an additional cost to cast this spell, sacrifice a creature or artifact.\nDraw two cards and create a Treasure token.')); // Deadly Dispute
+  assert.ok(!ramp('Creature — Human Citizen', 'When this creature enters, create a Treasure token.\nWhenever another creature you control enters, you gain 1 life.')); // Prosperous Innkeeper
+  assert.ok(!ramp('Instant', 'Counter target noncreature spell. Its controller creates two Treasure tokens.')); // An Offer You Can't Refuse
+  assert.ok(!ramp('Legendary Planeswalker — Vraska', '+2: Create a 2/2 black Pirate creature token with menace.\n−3: Destroy target artifact, creature, or enchantment. Create a Treasure token.'));
+});
+
 test('pezzi presi dal grimorio non contano come carte (v43)', () => {
   const use = (name, zones) => ({ card: { name }, zoneLocations: zones });
   const json = { results: { included: [

@@ -348,7 +348,32 @@ const RE = {
   // colpisce solo chi la blocca o chi sta bloccando, quindi non è una rimozione.
   // Le magie "target creature that blocked this turn" (Sizzling Barrage) restano rimozioni.
   combatOnly: /target creature (it['’]s blocking|that['’]s blocking|blocking it|blocking or blocked by)[^.]*/g,
+  // Tesori (v45): frase che crea Tesori per chi gioca la carta (non per un avversario o per tutti).
+  treasure: /\bcreates? [^.]*\btreasure/,
+  treasureOther: /(opponent|target player|its controller|each player|that player|their controller)( may)? creates?\b/,
+  // Più Tesori in una volta: "two", "X", "a number of", "for each"...
+  treasureMany: /create (two|three|four|five|six|seven|eight|nine|ten|x|a number of|that many)\b[^.]*treasure|create [^.]*treasure[^.]*for each|for each [^.]*create (a|an|one) [^.]*treasure/,
+  // Più volte: innescata ("whenever", "at the beginning") o attivata ("costo: …", non le abilità − dei planeswalker).
+  treasureAgain: /\bwhenever\b|\bat the beginning\b|^(?![−-]\d)[^"]*:\s/,
 };
+
+// Tesori come ramp (v45, scelta di Rabbit): conta chi ne crea più volte (Smothering Tithe, Ragavan,
+// Pitiless Plunderer) o almeno 2 in una volta (Big Score, Rapacious Dragon); non chi ne crea uno solo,
+// una volta (Deadly Dispute, Prosperous Innkeeper). Si guarda riga per riga: le scelte "•" valgono
+// con l'innesco della riga sopra (Black Market Connections), "when … enters" non è ripetuto.
+function treasureRamp(t, spell) {
+  const lines = t.split('\n');
+  let head = '';
+  for (const line of lines) {
+    if (!line.trim().startsWith('•')) head = line;
+    const mine = line.split(/(?<=\.)\s/).filter((x) => RE.treasure.test(x) && (!RE.treasureOther.test(x) || /\byou create\b/.test(x)));
+    if (!mine.length) continue;
+    if (mine.some((x) => RE.treasureMany.test(x))) return true;
+    const ctx = line.trim().startsWith('•') ? `${head} ${line}` : line.trim();
+    if (!spell && RE.treasureAgain.test(ctx)) return true;
+  }
+  return false;
+}
 
 // Restituisce le chiavi di CONFIG.CATEGORIES che la carta svolge (anche più di una).
 export function functionsOf(card) {
@@ -365,7 +390,8 @@ export function functionsOf(card) {
   const ramp = (!land && !spell && RE.manaAbility.test(t))
     // Le terre che cercano terre (fetch land, Evolving Wilds) non sono ramp: si sacrificano.
     || (!land && RE.landSearch.test(t) && /onto the battlefield/.test(t))
-    || RE.landDrop.test(t);
+    || RE.landDrop.test(t)
+    || (!land && treasureRamp(t, spell));
   if (rock) out.push('rocks');
   else if (ramp) out.push('ramp');
 
