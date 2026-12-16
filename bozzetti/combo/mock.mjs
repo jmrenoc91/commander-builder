@@ -13,11 +13,13 @@ await pg.evaluate((d) => { localStorage.clear(); localStorage.setItem('cb.decks'
 await pg.reload(); await pg.waitForTimeout(800);
 await pg.evaluate(() => { location.hash = '#/deck/etrab/deck'; });
 await pg.waitForSelector('.cbsec', { timeout: 30000 });
-await pg.waitForFunction(() => !/cerco su Spellbook/.test(document.querySelector('.cbsec')?.textContent || ''), null, { timeout: 30000 });
+await pg.waitForFunction(() => !/Cerco le combo/.test(document.querySelector('.cbsec')?.textContent || ''), null, { timeout: 30000 });
 await pg.waitForTimeout(1500);
 const top = async (sel, off = 120) => { await pg.evaluate(([s, o]) => scrollTo(0, document.querySelector(s).getBoundingClientRect().top + scrollY - o), [sel, off]); await pg.waitForTimeout(700); };
 const shot = (n) => pg.screenshot({ path: `${dir}${n}.png` });
-// 1. sezione chiusa nei gruppi
+// 1. sezione chiusa (solo "Combo"), poi aperta con i gruppi
+await top('#cb-sec', 500); await shot('0-chiusa');
+await pg.click('[data-toggle="combo:open"]'); await pg.waitForTimeout(400);
 await top('#cb-sec', 200); await shot('1-sezione');
 // 2. Da 2 carte aperta, prima combo aperta
 await pg.click('[data-cbg="two"]'); await pg.waitForTimeout(300);

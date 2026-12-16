@@ -1074,7 +1074,8 @@ function renderList(el, deck) {
       const isClosed = sec.classList.toggle('closed');
       t.setAttribute('aria-expanded', !isClosed);
       const set = new Set(store.getSetting('closed') || []);
-      if (isClosed) set.add(t.dataset.toggle); else set.delete(t.dataset.toggle);
+      // data-inv: sezione chiusa all'inizio (Combo), si salva quando è aperta.
+      if (isClosed !== !!t.dataset.inv) set.add(t.dataset.toggle); else set.delete(t.dataset.toggle);
       store.setSetting('closed', [...set]);
       return;
     }
@@ -1181,16 +1182,18 @@ function comboSectionHtml(deck, closed) {
   const at = d.at || saved?.t;
   const src = d.src === 'edh' ? 'Spellbook non risponde: combo più giocate col comandante secondo EDHREC.'
     : `Combo da Commander Spellbook · controllate ${timeAgo(at)}${d.loading ? ' · aggiorno…' : d.failed ? ' · ora non risponde' : ''}`;
-  return `<div class="lsec cbsec ${closed.has('combo') ? 'closed' : ''}">
-      <button class="sh" data-toggle="combo" aria-expanded="${!closed.has('combo')}">
-        <span class="st">Combo</span><span class="sn">${loading ? '' : all.length}</span>${loading ? '<span class="snote">cerco su Spellbook…</span>' : almost.length ? `<span class="snote">+${almost.length} a una carta</span>` : ''}
+  // Chiusa all'inizio: in "closed" si salva "combo:open" quando è aperta.
+  const open = closed.has('combo:open');
+  return `<div class="lsec cbsec ${open ? '' : 'closed'}">
+      <button class="sh" data-toggle="combo:open" data-inv="1" aria-expanded="${open}">
+        <span class="st">Combo</span>
         <span class="grow"></span><span class="chev">${ICON.chev}</span>
       </button>
       <div class="cbbody">
         ${grp('two', 'Da 2 carte', two, 'vietate fino al bracket 3')}
         ${grp('more', 'Da 3 o più carte', more)}
         ${grp('almost', 'Ti manca una carta', almost, 'dalle più giocate')}
-        ${loading ? '' : `<div class="bsrc">${src}</div>`}
+        ${loading ? '<div class="bsrc">Cerco le combo su Commander Spellbook…</div>' : `<div class="bsrc">${src}</div>`}
       </div>
     </div>`;
 }

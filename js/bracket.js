@@ -7,6 +7,7 @@
 // - 5 Unlimited: nessuna restrizione.
 // La velocità (simulazione in solitario sulle carte del mazzo, combo da EDHREC) può portare al massimo al 4.
 import { CONFIG } from './config.js';
+import { comboResultsIt } from './comboit.js';
 
 export const BRACKETS = [
   null,
@@ -72,7 +73,9 @@ export function parseCombos(json) {
 const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
 const sbCombo = (x) => ({
   cards: (x.uses || []).map((u) => front(u.card?.name)).filter(Boolean),
-  results: (x.produces || []).map((p) => p.feature?.name).filter(Boolean),
+  // Come nel sito di Spellbook: senza le voci nascoste (status H, es. "Infinite ETB"), se ne resta almeno una.
+  results: ((x.produces || []).some((p) => p.feature?.status !== 'H') ? x.produces.filter((p) => p.feature?.status !== 'H') : x.produces || [])
+    .map((p) => p.feature?.name).filter(Boolean),
   count: x.popularity || 0, mana: x.manaNeeded || '',
   how: lines(x.description), pre: [...lines(x.easyPrerequisites), ...lines(x.notablePrerequisites), ...(x.requires || []).map((r) => r.template?.name).filter(Boolean)],
   zones: (x.uses || []).map((u) => u.zoneLocations || []),
@@ -96,52 +99,11 @@ export function deckCombos(deck, combos) {
   const names = new Set([...deck.commanders, ...deck.cards].map((c) => front(c.name)));
   return (combos || []).filter((c) => c.cards.every((n) => names.has(n)));
 }
-// Cosa fa la combo, in italiano: le prime 3 voci riconosciute (in ordine di importanza), altrimenti la prima in inglese.
-const RESULTS = [
-  [/^Win the game|loses the game|^Each opponent loses the game/i, 'vinci la partita'],
-  [/^Infinite damage|^Near-infinite damage/i, 'danni infiniti'],
-  [/^Infinite lifeloss|^Infinite life loss/i, 'perdita di vita infinita'],
-  [/^Infinite (combat|extra) (phases|turns)/i, 'turni o combattimenti infiniti'],
-  [/^Lock$|^Soft lock|^Hard lock/i, 'blocca gli avversari'],
-  [/^Infinite mill|^Mill each opponent|^Exile (each opponent's|opponents') librar/i, 'macina gli avversari'],
-  [/^Infinite creature tokens with haste/i, 'pedine infinite con rapidità'],
-  [/^(Near-)?infinite .*tokens?$/i, 'pedine infinite'],
-  [/^Infinite card draw$|^Near-infinite card draw$/i, 'pescate infinite'],
-  [/^Infinite draw triggers for all players|^Infinite looting for all players|^Infinite card draw for all players/i, 'pescate infinite per tutti'],
-  [/^(Near-)?infinite (red|white|blue|black|green|colored|colorless) mana/i, (m) => `mana ${{ red: 'rosso', white: 'bianco', blue: 'blu', black: 'nero', green: 'verde', colored: 'colorato', colorless: 'incolore' }[m[2].toLowerCase()]} infinito`],
-  [/^(Near-)?infinite mana$/i, 'mana infinito'],
-  [/^Infinite (lifegain|life gain)$/i, 'vita infinita'],
-  [/^Infinite magecraft|^Near-infinite magecraft/i, "magie copiate all'infinito"],
-  [/^Tap all creatures opponents control/i, 'tappa le creature avversarie'],
-  [/^Infinite untap/i, 'stappa all\'infinito'],
-  [/^Infinite (\+1\/\+1 counters|power)/i, 'forza infinita'],
-  // le meno interessanti per ultime
-  [/^Infinite (ETB|creature ETB)/i, 'entrate in campo infinite'],
-  [/^Infinite storm count|^Near-infinite storm count/i, 'tempesta infinita'],
-  [/^Infinite (sacrifice|death)/i, 'sacrifici infiniti'],
-];
-// Tutto quello che fa la combo, in italiano dove il dizionario lo riconosce (il resto in inglese, alla fine).
-export function comboResults(results) {
-  const it = [], en = [];
-  for (const r of results || []) {
-    const hit = RESULTS.find(([re]) => re.test(r));
-    const s = hit ? (typeof hit[1] === 'function' ? hit[1](r.match(hit[0])) : hit[1]) : null;
-    if (s) { if (!it.includes(s)) it.push(s); } else en.push(r);
-  }
-  return [...it.map((s) => s[0].toUpperCase() + s.slice(1)), ...en];
-}
+// Cosa fa la combo, in italiano (v40: dizionario in comboit.js): le prime 3 voci, dalle più importanti.
 export function comboText(results) {
-  const out = [];
-  for (const [re, t] of RESULTS) {
-    const r = (results || []).find((x) => re.test(x));
-    if (!r) continue;
-    const s = typeof t === 'function' ? t(r.match(re)) : t;
-    if (!out.includes(s)) out.push(s);
-    if (out.length === 3) break;
-  }
-  const s = out.join(', ') || (results || [])[0] || '';
-  return s ? s[0].toUpperCase() + s.slice(1) : '';
+  return comboResultsIt(results).slice(0, 3).join(', ');
 }
+export { comboResultsIt as comboResults };
 
 // ---------- modello del mana (dal prototipo in bozzetti/bracket/calibrazione/mana.mjs) ----------
 // kind: land | rock (subito) | dork (creatura, dal turno dopo) | ritual (solo quel turno) | fetchland (magia che mette terre)

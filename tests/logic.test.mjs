@@ -6,7 +6,8 @@ import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
 import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
-import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, deckCombos, comboText, manaInfo, simulate, bracketReport, GAME_CHANGERS } from '../js/bracket.js';
+import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboText, manaInfo, simulate, bracketReport, GAME_CHANGERS } from '../js/bracket.js';
+import { featureIt, comboResultsIt } from '../js/comboit.js';
 
 const card = (o) => ({
   id: o.name, oracle_id: o.name, name: o.name, mana_cost: '', cmc: 0, type_line: 'Instant',
@@ -804,9 +805,9 @@ test('bracket: combo EDHREC lette, tenute solo quelle con tutti i pezzi nel mazz
   assert.deepEqual(combos[0].cards, ["Thassa's Oracle", 'Demonic Consultation']);
   const deck = { commanders: [card({ name: 'Kess' })], cards: [card({ name: "Thassa's Oracle" }), card({ name: 'Demonic Consultation' }), card({ name: 'Twinflame' })] };
   assert.equal(deckCombos(deck, combos).length, 1);
-  assert.equal(comboText(combos[0].results), 'Vinci la partita');
-  assert.equal(comboText(combos[1].results), 'Pedine infinite con rapidità, entrate in campo infinite');
-  assert.equal(comboText(['Infinite red mana', 'Infinite mana creatures you control can produce']), 'Mana rosso infinito');
+  assert.equal(comboText(combos[0].results), 'Vinci la partita, Esili il tuo grimorio');
+  assert.equal(comboText(combos[1].results), "Entrate in campo all'infinito, Pedine creatura all'infinito con rapidità");
+  assert.equal(comboText(['Infinite red mana', 'Infinite mana creatures you control can produce']), "Mana rosso all'infinito, Mana all'infinito dalle creature che controlli");
   assert.equal(comboText(['Something new']), 'Something new');
 });
 
@@ -900,7 +901,7 @@ test('parseSpellbook: combo da Commander Spellbook (v37)', () => {
   // solo le combo complete con almeno 2 pezzi, dalle più giocate, nomi con la sola faccia davanti
   assert.deepEqual(list.map((c) => c.cards), [['Dualcaster Mage', 'Twinflame'], ['Food Chain', 'Squee, the Immortal'], ['Etali, Primal Conqueror', 'Solo']]);
   assert.equal(list[0].mana, '{2}{R}{R}{R}');
-  assert.equal(comboText(list[0].results), 'Pedine infinite con rapidità');
+  assert.equal(comboText(list[0].results), "Pedine creatura all'infinito con rapidità");
   // stesso formato delle combo EDHREC: deckCombos le filtra allo stesso modo
   const deck = { commanders: [{ name: 'Etali, Primal Conqueror // Etali, Primal Sickness' }], cards: [{ name: 'Solo' }, { name: 'Food Chain' }] };
   assert.equal(deckCombos(deck, list).length, 1);
@@ -922,4 +923,25 @@ test('canBeCommander: Veicoli e Astronavi leggendari con forza e costituzione, G
   assert.ok(!canBeCommander(ds9));
   assert.ok(!canBeCommander(veicolo));
   assert.ok(!canBeCommander(teferi));
+});
+
+test('combo: cosa fa in italiano (v40)', () => {
+  assert.equal(featureIt('Infinite colored mana'), "Mana colorato all'infinito");
+  assert.equal(featureIt('Infinite creature tokens with haste'), "Pedine creatura all'infinito con rapidità");
+  assert.equal(featureIt('Infinite damage'), "Danni all'infinito");
+  assert.equal(featureIt('Win the game'), 'Vinci la partita');
+  assert.equal(featureIt('Frase che non esiste'), null);
+  // vittorie e danni prima, quello che non si riconosce resta in inglese, niente doppioni
+  assert.deepEqual(comboResultsIt(['Something odd', 'Infinite damage', 'Infinite damage', 'Win the game']),
+    ['Vinci la partita', "Danni all'infinito", 'Something odd']);
+});
+
+test('parseSpellbookAlmost: combo a cui manca una carta sola (v40)', () => {
+  const combo = (names, results) => ({ uses: names.map((n) => ({ card: { name: n }, zoneLocations: ['B'] })), produces: results.map((r) => ({ feature: { name: r, status: 'S' } })), description: 'Step one\nStep two', popularity: 10 });
+  const json = { results: { almostIncluded: [combo(['Dualcaster Mage', 'Twinflame'], ['Infinite creature tokens with haste']), combo(['A', 'B', 'C'], ['Infinite mana'])] } };
+  const deck = { commanders: [{ name: 'Cmd' }], cards: [{ name: 'Twinflame' }, { name: 'A' }] };
+  const list = parseSpellbookAlmost(json, deck);
+  assert.equal(list.length, 1);
+  assert.deepEqual(list[0].missing, ['Dualcaster Mage']);
+  assert.deepEqual(list[0].how, ['Step one', 'Step two']);
 });
