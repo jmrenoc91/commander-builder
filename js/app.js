@@ -3465,7 +3465,10 @@ function bracketHtml(deck, r, d) {
   if (r.mins.gc === 4 && r.app === 4) why.push(`<b>${r.gc.length} Game Changer</b>${r.fast ? `, ${r.fast} di mana veloce` : ''}: nel 3 fino a 3, niente mana veloce`);
   if (r.mins.two === 4 && r.app === 4) why.push(`<b>${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} da 2 carte</b>, vietate fino al bracket 3`);
   if (r.mins.extra === 4 && r.app === 4) why.push(`<b>${r.extra.length} carte con turni extra</b>: fino al 3 al massimo una`);
-  const speedWhy = r.mins.speed === 4 ? `${why.length ? 'Anche' : 'Per la velocità:'} <b>troppo veloce</b> per il bracket 3: combo pronta entro il turno ${T} nel ${pct(r.speed.comboBy[T])}% delle partite.` : '';
+  // Già 4 o più per le regole: la velocità non cambia il bracket, si confronta coi mazzi bracket 4.
+  const rulesB = Math.max(r.mins.gc, r.mins.extra, r.mins.mld, r.mins.two);
+  const vs4 = rulesB >= 4;
+  const speedWhy = r.mins.speed === 4 && !vs4 ? `${why.length ? 'Anche' : 'Per la velocità:'} <b>troppo veloce</b> per il bracket 3: combo pronta entro il turno ${T} nel ${pct(r.speed.comboBy[T])}% delle partite.` : '';
   const verdict = `<div class="bverd"><div class="bv1">Secondo l'app: <b>${r.appLabel} · ${r.app <= 2 ? 'Exhibition o Battlecruiser' : B[r.app].name}</b>${prov ? '<span class="bprov">provvisorio</span>' : ''}</div>
     ${prov ? `<div class="bv2 bvp">${total < CONFIG.DECK_SIZE ? (CONFIG.DECK_SIZE - total === 1 ? 'Manca 1 carta' : `Mancano ${CONFIG.DECK_SIZE - total} carte`) : `${total - CONFIG.DECK_SIZE} carte di troppo`}: il bracket può cambiare mentre completi il mazzo.</div>` : ''}
     ${why.length || speedWhy ? `<div class="bv2">${why.length ? `Per le regole: ${why.join('; ')}.` : ''} ${speedWhy}</div>` : ''}
@@ -3501,7 +3504,7 @@ function bracketHtml(deck, r, d) {
   let speed = '';
   const sp = r.speed;
   const sps = st('speed');
-  const spHead = (detail) => `<div class="krule ${sps === 'ok' ? 'info' : sps}"><span class="kic">${sps === 'err' ? CK.err : CK.info}</span><div class="ktx"><b>Velocità stimata</b><span>${detail}</span></div>${pill('speed')}</div>`;
+  const spHead = (detail) => `<div class="krule ${sps === 'ok' ? 'info' : sps}"><span class="kic">${sps === 'err' ? CK.err : CK.info}</span><div class="ktx"><b>Velocità stimata</b><span>${detail}</span></div>${vs4 ? '' : pill('speed')}</div>`;
   const cmdT = sp?.cmdTurn ? `Comandante in campo in media al <b>turno ${Math.round(sp.cmdTurn)}</b>.` : '';
   if (err) speed = spHead('servono le combo, ma Spellbook ed EDHREC non rispondono') + (cmdT ? `<div class="bspeed"><div class="bnote">${cmdT}</div></div>` : '');
   else if (!sp) speed = spHead('calcolo…');
@@ -3510,11 +3513,19 @@ function bracketHtml(deck, r, d) {
     const by = sp.comboBy.slice(1);
     const max = Math.max(...by, P * 2);
     const t = pct(sp.comboBy[T]);
+    const A = CONFIG.BRACKET_SPEED_AVG;
+    const line = vs4 ? A[4] : P;
+    const cmp = t < pct((A[3] + A[4]) / 2) ? 'più lento della media dei mazzi bracket 4'
+      : t < pct((A[4] + A[5]) / 2) ? 'in linea coi mazzi bracket 4'
+      : t <= pct(A[5]) ? 'più veloce della media dei bracket 4, vicino ai cEDH' : 'più veloce anche della media dei cEDH';
+    const verdictSpeed = vs4
+      ? `: <b>${cmp}</b> (bracket 3: ${pct(A[3])}%, bracket 4: ${pct(A[4])}%, cEDH: ${pct(A[5])}%).<br>La velocità decide solo tra bracket 3 e 4: il mazzo è già ${rulesB} per le regole.`
+      : t >= pct(P) ? `: oltre il ${pct(P)}%, <b>troppo veloce per il bracket 3</b>.` : `: sotto il ${pct(P)}%, va bene anche per il bracket 3.`;
     speed = spHead(`combo pronta entro il turno indicato, su ${CONFIG.BRACKET_GAMES} partite in solitario`)
       + `<div class="bspeed"><div class="bchart">${by.map((x, i) => `<i class="${i === T - 1 ? 'hl' : ''}" style="--h:${(x / max) * 100}%"></i>`).join('')}
-        <span class="thr" style="--t:${(P / max) * 100}%"><span>${pct(P)}%</span></span></div>
+        <span class="thr" style="--t:${(line / max) * 100}%"><span>${vs4 ? `media B4 · ${pct(line)}%` : `${pct(P)}%`}</span></span></div>
         <div class="bturns">${by.map((_, i) => `<span class="${i === T - 1 ? 'hl' : ''}">T${i + 1}</span>`).join('')}</div>
-        <div class="bnote">Entro il turno ${T} nel <b>${t}%</b> delle partite${t >= pct(P) ? `: oltre il ${pct(P)}%, <b>troppo veloce per il bracket 3</b>` : `: sotto il ${pct(P)}%, va bene anche per il bracket 3`}.<br>
+        <div class="bnote">Entro il turno ${T} nel <b>${t}%</b> delle partite${verdictSpeed}<br>
         ${cmdT} Senza interazione degli avversari: stima un po' ottimista.</div></div>`;
   }
 

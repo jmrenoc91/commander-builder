@@ -66,6 +66,9 @@ export const CONFIG = {
   // Bracket (v34): combo pronta entro il turno T in almeno questa quota di partite = troppo veloce per il bracket 3
   // (calibrato su 80 mazzi medi EDHREC, bozzetti/bracket/calibrazione/), e quante partite simulare.
   BRACKET_FAST: [6, 0.25],
+  // Quota media di partite con una combo pronta entro il turno T nei mazzi medi EDHREC per bracket (simulazione v38),
+  // per confrontare la velocità dei mazzi che sono già 4 o 5 per le regole.
+  BRACKET_SPEED_AVG: { 3: 0.15, 4: 0.31, 5: 0.42 },
   BRACKET_GAMES: 2000,
   // Combo da Commander Spellbook (v37) attraverso il ponte Cloudflare (ponte/worker.js): si richiedono quando cambiano
   // le carte del mazzo o dopo SPELLBOOK_CACHE_DAYS giorni; se il ponte non risponde entro SPELLBOOK_TIMEOUT_MS si usa EDHREC.
