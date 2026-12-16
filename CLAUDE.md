@@ -325,7 +325,7 @@ Bozzetto approvato da Rabbit in `bozzetti/su-misura/` (`dati.mjs` = dati veri ED
 
 **Motore** (provato in `dati.mjs`): pool = prime `FILL_POOL` carte della pagina + mazzo medio (Scryfall collection), obiettivi da `averageTargets`, `planFill` su un mazzo vuoto col comandante (makeRoom false). Regole del bracket sulle candidate: Game Changer di mana veloce esclusi dove non ammessi, gli altri Game Changer solo i più giocati fino al limite (3 nel bracket 3), niente distruzione di terre (`isMassLandDenial`), turni extra fino al limite; poi controllo finale su Spellbook (`find-my-combos`) ripetuto (max ~8 giri): se c'è una combo da 2 carte (`comboSize <= 2`) si scarta la carta nuova meno giocata e si rifà il piano. Su Teval Reanimator: scartate Dakmor Salvage (con The Gitrog Monster) e Tortured Existence (con Kheru Goldkeeper), Game Changer usati Field of the Dead e Crop Rotation, 388 €. Senza Spellbook: ripiego sulle combo EDHREC.
 - Parametri nuovi in `config.js`: soglia mazzi minimi per uno stile (20), quanti comandanti in classifica.
-- Rilasciato tutto insieme nella v47. Ora Rabbit prova e dice cosa cambiare.
+- Rilasciato tutto insieme nella v47. Provato da Rabbit sul telefono: funziona tutto, nessuna modifica richiesta.
 - **Prossimo lavoro**: "Completa su misura" del mazzo esistente col nuovo motore (bozzetto in `bozzetti/completa/`, approvato nell'idea: bracket scelto dall'utente senza preselezione, non salvato nel mazzo; da aggiungere la scelta dello stile; esempio Etali di Rabbit: esce Terror of the Peaks per 3 combo da 2 carte).
 
 ## Idee non ancora fatte
