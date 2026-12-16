@@ -1,0 +1,89 @@
+1 _____ Goblin
+1 Allosaurus Shepherd
+1 Arbor Elf
+1 Birds of Paradise
+1 Birgi, God of Storytelling
+1 Delighted Halfling
+1 Delina, Wild Mage
+1 Disciple of Freyalise
+1 Elvish Mystic
+1 Fanatic of Rhonas
+1 Formidable Speaker
+1 Fyndhorn Elves
+1 Ghalta, Stampede Tyrant
+1 Hellkite Courser
+1 Hexing Squelcher
+1 Jaxis, the Troublemaker
+1 Kogla, the Titan Ape
+1 Llanowar Elves
+1 Orcish Lumberjack
+1 Orthion, Hero of Lavabrink
+1 Rionya, Fire Dancer
+1 Roaming Throne
+1 Selvala, Heart of the Wilds
+1 Somberwald Sage
+1 Terror of the Peaks
+1 Tinder Wall
+1 Treasonous Ogre
+1 Vaultborn Tyrant
+1 Domri, Anarch of Bolas
+1 Arcane Signet
+1 Cursed Mirror
+1 Fellwar Stone
+1 Gruul Signet
+1 Sol Ring
+1 Talisman of Impulse
+1 The One Ring
+1 Food Chain
+1 Rhythm of the Wild
+1 Wild Growth
+1 Abrade
+1 Autumn's Veil
+1 Beast Within
+1 Chaos Warp
+1 Delayed Blast Fireball
+1 Desperate Ritual
+1 Force of Vigor
+1 Nature's Claim
+1 Pyroblast
+1 Seething Song
+1 Untimely Malfunction
+1 Veil of Summer
+1 Blasphemous Act
+1 Chandra's Ignition
+1 Devastating Onslaught
+1 Eldritch Evolution
+1 Electroduplicate
+1 Farseek
+1 Geosurge
+1 Glimpse the Impossible
+1 Heat Shimmer
+1 Jeska's Will
+1 Molten Duplication
+1 Nature's Lore
+1 Rite of Flame
+1 Three Visits
+1 Twinflame
+1 Boseiju, Who Endures
+1 Cavern of Souls
+1 Cinder Glade
+1 Command Tower
+1 Commercial District
+1 Copperline Gorge
+1 Cragcrown Pathway
+1 Exotic Orchard
+1 Fire-Lit Thicket
+6 Forest
+1 Game Trail
+1 Grove of the Burnwillows
+1 Hanweir Battlements
+1 Karplusan Forest
+1 Kessig Wolf Run
+6 Mountain
+1 Rockfall Vale
+1 Rogue's Passage
+1 Rootbound Crag
+1 Spire Garden
+1 Stomping Ground
+1 Wooded Foothills
+1 Yavimaya, Cradle of Growth

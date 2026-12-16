@@ -67,13 +67,30 @@ export function parseCombos(json) {
 // Combo da Commander Spellbook (v37, /find-my-combos attraverso il ponte): results.included = combo con tutti i pezzi
 // nel mazzo; uses[].card.name = pezzi, produces[].feature.name = cosa fa (stesse frasi di EDHREC), popularity = mazzi,
 // manaNeeded = mana per farla partire. Dalle più giocate.
+// v40 (sezione Combo del Mazzo): anche come funziona. how = passaggi (description, in inglese), pre = cosa serve
+// (easy/notablePrerequisites e requires), zones = dove deve stare ogni pezzo (B campo, H mano, G cimitero…).
+const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
+const sbCombo = (x) => ({
+  cards: (x.uses || []).map((u) => front(u.card?.name)).filter(Boolean),
+  results: (x.produces || []).map((p) => p.feature?.name).filter(Boolean),
+  count: x.popularity || 0, mana: x.manaNeeded || '',
+  how: lines(x.description), pre: [...lines(x.easyPrerequisites), ...lines(x.notablePrerequisites), ...(x.requires || []).map((r) => r.template?.name).filter(Boolean)],
+  zones: (x.uses || []).map((u) => u.zoneLocations || []),
+  // immagini dei pezzi (servono per quelli che non sono nel mazzo)
+  imgs: (x.uses || []).map((u) => u.card?.imageUriFrontNormal || ''), arts: (x.uses || []).map((u) => u.card?.imageUriFrontArtCrop || ''),
+});
+const sbList = (arr) => (arr || []).map(sbCombo).filter((c) => c.cards.length >= 2).sort((a, b) => b.count - a.count);
 export function parseSpellbook(json) {
-  return (json?.results?.included || [])
-    .map((x) => ({ cards: (x.uses || []).map((u) => front(u.card?.name)).filter(Boolean), results: (x.produces || []).map((p) => p.feature?.name).filter(Boolean),
-      count: x.popularity || 0, mana: x.manaNeeded || '' }))
-    .filter((c) => c.cards.length >= 2)
-    .sort((a, b) => b.count - a.count);
+  return sbList(json?.results?.included);
 }
+// Combo a cui manca un pezzo, nei colori del mazzo (almostIncluded): missing = pezzi che non sono nel mazzo.
+export function parseSpellbookAlmost(json, deck) {
+  const names = new Set([...deck.commanders, ...deck.cards].map((c) => front(c.name)));
+  return sbList(json?.results?.almostIncluded).map((c) => ({ ...c, missing: c.cards.filter((n) => !names.has(n)) }))
+    .filter((c) => c.missing.length === 1);
+}
+// Dove deve stare un pezzo per far partire la combo.
+export const ZONES = { B: 'in campo', H: 'in mano', G: 'nel cimitero', L: 'nel grimorio', E: 'in esilio', C: 'nella zona di comando' };
 // Solo le combo con tutti i pezzi nel mazzo (comandanti compresi).
 export function deckCombos(deck, combos) {
   const names = new Set([...deck.commanders, ...deck.cards].map((c) => front(c.name)));
@@ -103,6 +120,16 @@ const RESULTS = [
   [/^Infinite storm count|^Near-infinite storm count/i, 'tempesta infinita'],
   [/^Infinite (sacrifice|death)/i, 'sacrifici infiniti'],
 ];
+// Tutto quello che fa la combo, in italiano dove il dizionario lo riconosce (il resto in inglese, alla fine).
+export function comboResults(results) {
+  const it = [], en = [];
+  for (const r of results || []) {
+    const hit = RESULTS.find(([re]) => re.test(r));
+    const s = hit ? (typeof hit[1] === 'function' ? hit[1](r.match(hit[0])) : hit[1]) : null;
+    if (s) { if (!it.includes(s)) it.push(s); } else en.push(r);
+  }
+  return [...it.map((s) => s[0].toUpperCase() + s.slice(1)), ...en];
+}
 export function comboText(results) {
   const out = [];
   for (const [re, t] of RESULTS) {

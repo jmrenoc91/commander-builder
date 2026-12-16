@@ -10,7 +10,7 @@ import {
   SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
-import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, simulate, front } from './bracket.js';
+import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, ZONES, simulate, front } from './bracket.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
   FILL_KEYS, fillCounts, averageTargets, planFill, TITLES,
@@ -1032,6 +1032,7 @@ function renderList(el, deck) {
       : `<p class="empty">Nessun comandante. <a href="#/deck/${deck.id}/search">Cercane uno</a>.</p>`}
     ${order.filter((t) => groups[t]).map((t) => section(titles[t], groups[t].sort(cmp), 'card', { key: t })).join('')}
     ${showMaybe && deck.maybe.length ? section('Forse', [...deck.maybe].sort(cmp), 'maybe', { note: '<span class="snote">fuori dalle 100</span>' }) : ''}
+    <div id="cb-sec">${comboSectionHtml(deck, closed)}</div>
     <div id="tok-sec">${tokenSectionHtml(deck, view, closed)}</div>
     <p class="empty" id="lf-none" hidden>Nessuna carta con questo nome.</p>`;
 
@@ -1065,6 +1066,7 @@ function renderList(el, deck) {
     if (a === 'clear') { e.preventDefault(); input.value = ''; applyFilter(); return; }
     if (a === 'test') { playtest(deck); return; }
     if (a === 'view') { viewPanel(deck); return; }
+    if (e.target.closest('.cbsec .cbbody')) { comboClick(el, deck, e); return; }
     const t = e.target.closest('[data-toggle]');
     if (t) {
       // Apre/chiude la sezione senza ridisegnare.
@@ -1115,6 +1117,8 @@ function renderList(el, deck) {
   }
 
   ensureItalianNames(deck);
+  // Combo da Spellbook: arrivate quelle nuove si ridisegna solo la sezione Combo.
+  if (deck.commanders.length) loadCombos(deck).then((changed) => { if (changed && shownDeck === deck.id) redrawCombos(el, deck); });
   ensureTokens(deck).then((changed) => {
     // Arrivate le pedine: si ridisegna solo la sezione Token, se la lista di questo mazzo è ancora aperta.
     const box = $('#tok-sec', el);
@@ -1122,6 +1126,114 @@ function renderList(el, deck) {
     box.innerHTML = tokenSectionHtml(deck, store.getSetting('view'), new Set(store.getSetting('closed') || []));
     if (input.value.trim()) applyFilter();
   });
+}
+
+// ---------- sezione Combo (v40, dal bozzetto in bozzetti/combo/) ----------
+// Combo complete nel mazzo (da 2 carte, da 3 o più) e combo a cui manca una carta, da Commander Spellbook
+// (loadCombos, le stesse del bracket). Gruppi e combo si aprono toccandoli (solo in memoria, chiusi all'inizio).
+const cbOpen = new Set();
+function comboSectionHtml(deck, closed) {
+  if (!deck.commanders.length) return '';
+  const d = comboData(deck);
+  const saved = store.getSpellbook(deck.id);
+  const all = Array.isArray(d.combos) ? deckCombos(deck, d.combos) : [];
+  const names = new Set([...deck.commanders, ...deck.cards].map((c) => front(c.name)));
+  const almost = (d.almost || []).map((c) => ({ ...c, missing: c.cards.filter((n) => !names.has(n)) })).filter((c) => c.missing.length === 1);
+  const two = all.filter((c) => c.cards.length === 2);
+  const more = all.filter((c) => c.cards.length > 2);
+  const loading = d.combos === null && !saved && d.loading;
+  if (!loading && !all.length && !almost.length) return '';
+  const byFront = (n) => deck.commanders.find((c) => front(c.name) === n) || deck.cards.find((c) => front(c.name) === n);
+  const key = (c) => [...c.cards].sort().join('|');
+  const item = (c) => {
+    const k = key(c);
+    const miss = new Set(c.missing || []);
+    const art = (n, i) => byFront(n)?.art || c.arts?.[i] || '';
+    const img = (n, i) => byFront(n)?.img || c.imgs?.[i] || '';
+    const res = comboResults(c.results);
+    const zone = (i) => (c.zones?.[i] || []).map((z) => ZONES[z]).filter(Boolean).join(' o ');
+    return `<div class="cbit ${cbOpen.has(k) ? 'open' : ''}" data-q="${esc(c.cards.join(' ').toLowerCase())}">
+      <button class="cbrow" data-cbt="${esc(k)}">
+        <span class="pcs">${c.cards.map((n, i) => `<img class="${miss.has(n) ? 'miss' : ''}" src="${esc(art(n, i))}" alt="" loading="lazy">`).join('')}</span>
+        <span class="ctx"><b>${c.cards.map((n) => (miss.has(n) ? `<u>${esc(n)}</u>` : esc(n))).join(' + ')}</b><span>${esc(res.slice(0, 2).join(', ') || '')}</span></span>
+        <span class="bchev">${ICON.chev}</span>
+      </button>
+      <div class="cbdet">
+        <div class="cbcards">${c.cards.map((n, i) => `<button class="cbcard ${miss.has(n) ? 'miss' : ''}" data-cbcard="${esc(n)}">
+          <img src="${esc(img(n, i))}" alt="${esc(n)}" loading="lazy">${miss.has(n) ? '<span class="cbtag">Ti manca</span>' : zone(i) ? `<span class="cbz">${esc(zone(i))}</span>` : ''}</button>`).join('')}</div>
+        ${miss.size ? `<button class="cbadd" data-cbadd="${esc(c.missing[0])}">${ICON.plus}Aggiungi ${esc(c.missing[0])}</button>` : ''}
+        ${res.length ? `<div class="cbh">Cosa fa</div><ul class="cbres">${res.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+        ${c.mana || c.pre?.length ? `<div class="cbh">Ti serve</div><ul class="cbpre">${c.mana ? `<li>Mana per farla partire: <span class="mc">${manaHtml(c.mana)}</span></li>` : ''}${(c.pre || []).map((p) => `<li lang="en">${manaHtml(p)}</li>`).join('')}</ul>` : ''}
+        ${c.how?.length ? `<div class="cbh">Come funziona <span class="cben">testo di Spellbook, in inglese</span></div><ol class="cbsteps" lang="en">${c.how.map((s) => `<li>${manaHtml(s)}</li>`).join('')}</ol>` : ''}
+      </div>
+    </div>`;
+  };
+  const ALMOST_SHOWN = 8;
+  const grp = (g, title, list, note = '') => {
+    if (!list.length) return '';
+    const shown = g === 'almost' && !cbOpen.has('almost:all') ? list.slice(0, ALMOST_SHOWN) : list;
+    return `<div class="cbgrp ${cbOpen.has(`g:${g}`) ? 'open' : ''}">
+      <button class="cbgh" data-cbg="${g}"><span class="cbgt">${title}</span><span class="sn">${list.length}</span>${note ? `<span class="cbgn">${note}</span>` : ''}<span class="grow"></span><span class="bchev">${ICON.chev}</span></button>
+      <div class="cbgl">${shown.map(item).join('')}
+        ${shown.length < list.length ? `<button class="cbmore" data-cbg="almost:all">Mostra le altre ${list.length - shown.length}</button>` : ''}</div>
+    </div>`;
+  };
+  const at = d.at || saved?.t;
+  const src = d.src === 'edh' ? 'Spellbook non risponde: combo più giocate col comandante secondo EDHREC.'
+    : `Combo da Commander Spellbook · controllate ${timeAgo(at)}${d.loading ? ' · aggiorno…' : d.failed ? ' · ora non risponde' : ''}`;
+  return `<div class="lsec cbsec ${closed.has('combo') ? 'closed' : ''}">
+      <button class="sh" data-toggle="combo" aria-expanded="${!closed.has('combo')}">
+        <span class="st">Combo</span><span class="sn">${loading ? '' : all.length}</span>${loading ? '<span class="snote">cerco su Spellbook…</span>' : almost.length ? `<span class="snote">+${almost.length} a una carta</span>` : ''}
+        <span class="grow"></span><span class="chev">${ICON.chev}</span>
+      </button>
+      <div class="cbbody">
+        ${grp('two', 'Da 2 carte', two, 'vietate fino al bracket 3')}
+        ${grp('more', 'Da 3 o più carte', more)}
+        ${grp('almost', 'Ti manca una carta', almost, 'dalle più giocate')}
+        ${loading ? '' : `<div class="bsrc">${src}</div>`}
+      </div>
+    </div>`;
+}
+function redrawCombos(el, deck) {
+  const box = $('#cb-sec', el);
+  if (box?.isConnected) box.innerHTML = comboSectionHtml(deck, new Set(store.getSetting('closed') || []));
+}
+async function comboClick(el, deck, e) {
+  const g = e.target.closest('[data-cbg]');
+  const t = e.target.closest('[data-cbt]');
+  if (g || t) {
+    const k = g ? `g:${g.dataset.cbg}` : t.dataset.cbt;
+    if (g?.dataset.cbg === 'almost:all') { cbOpen.add('almost:all'); redrawCombos(el, deck); return; }
+    if (cbOpen.has(k)) cbOpen.delete(k); else cbOpen.add(k);
+    (g ? g.closest('.cbgrp') : t.closest('.cbit')).classList.toggle('open', cbOpen.has(k));
+    return;
+  }
+  const add = e.target.closest('[data-cbadd]');
+  const cc = e.target.closest('[data-cbcard]');
+  if (!add && !cc) return;
+  const name = (add || cc).dataset.cbadd || cc.dataset.cbcard;
+  const mine = deck.commanders.find((c) => front(c.name) === name) || deck.cards.find((c) => front(c.name) === name);
+  if (cc && mine) {
+    // Swipe tra i pezzi della combo che sono nel mazzo.
+    const pieces = [...cc.closest('.cbcards').querySelectorAll('[data-cbcard]:not(.miss)')].map((x) => x.dataset.cbcard);
+    const get = (n) => deck.commanders.find((c) => front(c.name) === n) || deck.cards.find((c) => front(c.name) === n) || null;
+    openCard(mine, { deck, nav: { items: pieces, i: Math.max(0, pieces.indexOf(name)), get } });
+    return;
+  }
+  let card;
+  try { card = await api.named(name); } catch { toast('Scryfall non risponde'); return; }
+  if (cc) { openCard(card, { deck }); return; }
+  const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
+  if (!addCard(deck, card)) return;
+  updateDeckHeader(deck);
+  refreshDeck(deck);
+  toast(`Aggiunta: ${frontFace(card.name)}`, { label: 'Annulla', fn: () => {
+    const old = JSON.parse(snap);
+    deck.cards = old.cards;
+    deck.maybe = old.maybe;
+    store.touch(deck);
+    refreshDeck(deck);
+  } });
 }
 
 // ---------- sezione Token ----------
@@ -3261,25 +3373,33 @@ function bracketNow(deck) {
 }
 const cardsSig = (deck) => [...deck.commanders.map((c) => `${c.name}*`), ...deck.cards.map((c) => `${c.name}${c.qty}`)].sort().join('|');
 
-async function loadBracket(el, deck) {
+// Dati delle combo per mazzo (brData), creati la prima volta dalle combo salvate. Quelle salvate prima della v40
+// (senza "come funziona" né "ti manca una carta", v != 2) si tengono finché non arrivano le nuove.
+function comboData(deck) {
   let d = brData.get(deck.id);
   if (!d) {
-    d = { combos: null, src: null, at: 0, csig: null, loading: false, tried: null, failed: false, sig: null, speed: null };
+    d = { combos: null, almost: null, src: null, at: 0, csig: null, loading: null, tried: null, failed: false, sig: null, speed: null };
     const saved = store.getSpellbook(deck.id);
-    if (saved) Object.assign(d, { combos: saved.list, src: 'sb', at: saved.t, csig: saved.sig });
+    if (saved) Object.assign(d, { combos: saved.list, almost: saved.almost || null, src: 'sb', at: saved.v === 2 ? saved.t : 0, csig: saved.sig });
     brData.set(deck.id, d);
   }
-  if (d.loading) return; // un altro caricamento è in corso
-  let now = store.getDeck(deck.id) || deck;
-  let sig = cardsSig(now);
+  return d;
+}
+// Chiede le combo a Spellbook se le carte sono cambiate o sono vecchie (una volta per elenco di carte). Usata da
+// Controlli (bracket) e dalla sezione Combo del Mazzo; due chiamate insieme aspettano la stessa richiesta.
+function loadCombos(deck) {
+  const d = comboData(deck);
+  if (d.loading) return d.loading;
+  const now = store.getDeck(deck.id) || deck;
+  const sig = cardsSig(now);
   const old = d.src !== 'sb' || d.csig !== sig || Date.now() - d.at > CONFIG.SPELLBOOK_CACHE_DAYS * 864e5;
-  if (old && d.tried !== sig) {
-    d.loading = true;
-    d.tried = sig;
+  if (!old || d.tried === sig) return Promise.resolve(false);
+  d.tried = sig;
+  d.loading = (async () => {
     try {
-      const list = await api.spellbookCombos(now);
-      Object.assign(d, { combos: list, src: 'sb', at: Date.now(), csig: sig, failed: false });
-      store.setSpellbook(deck.id, { sig, list });
+      const { list, almost } = await api.spellbookCombos(now);
+      Object.assign(d, { combos: list, almost, src: 'sb', at: Date.now(), csig: sig, failed: false });
+      store.setSpellbook(deck.id, { sig, list, almost, v: 2 });
     } catch {
       d.failed = true;
       // Niente di salvato: le combo di EDHREC. Con combo salvate si tengono quelle (deckCombos toglie le carte uscite).
@@ -3292,11 +3412,18 @@ async function loadBracket(el, deck) {
         Object.assign(d, { combos: list, src: list === 'err' ? null : 'edh' });
       }
     }
-    d.loading = false;
+    d.loading = null;
     d.sig = null; // combo nuove: si rifà la simulazione
-    now = store.getDeck(deck.id) || deck;
-    sig = cardsSig(now);
-  }
+    return true;
+  })();
+  return d.loading;
+}
+
+async function loadBracket(el, deck) {
+  const d = comboData(deck);
+  await loadCombos(deck); // se un'altra scheda l'ha già chiesta, si aspetta la stessa richiesta
+  const now = store.getDeck(deck.id) || deck;
+  const sig = cardsSig(now);
   if (d.combos === null || d.sig === sig) return;
   d.sig = sig;
   // La simulazione dura poco (circa 100 ms): parte dopo il disegno, per non bloccare l'apertura della scheda.

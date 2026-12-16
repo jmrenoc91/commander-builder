@@ -1,7 +1,7 @@
 // Accesso all'API di Scryfall, con coda per rispettare il limite di richieste.
 import { CONFIG } from './config.js';
 import { edhrecSlug, parsePage, parseAverageDeck } from './edhrec.js';
-import { parseCombos, parseSpellbook } from './bracket.js';
+import { parseCombos, parseSpellbook, parseSpellbookAlmost } from './bracket.js';
 
 const [GAP_MS, RETRY_MS] = CONFIG.API_GAP_MS;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -230,7 +230,8 @@ export async function edhrecCombos(commanderNames) {
   }
 }
 
-// Combo del mazzo da Commander Spellbook (v37), attraverso il ponte Cloudflare: [{ cards, results, count, mana }].
+// Combo del mazzo da Commander Spellbook (v37), attraverso il ponte Cloudflare: { list: combo complete, almost: combo a cui
+// manca una carta (v40) }, ognuna { cards, results, count, mana, how, pre, zones, missing? }.
 export async function spellbookCombos(deck) {
   const row = (c) => ({ card: c.name, quantity: c.qty || 1 });
   const res = await fetch(`${CONFIG.SPELLBOOK_BASE}/find-my-combos/`, {
@@ -239,7 +240,8 @@ export async function spellbookCombos(deck) {
     signal: AbortSignal.timeout(CONFIG.SPELLBOOK_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Errore Spellbook ${res.status}`);
-  return parseSpellbook(await res.json());
+  const json = await res.json();
+  return { list: parseSpellbook(json), almost: parseSpellbookAlmost(json, deck) };
 }
 
 export async function named(name, fuzzy = false) {

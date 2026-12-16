@@ -1171,3 +1171,44 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .bsec.open { display: block; }
 /* Bracket: da dove vengono le combo (v37) */
 .bsrc { font-size: 11.5px; color: var(--muted); margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(255,255,255,.06); }
+/* ---------- v40: sezione Combo del Mazzo ---------- */
+.lsec.closed > .cbbody { display: none; }
+.cbbody { display: grid; gap: 8px; }
+.cbgrp { border-radius: 18px; background: rgba(22,24,31,.6); border: 1px solid var(--gline, var(--line)); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); overflow: hidden; }
+.cbgh { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 13px 14px; }
+.cbgt { font-size: 14.5px; font-weight: 650; color: #fff; }
+.cbgn { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.cbgrp.open > .cbgh .bchev svg, .cbit.open > .cbrow .bchev svg { transform: rotate(180deg); }
+.cbgl { display: none; padding: 0 10px 10px; gap: 8px; }
+.cbgrp.open > .cbgl { display: grid; }
+.cbit { border-radius: 14px; border: 1px solid rgba(255,255,255,.07); background: rgba(0,0,0,.2); overflow: hidden; }
+.cbrow { width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; padding: 9px 10px; }
+.cbrow .pcs { display: flex; flex: none; }
+.cbrow .pcs img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid #1b1f27; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.cbrow .pcs img + img { margin-left: -10px; }
+.cbrow .pcs img.miss { border: 1.5px dashed var(--ag2); opacity: .75; }
+.cbrow .ctx { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.cbrow .ctx b { font-size: 13px; font-weight: 600; color: #fff; line-height: 1.3; }
+.cbrow .ctx b u { text-decoration: none; color: var(--ag1); border-bottom: 1px dashed var(--ag2); }
+.cbrow .ctx span { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.cbdet { display: none; padding: 2px 12px 14px; }
+.cbit.open > .cbdet { display: block; }
+.cbcards { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 6px; scrollbar-width: none; }
+.cbcard { position: relative; flex: 0 0 calc((100% - 16px) / 3); max-width: 120px; }
+.cbcard img { width: 100%; aspect-ratio: 488 / 680; border-radius: 4.75% / 3.4%; display: block; box-shadow: 0 6px 16px rgba(0,0,0,.45); background: #1b1f27; }
+.cbcard.miss img { opacity: .55; filter: grayscale(.4); }
+.cbcard .cbz, .cbcard .cbtag { position: absolute; left: 50%; bottom: 6px; translate: -50% 0; white-space: nowrap; font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 8px;
+  color: #fff; background: rgba(10,11,15,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.cbcard .cbtag { background: var(--pill-bg); box-shadow: var(--pill-sh); }
+.cbadd { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 2px; padding: 8px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; color: #fff;
+  background: linear-gradient(120deg, var(--c1), var(--c2)); box-shadow: 0 6px 18px color-mix(in srgb, var(--c1) 35%, transparent); text-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.cbadd svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.cbh { font-size: 11.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: #aab0bd; margin: 12px 0 5px; }
+.cben { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.cbres, .cbpre { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: #dfe2e8; }
+.cbpre { color: #c4c8d1; }
+.cbpre .mc { display: inline-block; vertical-align: -3px; }
+.cbsteps { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.5; color: #c4c8d1; display: grid; gap: 4px; }
+.cbsteps li::marker { color: var(--ag2); font-weight: 600; }
+.cbmore { width: 100%; padding: 10px; font-size: 13px; color: var(--ag1); border-radius: 12px; background: rgba(255,255,255,.04); }
+.cbsec .bsrc { margin: 4px 4px 0; border-top: 0; padding-top: 0; }
