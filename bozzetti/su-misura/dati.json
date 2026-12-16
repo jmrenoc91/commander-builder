@@ -420,6 +420,436 @@
    "type": "Legendary Creature — Human Warrior"
   }
  ],
+ "rankingMonth": [
+  {
+   "name": "Y'shtola, Night's Blessed",
+   "rank": 1,
+   "decks": 939,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/c/7/c7f2c2d5-e052-49e8-b5de-712858c2ea78.jpg?1783906373"
+   ],
+   "ci": [
+    "B",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Cat Warlock"
+  },
+  {
+   "name": "Hearthhull, the Worldseed",
+   "rank": 2,
+   "decks": 912,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/6/b/6b913e79-a9f6-44d4-bb37-c4f6f66b8151.jpg?1783906067"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R"
+   ],
+   "type": "Legendary Artifact — Spacecraft"
+  },
+  {
+   "name": "Teval, the Balanced Scale",
+   "rank": 3,
+   "decks": 814,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/b/5/b5d1955a-9ff0-4f8b-9af8-341371957299.jpg?1783907184"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "type": "Legendary Creature — Spirit Dragon"
+  },
+  {
+   "name": "Jace, Multiverse Architect",
+   "rank": 4,
+   "decks": 741,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/5/5/55cd03d9-2535-4cf3-a8b2-1418e1190f4a.jpg?1789644316"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Planeswalker — Jace"
+  },
+  {
+   "name": "Sauron, the Dark Lord",
+   "rank": 5,
+   "decks": 678,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/0/3/034e0929-b2c7-4b5f-94f2-8eaf4fb1a2a1.jpg?1783916249"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Avatar Horror"
+  },
+  {
+   "name": "Pantlaza, Sun-Favored",
+   "rank": 6,
+   "decks": 669,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/2/5/2524645e-b066-4351-885b-10faa8d819d7.jpg?1783913937"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Dinosaur"
+  },
+  {
+   "name": "Giada, Font of Hope",
+   "rank": 7,
+   "decks": 591,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/a/8ae6fc26-cfad-4da8-98d9-49c27c24d293.jpg?1783909085"
+   ],
+   "ci": [
+    "W"
+   ],
+   "type": "Legendary Creature — Angel"
+  },
+  {
+   "name": "Cloud, Ex-SOLDIER",
+   "rank": 8,
+   "decks": 582,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/0/7/07b4e4f8-6a31-4533-be51-668ce3ddc84f.jpg?1783906375"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Soldier Mercenary"
+  },
+  {
+   "name": "Ms. Bumbleflower",
+   "rank": 9,
+   "decks": 572,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/4/2/42bbedc1-6b83-46b4-8b3b-a4e05ce77d87.jpg?1783910739"
+   ],
+   "ci": [
+    "G",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Rabbit Citizen"
+  },
+  {
+   "name": "Edgar Markov",
+   "rank": 10,
+   "decks": 536,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/a/5/a577ba08-0aa8-45be-aa83-d5078770127c.jpg?1783908078"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Vampire Knight"
+  },
+  {
+   "name": "Frodo, Adventurous Hobbit // Sam, Loyal Attendant",
+   "rank": 11,
+   "decks": 516,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/3/2/328df403-7428-4b17-bdd1-9759fc0f32d8.jpg?1783916041",
+    "https://cards.scryfall.io/art_crop/front/6/8/687a2b76-3f05-4732-bd9b-513d06d16300.jpg?1783916039"
+   ],
+   "ci": [
+    "B",
+    "W",
+    "G"
+   ],
+   "type": "Legendary Creature — Halfling Scout"
+  },
+  {
+   "name": "Tidus, Yuna's Guardian",
+   "rank": 12,
+   "decks": 509,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/2/c/2cfd4494-346c-4cbc-8072-e267254cefcc.jpg?1783906372"
+   ],
+   "ci": [
+    "G",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Warrior"
+  },
+  {
+   "name": "The Ur-Dragon",
+   "rank": 13,
+   "decks": 500,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/1/0/10d42b35-844f-4a64-9981-c6118d45e826.jpg?1783915607"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Dragon Avatar"
+  },
+  {
+   "name": "Terra, Herald of Hope",
+   "rank": 14,
+   "decks": 480,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/5/a/5aa1a2d7-6133-41a9-9662-9008d1309935.jpg?1783906373"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Wizard Warrior"
+  },
+  {
+   "name": "Ashling, the Limitless",
+   "rank": 15,
+   "decks": 468,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/5/9/5924c01f-2815-4e37-b700-3ba6cc81e0e4.jpg?1783904607"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Elemental Sorcerer"
+  },
+  {
+   "name": "Sephiroth, Fabled SOLDIER",
+   "rank": 16,
+   "decks": 454,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/5/85eaf5e7-77dc-4842-a70c-ce4ac7f724df.jpg?1783906617"
+   ],
+   "ci": [
+    "B"
+   ],
+   "type": "Legendary Creature — Human Avatar Soldier // Legendary Creature — Angel Nightmare Avatar"
+  },
+  {
+   "name": "Toph, the First Metalbender",
+   "rank": 17,
+   "decks": 450,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/7/0/70b6670f-a9fa-4d75-b0a7-c01b5071a514.jpg?1783904920"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Warrior Ally"
+  },
+  {
+   "name": "The Wise Mothman",
+   "rank": 18,
+   "decks": 432,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/c/f/cfb80c75-4b1b-4f25-923a-933855e7345c.jpg?1783904269"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "U"
+   ],
+   "type": "Legendary Creature — Insect Mutant"
+  },
+  {
+   "name": "Valgavoth, Harrower of Souls",
+   "rank": 19,
+   "decks": 431,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/d/8d7c1f6c-af45-4449-8cf8-e13830b3df8a.jpg?1783909662"
+   ],
+   "ci": [
+    "B",
+    "R"
+   ],
+   "type": "Legendary Creature — Elder Demon"
+  },
+  {
+   "name": "Kaalia of the Vast",
+   "rank": 20,
+   "decks": 425,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/e/7/e71c8c39-3fbb-4a42-9cf6-b3224f5a56fc.jpg?1783911211"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Cleric"
+  },
+  {
+   "name": "Fire Lord Azula",
+   "rank": 21,
+   "decks": 415,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/b/c/bc6146bf-f0c6-4557-af6a-74c643d5fc01.jpg?1783904927"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Human Noble"
+  },
+  {
+   "name": "Lathril, Blade of the Elves",
+   "rank": 22,
+   "decks": 398,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/8/d/8d4e5480-a287-4a25-b855-a26dae555b1c.jpg?1783909053"
+   ],
+   "ci": [
+    "B",
+    "G"
+   ],
+   "type": "Legendary Creature — Elf Noble"
+  },
+  {
+   "name": "Bello, Bard of the Brambles",
+   "rank": 23,
+   "decks": 398,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/3/1/31e4b7a1-b377-49d2-a92e-4bcb0db35f16.jpg?1783910738"
+   ],
+   "ci": [
+    "G",
+    "R"
+   ],
+   "type": "Legendary Creature — Raccoon Bard"
+  },
+  {
+   "name": "Atraxa, Praetors' Voice",
+   "rank": 24,
+   "decks": 366,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/d/0/d0d33d52-3d28-4635-b985-51e126289259.jpg?1783930136"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Phyrexian Angel Horror"
+  },
+  {
+   "name": "Henzie \"Toolbox\" Torre",
+   "rank": 25,
+   "decks": 364,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/e/e/ee228dcc-3170-4c24-80bc-28bcee07cb43.jpg?1783923381"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R"
+   ],
+   "type": "Legendary Creature — Devil Rogue"
+  },
+  {
+   "name": "Ureni of the Unwritten",
+   "rank": 26,
+   "decks": 358,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/f/5/f54ecbf1-83df-4486-bd6a-7d1f173b6863.jpg?1783907187"
+   ],
+   "ci": [
+    "G",
+    "R",
+    "U"
+   ],
+   "type": "Legendary Creature — Spirit Dragon"
+  },
+  {
+   "name": "Isshin, Two Heavens as One",
+   "rank": 27,
+   "decks": 356,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/a/0/a062a004-984e-4b62-960c-af7288f7a3e9.jpg?1783923833"
+   ],
+   "ci": [
+    "B",
+    "R",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Samurai"
+  },
+  {
+   "name": "Jodah, the Unifier",
+   "rank": 28,
+   "decks": 352,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/e/4/e4b1aa1e-b4e3-4346-8937-76b312501c70.jpg?1783921283"
+   ],
+   "ci": [
+    "B",
+    "G",
+    "R",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Human Wizard"
+  },
+  {
+   "name": "Vraska, Soul of Stone",
+   "rank": 29,
+   "decks": 348,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/f/3/f3869752-eade-4e7a-8dd1-68cafb9e10be.jpg?1789128008"
+   ],
+   "ci": [
+    "R",
+    "U",
+    "W"
+   ],
+   "type": "Legendary Creature — Gorgon Wizard"
+  },
+  {
+   "name": "Meren of Clan Nel Toth",
+   "rank": 30,
+   "decks": 344,
+   "art": [
+    "https://cards.scryfall.io/art_crop/front/5/0/508b1442-bf2c-4ad6-9bcf-bd894e081ab6.jpg?1783907026"
+   ],
+   "ci": [
+    "B",
+    "G"
+   ],
+   "type": "Legendary Creature — Human Shaman"
+  }
+ ],
+ "bc": {
+  "1": 46550,
+  "2": 885516,
+  "3": 966397,
+  "4": 398461,
+  "5": 145866
+ },
  "themes": [
   {
    "slug": "reanimator",
@@ -2074,12 +2504,5 @@
    "img": "https://cards.scryfall.io/normal/front/a/2/a24b4cb6-cebb-428b-8654-74347a6a8d63.jpg?1783915679",
    "art": "https://cards.scryfall.io/art_crop/front/a/2/a24b4cb6-cebb-428b-8654-74347a6a8d63.jpg?1783915679"
   }
- ],
- "bc": {
-  "1": 46550,
-  "2": 885516,
-  "3": 966397,
-  "4": 398461,
-  "5": 145866
- }
+ ]
 }

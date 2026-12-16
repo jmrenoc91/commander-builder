@@ -24,15 +24,18 @@ async function collection(names) {
 }
 // 1. classifica dei comandanti del bracket 3
 const rank = await get(E + `commanders/${SUB}.json`);
-const top = rank.container.json_dict.cardlists[0].cardviews.slice(0, 30);
-const topCards = await collection(top.flatMap((c) => c.name.split(' // ')));
-const cardOf = (n) => topCards.find((c) => c.name === n || front(c.name) === n);
-const ranking = top.map((c) => {
-  const parts = c.name.split(' // ').map(cardOf).filter(Boolean);
-  const one = cardOf(c.name);
-  const cs = one ? [one] : parts;
-  return { name: c.name, rank: c.rank, decks: c.num_decks, art: cs.map((x) => x.art), ci: [...new Set(cs.flatMap((x) => x.color_identity))], type: cs[0]?.type_line };
-});
+async function rankingOf(r) {
+  const top = r.container.json_dict.cardlists[0].cardviews.slice(0, 30);
+  const topCards = await collection(top.flatMap((c) => c.name.split(' // ')));
+  const cardOf = (n) => topCards.find((c) => c.name === n || front(c.name) === n);
+  return top.map((c, i) => {
+    const one = cardOf(c.name);
+    const cs = one ? [one] : c.name.split(' // ').map(cardOf).filter(Boolean);
+    return { name: c.name, rank: i + 1, decks: c.num_decks, art: cs.map((x) => x.art), ci: [...new Set(cs.flatMap((x) => x.color_identity))], type: cs[0]?.type_line };
+  });
+}
+const ranking = await rankingOf(rank);
+const rankingMonth = await rankingOf(await get(E + `commanders/${SUB}/month.json`));
 // 2. temi di Teval nel bracket 3
 const tpage = await get(E + `commanders/${SLUG}/${SUB}.json`);
 const themes = (tpage.panels?.taglinks || []).slice(0, 12).map((t) => ({ slug: t.slug, name: t.value, decks: t.count }));
@@ -82,7 +85,7 @@ for (let giro = 0; giro < 8; giro++) {
 }
 const price = finalDeck.cards.reduce((s, c) => s + (+c.eur || 0) * c.qty, 0) + (+commander.eur || 0);
 const res = {
-  ranking, bc: rank.bracket_counts, themes, all3, theme: THEME, decks: page.num_decks || null,
+  ranking, rankingMonth, bc: rank.bracket_counts, themes, all3, theme: THEME, decks: page.num_decks || null,
   commander: { name: commander.name, art: commander.art, img: commander.img, ci: commander.color_identity, mana_cost: commander.mana_cost, type_line: commander.type_line },
   targets, after: fillCounts(finalDeck.cards, catsOf),
   bracket: { app: after.app, gc: after.gc.map((x) => x.card.name), two: after.two.map((c) => c.cards), speed: after.speed ?? null },

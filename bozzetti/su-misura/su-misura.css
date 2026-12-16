@@ -80,3 +80,19 @@
 .lsec2.closed .chev svg { transform: rotate(-90deg); }
 .why2 { font-size: 11px; color: #8b929e; }
 .blk .bk1 span b { color: #c7ccd6; font-weight: 600; }
+
+/* argento come il resto dell'app (scelta di Rabbit) */
+.h-bar .main.silver { background: linear-gradient(135deg, #f3f5f9, #a3abb9); color: #14171d; box-shadow: 0 6px 20px rgba(220,228,240,.25); }
+.cf-bar .go { background: linear-gradient(135deg, #f3f5f9, #a3abb9); color: #14171d; box-shadow: 0 6px 20px rgba(220,228,240,.22); }
+.cf-bar .go.off { background: rgba(255,255,255,.08); color: #6f7682; box-shadow: none; }
+.cmd .ck { background: linear-gradient(135deg, #f3f5f9, #a3abb9); }
+.cmd .ck svg { stroke: #14171d; }
+.thpill.on::after { background: linear-gradient(135deg, #f3f5f9, #a3abb9); box-shadow: 0 0 8px rgba(220,228,240,.6); }
+.cmd .sb .pips .sym { width: 16px; height: 16px; margin: 0 4px 0 0; }
+.thero .pips .sym { width: 20px; height: 20px; }
+.cpills { align-items: center; }
+.cpills .gem { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.04); box-shadow: none; opacity: 1; border: 1px solid rgba(255,255,255,.08); }
+.cpills .gem .sym { width: 24px; height: 24px; margin: 0; filter: drop-shadow(0 1px 4px rgba(0,0,0,.6)); }
+.cpills .cpl { margin-left: auto; font-size: 12px; color: #8b929e; }
+.cf .iseg { margin: 0 0 12px; }
+.cf .iseg .ipill { transform: translateX(calc(var(--i) * 100%)); }

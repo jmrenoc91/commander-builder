@@ -12,7 +12,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const front = (n) => n.split(' // ')[0];
 const sym = (t) => `https://svgs.scryfall.io/card-symbols/${t}.svg`;
 const mana = (m) => (front(m || '').match(/\{[^}]+\}/g) || []).map((t) => `<img class="sym" src="${sym(t.replace(/[{}/]/g, ''))}" alt="">`).join('');
-const pips = (ci) => (ci.length ? 'WUBRG'.split('').filter((c) => ci.includes(c)) : ['C']).map((c) => `<img src="${sym(c)}" alt="">`).join('');
+const pips = (ci) => `<span class="pips">${(ci.length ? 'WUBRG'.split('').filter((c) => ci.includes(c)) : ['C']).map((c) => `<img class="sym" src="${sym(c)}" alt="">`).join('')}</span>`;
 const num = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const ICON = {
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
@@ -49,12 +49,14 @@ const step1 = (pick) => `${top('Nuovo mazzo su misura', 'Passo 1 di 5 · Bracket
 const cmdRow = (c, on) => `<button class="cmd ${on ? 'on' : ''}"><span class="ca">${c.art.map((a) => `<img src="${esc(a)}" alt="">`).join('')}</span>
   <span class="rk">${c.rank}</span><span class="mid"><span class="nm">${esc(c.name.replace(' // ', ' + '))}</span><span class="sb">${pips(c.ci)}<span>${num(c.decks)} mazzi</span></span></span>
   ${on ? `<span class="ck">${ICON.check}</span>` : ''}</button>`;
-const step2 = (pick) => `${top('Scegli il comandante', 'Passo 2 di 5', 2, '<span class="chip">Bracket 3</span>')}
+const PER = [['2y', '2 anni'], ['month', 'Ultimo mese'], ['week', 'Ultima settimana']];
+const step2 = (pick, per = '2y') => `${top('Scegli il comandante', 'Passo 2 di 5', 2, '<span class="chip">Bracket 3</span>')}
   <div class="cf-body">
   <div class="cfield">${ICON.search}Cerca un comandante, anche in italiano</div>
-  <div class="cpills">${'WUBRG'.split('').map((c) => `<button class="on"><img src="${sym(c)}" alt=""></button>`).join('')}<button class="lbl">Incolore</button></div>
-  <div class="subh"><b>Più giocati nel bracket 3</b><small>EDHREC · ultimi 2 anni</small></div>
-  ${D.ranking.slice(0, 12).map((c) => cmdRow(c, pick && c.name === cmdName)).join('')}
+  <div class="cpills">${'WUBRGC'.split('').map((c) => `<button class="gem"><img class="sym" src="${sym(c)}" alt=""></button>`).join('')}<span class="cpl">Tutti i colori</span></div>
+  <div class="subh"><b>Più giocati nel bracket 3</b><small>EDHREC</small></div>
+  <div class="iseg glass" style="--i:${PER.findIndex(([k]) => k === per)}"><i class="ipill"></i>${PER.map(([k, l]) => `<button class="${k === per ? 'on' : ''}">${l}</button>`).join('')}</div>
+  ${(per === 'month' ? D.rankingMonth : D.ranking).slice(0, 12).map((c) => cmdRow(c, pick && c.name === cmdName)).join('')}
   </div>${bar(back, pick ? 'Avanti' : 'Scegli un comandante', !pick)}`;
 
 // ---- 3. tema ----
@@ -62,7 +64,7 @@ const maxT = D.themes[0].decks;
 const step3 = (pick) => `${top('Scegli lo stile', 'Passo 3 di 5', 3, '<span class="chip">Bracket 3</span>')}
   <div class="cf-body">
   <div class="spanel"><div class="thero"><img src="${esc(D.commander.img)}" alt=""><div><b>${esc(D.commander.name)}</b>
-    <div class="pips">${pips(D.commander.ci)}</div><span>${num(D.all3)} mazzi di bracket 3 su EDHREC. Gli stili sono i temi che EDHREC ha per questo comandante.</span></div></div></div>
+    ${pips(D.commander.ci)}<span>${num(D.all3)} mazzi di bracket 3 su EDHREC. Gli stili sono i temi che EDHREC ha per questo comandante.</span></div></div></div>
   <div class="subh"><b>Stile del mazzo</b><small>mazzi di bracket 3</small></div>
   <div class="tgrid">
     <div class="thpill all ${pick === 'all' ? 'on' : ''}"><b>Tutti gli stili</b><small>${num(D.all3)} mazzi · le carte più giocate con Teval</small></div>
@@ -128,10 +130,11 @@ const tint = await pg.evaluate(() => document.querySelector('.deckpage').style.c
 // home vera con l'Etali di Rabbit e la barra nuova
 await pg.evaluate((d) => { localStorage.setItem('cb.decks', JSON.stringify([d])); location.hash = ''; }, { ...etali, openedAt: Date.now() - 3600e3 });
 await pg.reload(); await pg.waitForTimeout(2500);
-await pg.evaluate((ic) => {
+await pg.evaluate(({ ic, css }) => {
+  const st = document.createElement('style'); st.id = 'cfcss'; st.textContent = css; document.head.append(st);
   const h = document.querySelector('.h-bar'); h.classList.add('three');
-  h.innerHTML = `<button class="sec">${ic.plus}Vuoto</button><button class="main">${ic.wand}Su misura</button><button class="sec">${ic.down}Importa</button>`;
-}, ICON);
+  h.innerHTML = `<button class="sec">${ic.plus}Vuoto</button><button class="main silver">${ic.wand}Su misura</button><button class="sec">${ic.down}Importa</button>`;
+}, { ic: ICON, css });
 await pg.waitForTimeout(300);
 await pg.screenshot({ path: `${dir}0-home.png` });
 async function shot(name, html, scroll = 0) {
@@ -149,6 +152,7 @@ async function shot(name, html, scroll = 0) {
 }
 await shot('1-bracket', step1(0));
 await shot('2-comandante', step2(true));
+await shot('2b-comandante-mese', step2(true, 'month'));
 await shot('3-stile', step3('reanimator'));
 await shot('4-obiettivi', step4());
 await shot('5-anteprima', step5());
