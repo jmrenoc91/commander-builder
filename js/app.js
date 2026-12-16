@@ -1204,15 +1204,16 @@ function comboSectionHtml(deck, closed) {
     : `Combo da Commander Spellbook · controllate ${timeAgo(at)}${d.loading ? ' · aggiorno…' : d.failed ? ' · ora non risponde' : ''}`;
   // Riepilogo sotto il titolo (variante 3 del bozzetto): tondini dei pezzi e quante combo per gruppo.
   const arts = [];
-  for (const c of [...all, ...almost]) c.cards.forEach((n, i) => { const a = byFront(n)?.art || c.arts?.[i]; if (a && !arts.includes(a)) arts.push(a); });
+  for (const c of all) c.cards.forEach((n, i) => { const a = byFront(n)?.art || c.arts?.[i]; if (a && !arts.includes(a)) arts.push(a); });
   const fan = arts.length ? `<span class="cbfan">${arts.slice(0, 4).map((a) => `<img src="${esc(a)}" alt="" loading="lazy">`).join('')}</span>` : '';
-  const summary = [[two.length, 'da 2 carte'], [more.length, 'da 3 o più'], [almost.length, 'a una carta']]
-    .filter((x) => x[0]).map((x) => `<b>${x[0]}</b> ${x[1]}`).join(' · ');
+  // v43: nell'intestazione solo le combo complete; quelle a una carta stanno nel loro gruppo.
+  const summary = [[two.length, 'da 2 carte'], [more.length, 'da 3 o più']]
+    .filter((x) => x[0]).map((x) => `<b>${x[0]}</b> ${x[1]}`).join(' · ') || 'Nessuna combo completa';
   // Chiusa all'inizio: in "closed" si salva "combo:open" quando è aperta.
   const open = closed.has('combo:open');
   return `<div class="lsec cbsec ${open ? '' : 'closed'}">
       <button class="sh" data-toggle="combo:open" data-inv="1" aria-expanded="${open}">
-        <span class="st">Combo</span>${loading ? '' : `<span class="sn">${all.length}</span>`}
+        <span class="st">Combo</span>${loading || !all.length ? '' : `<span class="sn">${all.length}</span>`}
         <span class="grow"></span><span class="chev">${ICON.chev}</span>
         <span class="cbsum">${fan}<span>${loading ? 'Cerco le combo su Commander Spellbook…' : summary}</span></span>
       </button>
