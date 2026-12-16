@@ -1218,7 +1218,7 @@ function comboSectionHtml(deck, closed) {
         <span class="cbsum">${fan}<span>${loading ? 'Cerco le combo su Commander Spellbook…' : summary}</span></span>
       </button>
       <div class="cbbody">
-        ${grp('two', 'Da 2 carte', two, 'ammesse dal bracket 4')}
+        ${grp('two', 'Da 2 carte', two)}
         ${grp('more', 'Da 3 o più carte', more)}
         ${grp('almost', 'Ti manca una carta', almost, 'dalle più giocate')}
         ${loading ? '<div class="bsrc">Cerco le combo su Commander Spellbook…</div>' : `<div class="bsrc">${src}</div>`}
@@ -3481,28 +3481,27 @@ function bracketHtml(deck, r, d) {
 
   // Perché l'app dice quel bracket.
   const why = [];
-  if (r.mins.mld === 5) why.push(`<b>${esc(r.mld.map((c) => frontFace(c.name)).join(', '))}</b> ${r.mld.length === 1 ? 'è' : 'sono'} distruzione di terre di massa, ammessa solo nel bracket 5`);
-  if (r.mins.gc === 5) why.push(`<b>${r.gc.length} Game Changer</b>, ${r.fast} di mana veloce: nel bracket 4 ne sono ammessi fino a 6, al massimo 3 di mana veloce`);
-  if (r.mins.gc === 4 && r.app === 4) why.push(`<b>${r.gc.length} Game Changer</b>${r.fast ? `, ${r.fast} di mana veloce` : ''}: nel bracket 3 ne sono ammessi fino a 3, senza mana veloce`);
-  if (r.mins.two === 4 && r.app === 4) why.push(`<b>${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} da 2 carte</b>, ammesse dal bracket 4`);
-  if (r.mins.extra === 4 && r.app === 4) why.push(`<b>${r.extra.length} carte con turni extra</b>: più di una è ammessa dal bracket 4`);
+  // Solo il motivo, senza parlare dei bracket più bassi (scelta di Rabbit, v43).
+  if (r.mins.mld === 5) why.push(`<b>${esc(r.mld.map((c) => frontFace(c.name)).join(', '))}</b> ${r.mld.length === 1 ? 'è' : 'sono'} distruzione di terre di massa`);
+  if (r.mins.gc === 5) why.push(`<b>${r.gc.length} Game Changer</b>, di cui ${r.fast} di mana veloce`);
+  if (r.mins.gc === 4 && r.app === 4) why.push(`<b>${r.gc.length} Game Changer</b>${r.fast ? `, di cui ${r.fast} di mana veloce` : ''}`);
+  if (r.mins.two === 4 && r.app === 4) why.push(`<b>${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} da 2 carte</b>`);
+  if (r.mins.extra === 4 && r.app === 4) why.push(`<b>${r.extra.length} carte con turni extra</b>`);
   // Già 4 o più per le regole: la velocità non cambia il bracket, si confronta coi mazzi bracket 4.
   const rulesB = Math.max(r.mins.gc, r.mins.extra, r.mins.mld, r.mins.two);
   const vs4 = rulesB >= 4;
-  const speedWhy = r.mins.speed === 4 && !vs4 ? `${why.length ? 'Anche' : 'Per la velocità:'} <b>troppo veloce</b> per il bracket 3: combo pronta entro il turno ${T} nel ${pct(r.speed.comboBy[T])}% delle partite.` : '';
+  const speedWhy = r.mins.speed === 4 && !vs4 ? `${why.length ? 'Anche per la velocità' : 'Per la velocità'}: combo pronta entro il turno ${T} nel <b>${pct(r.speed.comboBy[T])}%</b> delle partite (dal ${pct(P)}% in su è bracket 4).` : '';
   const verdict = `<div class="bverd"><div class="bv1">Secondo l'app: <b>${r.appLabel} · ${r.app <= 2 ? 'Exhibition o Battlecruiser' : B[r.app].name}</b>${prov ? '<span class="bprov">provvisorio</span>' : ''}</div>
     ${prov ? `<div class="bv2 bvp">${total < CONFIG.DECK_SIZE ? (CONFIG.DECK_SIZE - total === 1 ? 'Manca 1 carta' : `Mancano ${CONFIG.DECK_SIZE - total} carte`) : `${total - CONFIG.DECK_SIZE} carte di troppo`}: il bracket può cambiare mentre completi il mazzo.</div>` : ''}
     ${why.length || speedWhy ? `<div class="bv2">${why.length ? `Per le regole: ${why.join('; ')}.` : ''} ${speedWhy}</div>` : ''}
     <div class="bv2">${r.app <= 2 ? 'Nessun Game Changer, combo da 2 carte o distruzione di terre: 1 o 2 dipende dallo spirito del mazzo' : B[r.app].it}.${loading ? ' Cerco le combo su Commander Spellbook…' : err ? ' Spellbook ed EDHREC non rispondono: senza combo e velocità.' : ''}</div></div>`;
-  // Criteri: neutri se alzano il bracket (con la pillola del bracket minimo), spunta se no.
-  const st = (k) => (r.mins[k] > 1 ? 'info' : 'ok');
+  // Criteri: neutro con la pillola quello che decide il bracket del mazzo, spunta gli altri.
+  // v43: nessun riferimento ai bracket più bassi (scelta di Rabbit): un criterio sotto il bracket del mazzo
+  // è solo un conteggio con la spunta.
+  const decides = (k) => r.mins[k] > 1 && r.mins[k] === r.app;
+  const st = (k) => (decides(k) ? 'info' : 'ok');
   const ic = (s) => (s === 'ok' ? CK.ok : s === 'err' ? CK.err : CK.info);
-  // v43: frasi al positivo ("ammesse dal bracket N"); un criterio sotto il bracket del mazzo non lo decide:
-  // niente pillola e "ok nel bracket N" (a un mazzo 5 non serve sapere cosa è vietato nel 3).
-  const below = (k) => r.mins[k] > 1 && r.mins[k] < r.app;
-  const okIn = (k) => (below(k) ? `: ok nel bracket ${r.app}` : '');
-  const from = (k, f = 'ammesse') => (r.mins[k] === 5 ? `${f} solo nel bracket 5` : `${f} dal bracket ${r.mins[k]}`) + okIn(k);
-  const pill = (k) => (r.mins[k] > 1 && !below(k) ? `<span class="bmin">${r.mins[k] === 5 ? 'Bracket 5' : `Bracket ${r.mins[k]}+`}</span>` : '');
+  const pill = (k) => (decides(k) ? `<span class="bmin">Bracket ${r.mins[k]}</span>` : '');
   const head = (k, title, detail, tog = false) => `<div class="krule ${st(k)} ${tog ? 'tog' : ''} ${brOpen.has(k) ? 'open' : ''}" ${tog ? `data-tog="${k}"` : ''}><span class="kic">${ic(st(k))}</span>
     <div class="ktx"><b>${title}</b><span>${detail}</span></div>${pill(k)}${tog ? `<span class="bchev">${ICON.chev}</span>` : ''}</div>`;
   const kind = (c) => (deck.commanders.includes(c) ? 'cmd' : 'card');
@@ -3513,12 +3512,12 @@ function bracketHtml(deck, r, d) {
   const comboWait = loading ? 'cerco le combo su Commander Spellbook…' : err ? 'Spellbook ed EDHREC non rispondono' : null;
   const sec = (k, list) => `<div class="bsec ${brOpen.has(k) ? 'open' : ''}" data-sec="${k}"><div class="bcombos">${list.map(combo).join('')}</div></div>`;
   const crits = [
-    { k: 'mld', html: head('mld', 'Distruzione di terre', r.mld.length ? `${r.mld.length === 1 ? 'una carta' : `${r.mld.length} carte`} · ${from('mld', 'ammessa')}` : 'nessuna carta') + rows('mld', r.mld) },
-    { k: 'two', html: head('two', 'Combo da 2 carte', comboWait || (r.two.length ? `${r.two.length === 1 ? 'una combo' : `${r.two.length} combo`} · ${from('two', r.two.length === 1 ? 'ammessa' : 'ammesse')}` : 'nessuna'), r.two.length > 0)
+    { k: 'mld', html: head('mld', 'Distruzione di terre', r.mld.length ? r.mld.length === 1 ? 'una carta' : `${r.mld.length} carte` : 'nessuna carta') + rows('mld', r.mld) },
+    { k: 'two', html: head('two', 'Combo da 2 carte', comboWait || (r.two.length ? (r.two.length === 1 ? 'una combo' : `${r.two.length} combo`) : 'nessuna'), r.two.length > 0)
       + (r.two.length ? sec('two', r.two) : '') },
-    { k: 'gc', html: head('gc', 'Game Changer', `${r.gc.length ? `${r.gc.length}${r.fast ? `, di cui ${r.fast} di mana veloce` : ''} · ${from('gc', r.gc.length === 1 ? 'ammesso' : 'ammessi')}` : 'nessuno'}`)
+    { k: 'gc', html: head('gc', 'Game Changer', `${r.gc.length ? `${r.gc.length}${r.fast ? `, di cui ${r.fast} di mana veloce` : ''}` : 'nessuno'}`)
       + rows('gc', [...r.gc].sort((a, b) => GC_CATS[a.cat].localeCompare(GC_CATS[b.cat])).map((x) => x.card), (c) => `${GC_CATS[gameChanger(c)]} · Game Changer`) },
-    { k: 'extra', html: head('extra', 'Turni extra', r.extra.length > 1 ? `${r.extra.length} carte · più di una ${from('extra', 'ammessa')}` : r.extra.length ? 'una carta · una è ammessa in tutti i bracket' : 'nessuna carta') + rows('extra', r.extra) },
+    { k: 'extra', html: head('extra', 'Turni extra', r.extra.length > 1 ? `${r.extra.length} carte` : r.extra.length ? 'una carta' : 'nessuna carta') + rows('extra', r.extra) },
   ];
   const ord = { err: 0, info: 1, ok: 2 };
   crits.sort((a, b) => ord[st(a.k)] - ord[st(b.k)]);
@@ -3540,16 +3539,19 @@ function bracketHtml(deck, r, d) {
     const max = Math.max(...by, P * 2);
     const t = pct(sp.comboBy[T]);
     const A = CONFIG.BRACKET_SPEED_AVG;
-    const line = vs4 ? A[4] : P;
-    const cmp = t < pct((A[3] + A[4]) / 2) ? 'più lento della media dei mazzi bracket 4'
-      : t < pct((A[4] + A[5]) / 2) ? 'in linea coi mazzi bracket 4'
-      : t <= pct(A[5]) ? 'più veloce della media dei bracket 4, vicino ai cEDH' : 'più veloce anche della media dei cEDH';
+    // Mazzo già 4 o 5 per le regole: confronto solo coi mazzi del suo bracket (v43, niente bracket più bassi).
+    // "In linea" fino a metà strada dalla media del bracket vicino (sopra il 5: stessa distanza che sotto).
+    const nb = Math.min(rulesB, 5);
+    const line = vs4 ? A[nb] : P;
+    const lo = (A[nb - 1] + A[nb]) / 2;
+    const hi = A[nb + 1] ? (A[nb] + A[nb + 1]) / 2 : A[nb] + (A[nb] - lo);
+    const cmp = t < pct(lo) ? `più lento della media dei mazzi bracket ${nb}` : t <= pct(hi) ? `in linea coi mazzi bracket ${nb}` : `più veloce della media dei mazzi bracket ${nb}`;
     const verdictSpeed = vs4
-      ? `: <b>${cmp}</b> (bracket 3: ${pct(A[3])}%, bracket 4: ${pct(A[4])}%, cEDH: ${pct(A[5])}%).<br>La velocità decide solo tra bracket 3 e 4: il mazzo è già ${rulesB} per le regole.`
-      : t >= pct(P) ? `: oltre il ${pct(P)}%, <b>troppo veloce per il bracket 3</b>.` : `: sotto il ${pct(P)}%, va bene anche per il bracket 3.`;
+      ? `: <b>${cmp}</b> (media ${pct(A[nb])}%).`
+      : t >= pct(P) ? `: dal ${pct(P)}% in su, <b>da bracket 4</b>.` : `: sotto il ${pct(P)}%, non alza il bracket.`;
     speed = spHead(`combo pronta entro il turno indicato, su ${CONFIG.BRACKET_GAMES} partite in solitario`)
       + `<div class="bspeed"><div class="bchart">${by.map((x, i) => `<i class="${i === T - 1 ? 'hl' : ''}" style="--h:${(x / max) * 100}%"></i>`).join('')}
-        <span class="thr" style="--t:${(line / max) * 100}%"><span>${vs4 ? `media B4 · ${pct(line)}%` : `${pct(P)}%`}</span></span></div>
+        <span class="thr" style="--t:${(line / max) * 100}%"><span>${vs4 ? `media B${nb} · ${pct(line)}%` : `${pct(P)}%`}</span></span></div>
         <div class="bturns">${by.map((_, i) => `<span class="${i === T - 1 ? 'hl' : ''}">T${i + 1}</span>`).join('')}</div>
         <div class="bnote">Entro il turno ${T} nel <b>${t}%</b> delle partite${verdictSpeed}<br>
         ${cmdT} Senza interazione degli avversari: stima un po' ottimista.</div></div>`;
