@@ -933,6 +933,18 @@ test('pezzi generici di Spellbook contano come carte (v42)', () => {
   assert.equal(r2.app, 4);
 });
 
+test('tutor di un tipo qualsiasi, senza le ricerche di terre (v46)', () => {
+  const tutor = (type_line, oracle_text) => functionsOf({ type_line, oracle_text }).includes('tutor');
+  assert.ok(tutor('Creature — Goblin', 'When Goblin Matron enters, you may search your library for a Goblin card, reveal that card, put it into your hand, then shuffle.'));
+  assert.ok(tutor('Creature — Goblin', 'When Goblin Recruiter enters, search your library for any number of Goblin cards, reveal them, then shuffle and put those cards on top of your library in any order.'));
+  assert.ok(tutor('Sorcery', 'Search your library for a green creature card, put it onto the battlefield, then shuffle.')); // Natural Order
+  assert.ok(tutor('Creature — Human Rebel', '{3}, {T}: Search your library for a Rebel permanent card with mana value 3 or less, put it onto the battlefield, then shuffle.'));
+  assert.ok(!tutor('Sorcery', 'Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.')); // Cultivate
+  assert.ok(!tutor('Sorcery', 'Sacrifice X lands. Search your library for up to that many land cards, put them onto the battlefield tapped, then shuffle.')); // Scapeshift
+  assert.ok(!tutor('Land', '{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Plains card, put it onto the battlefield, then shuffle.'));
+  assert.ok(!tutor('Instant', 'Search your library for a Plains card. If target opponent controls more lands than you, you may search your library for an additional Plains card.')); // Tithe
+});
+
 test('Tesori come ramp: più volte o almeno 2 insieme, non uno solo una volta (v45)', () => {
   const ramp = (type_line, oracle_text) => functionsOf({ type_line, oracle_text }).includes('ramp');
   const T = ' (It\'s an artifact with "{T}, Sacrifice this token: Add one mana of any color.")';

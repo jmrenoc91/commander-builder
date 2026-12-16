@@ -343,6 +343,10 @@ const RE = {
   shrink: /target creature( an opponent controls)? gets [-−](\d+|x)\/[-−](\d+|x)/,
   fight: /fights? (target|another target|up to one target|one target)/,
   tutor: /search your (library|library and graveyard|library and\/or graveyard) for (a|an|up to \w+|any number of|two|three)? ?(card|cards|creature|instant|sorcery|artifact|enchantment|planeswalker|legendary|equipment|aura|noncreature|nonland|historic|card named|creature card|card with)/,
+  // Tutor di un tipo qualsiasi (v46): "for a Goblin card", "any number of Sliver cards", "a Dragon permanent card".
+  // Le ricerche di terre restano fuori (sono ramp o fetch land).
+  tutorAny: /search your (?:library|library and graveyard|library and\/or graveyard) for ((?:a|an|one|two|three|up to \w+|any number of) [^.]*?)\bcards?\b/g,
+  tutorLand: /\b(lands?|basic|nonbasic|snow|forest|plains|island|swamp|mountain|gate|desert|cave|town|locus|sphere)\b/,
   counter: /counter (up to one )?target ([a-z-]+ ){0,3}(spell|ability)|counter (all|each) (other )?spells?/,
   // Bersaglio legato al combattimento della carta stessa (Tinder Wall, Flowstone Salamander, Cromat):
   // colpisce solo chi la blocca o chi sta bloccando, quindi non è una rimozione.
@@ -409,7 +413,7 @@ export function functionsOf(card) {
   }
 
   if (RE.wipe.test(t)) out.push('wipe');
-  if (RE.tutor.test(t)) out.push('tutor');
+  if (RE.tutor.test(t) || [...t.matchAll(RE.tutorAny)].some((m) => !RE.tutorLand.test(m[1]))) out.push('tutor');
   if (RE.counter.test(t)) out.push('counter');
   return out;
 }
