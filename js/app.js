@@ -1906,13 +1906,13 @@ function renderList(el, deck) {
     ? `<button class="gcard ${kind === 'maybe' ? 'dim' : ''}" ${attrs(c, kind, i)}>
         <span class="gimg"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(displayName(c))}">
           ${kind === 'card' && c.qty > 1 ? `<span class="gqty">${c.qty}</span>` : ''}</span>
-        <span class="gpr">${price(c)}</span>
+        <span class="gpr">${price(c)}${gameChanger(c) ? '<span class="gcb">GC</span>' : ''}</span>
       </button>`
     : `<div class="rwrap">${actsHtml(c, kind)}<button class="crow ${kind === 'maybe' ? 'dim' : ''}" ${attrs(c, kind, i)}>
         ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}
         <i class="edge" style="background:${edgeColor(c)}"></i>
         <span class="mid">
-          <span class="nm">${kind === 'card' && c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span>
+          <span class="nm">${kind === 'card' && c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}</span>
           <span class="sub">${esc(subtypeOf(c))}</span>
         </span>
         <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span><span class="pr">${price(c)}</span></span>
@@ -2641,7 +2641,7 @@ function renderSearch(el, deck) {
     return `<div class="icard">
       <button class="iimg" data-i="${i}"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(c.name)}">
         ${deck?.maybe.some((x) => x.name === c.name) ? `<span class="imb" title="In Forse">${ICON.bookmark}</span>` : ''}</button>
-      <div class="iinfo"><span class="s-price">${euro(c.eur)}</span>${right}</div>
+      <div class="iinfo"><span class="s-price">${euro(c.eur)}${gameChanger(c) ? '<span class="gcb">GC</span>' : ''}</span>${right}</div>
     </div>`;
   };
   const recentHtml = () => {
@@ -3589,7 +3589,7 @@ function renderIdeas(el, deck) {
       <button class="iimg" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(c.name)}">${extra}
         ${maybeHas(c.name) ? `<span class="imb" title="In Forse">${ICON.bookmark}</span>` : ''}</button>
       <div class="iinfo">
-        <span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${syn ? `<span class="${syn > 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : '−'}${Math.abs(syn)}</span>` : ''}</span>
+        <span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${syn ? `<span class="${syn > 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : '−'}${Math.abs(syn)}</span>` : ''}${gameChanger(c) ? '<span class="gcb">GC</span>' : ''}</span>
         ${has ? `<span class="addb done">${ICON.check}</span>` : `<button class="addb" data-add="${esc(c.name)}" aria-label="Aggiungi">${ICON.plus}</button>`}
       </div>
     </div>`;
@@ -3731,7 +3731,7 @@ function renderIdeas(el, deck) {
       ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}
       <i class="edge" style="background:${edgeColor(c)}"></i>
       <span class="mid">
-        <span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span>
+        <span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}</span>
         <span class="sub">${esc(subtypeOf(c))}</span>
       </span>
       <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>

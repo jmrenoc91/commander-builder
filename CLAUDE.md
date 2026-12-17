@@ -264,6 +264,8 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v51:** "Perché questa carta" e sigla GC, dal bozzetto approvato in `bozzetti/perche/` (`mock.mjs`: app vera con `twRow` sostituita al volo; foto `prima-*`, `A-*`, `B-*`, `B-ambra-*`, `B-viola-*`). Scelte di Rabbit: variante B (sottotipo + motivo a pillola argento, righe un po' più alte, scartata A = motivo al posto del sottotipo); sigla **GC** dorata (scartata viola), uguale per tutti i Game Changer, primo colore diverso dall'argento in un'etichetta, voluto perché salti all'occhio. Nell'anteprima del Nuovo mazzo su misura ogni riga ha il motivo (`twWhy`, dal `why` di `planFill`: "Tutor · sinergia +16", "Alta sinergia +52", "Nel mazzo medio", "Tra le più giocate", "Terra · sinergia +N", "Terra base · come il mazzo medio"; sinergia solo da `FILL_SYNERGY_MIN`). Sigla GC (`gcName`, `.gcb`) nelle righe del Nuovo mazzo su misura, di Completa su misura (`csRow`; nelle carte intere di "Entrano" accanto ai numeri) e di Controlli (`checkRow`; nella sezione Game Changer del bracket la riga dice solo la categoria, es. "Tutor", perché "Game Changer" lo dice la sigla). Non nelle righe del Mazzo (`deckRow`). Provato nell'app vera: Ur-Dragon B4 Dragons (6 GC, motivo su 96 righe su 96), Controlli del mazzo creato (6 GC), Completa su misura in bracket 3 (escono Rhystic Study, Demonic Tutor, Vampiric Tutor con la sigla).
 
+- **v52:** sigla GC dorata in tutta l'app (richiesta di Rabbit dopo la v51): righe del Mazzo (`gcName`) e vista Immagini (accanto al prezzo), Cerca (accanto al prezzo, anche ricerca globale), Idee (Carte, Consigli, Mazzo medio: accanto a percentuale e sinergia; righe dei tagli e delle scelte fuori lista), scheda carta (etichetta "Game Changer · categoria" dorata al posto di quella argento). Restano senza: home, classifica dei comandanti, anteprima della pressione lunga, mano di prova, sezione Combo. Provato nell'app vera su un mazzo Ur-Dragon B4 (6 righe nel Mazzo, 5 carte in Cerca "tutor", Idee, scheda di Rhystic Study; foto `bozzetti/perche/v52-*`).
+
 - **v25:** testo delle carte senza traduzione su Scryfall:
   - verificato su tutte le stampe IT dal 2024: solo Edge of Eternities (EOE, 300 su 316) e EOE Commander (EOC, 162 su 167) hanno su Scryfall il testo italiano in inglese, e spesso niente tipo italiano. Per le ristampe basta il ripiego della v13; le carte nuove di quei set non hanno nessun testo italiano. Gatherer e MTGJSON non sono usabili dall'app; scartata la traduzione automatica;
   - `pickItalian` mette `printed_text: null` e `textEn: true` quando nessuna stampa ha il testo italiano: la scheda mostra l'oracle inglese (aggiornato, con il trattino giusto) e la nota "Testo in inglese: Scryfall non ha ancora la traduzione…" in fondo al riquadro del testo (`.sc-tnote`, bozzetto approvato);
@@ -339,6 +341,16 @@ Bozzetto approvato da Rabbit in `bozzetti/su-misura/` (`dati.mjs` = dati veri ED
 - Completa su misura col nuovo motore: fatto nella v48.
 
 ## Idee non ancora fatte
+
+**Su misura come modalità di punta** (decisione di Rabbit dopo la v50: "è una cosa che nessuno ha"). Fatti: v49 conteggio dei Game Changer, v50 obiettivi stimati meglio, v51 "perché questa carta" + sigla GC, v52 sigla GC ovunque. Da fare, nell'ordine proposto (ognuno con bozzetto; Rabbit deve ancora scegliere tra 1 e 2):
+1. **Anteprima su cui lavorare** (proposta come prossimo passo): toccando una carta dell'anteprima Scambia (alternative della stessa funzione con percentuale e sinergia) / Blocca (resta anche rifacendo) / Escludi (non entra più), poi "Rifai il mazzo". Lavoro più grande.
+2. **Budget**: tetto in € per il mazzo o per carta, a parità di funzione si scartano le più care (EDHREC ha anche le pagine budget); prezzi Scryfall mancanti per alcune stampe.
+3. **Base di mana sui colori**: fonti sufficienti per colore, terre base in proporzione ai simboli nei costi (oggi quantità copiate dal mazzo medio).
+4. **Bracket 4–5: "Includi una combo per chiudere"**: una combo di Spellbook tra le più giocate col comandante.
+5. **Controllo della velocità** prima di "Rispetta il bracket 3" (simulazione), togliendo qualcosa se troppo veloce.
+6. **Coppie partner/background dalla ricerca** del passo Comandante.
+7. Mana veloce nel bracket 4: entra solo se tra i Game Changer più giocati (scelta della v47), si potrebbe riservargli posto.
+
 
 - Nuovo mazzo su misura: controllare anche la velocità (simulazione del bracket) prima di dire "Rispetta il bracket"; dalla ricerca si sceglie un comandante solo (le coppie partner/background solo dalla classifica).
 - Spellbook (v37 fatto A+D, v40 fatto B nella sezione Combo del Mazzo); C bracket stimato da Spellbook (`/estimate-bracket`) come riga piccola, scartato per ora; mana per far partire la combo (`mana`, già salvato) non mostrato.
