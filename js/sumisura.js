@@ -5,7 +5,7 @@
 import { CONFIG } from './config.js';
 import { gameChanger, isMassLandDenial, givesExtraTurn, deckCombos, isTwoCard, bracketReport, front } from './bracket.js';
 import { planFill, lookup, FILL_KEYS, fillCats } from './edhrec.js';
-import { cardPrice, isBasic, mainType } from './rules.js';
+import { cardPrice, isBasic, mainType, splitBasics, BASIC_OF } from './rules.js';
 
 // Nomi dei bracket negli indirizzi EDHREC (commanders/<nome>.json, commanders/<slug>/<nome>.json …).
 export const BRACKET_SUBS = [null, 'exhibition', 'core', 'upgraded', 'optimized', 'cedh'];
@@ -127,7 +127,8 @@ export function tailoredName(commanders, theme = '') {
 // e si rifà il piano (al massimo `rounds` giri). Se findCombos fallisce, il mazzo resta com'è (checked: false).
 // budget = { total, per } in € (0 = nessun limite; v55): dopo il piano le carte troppo care si sostituiscono (fitBudget).
 // locked = carte che restano comunque (bloccate o scambiate nell'anteprima, v54), excluded = nomi che non entrano.
-// → { plan, deck, blocked: [{ card, why, with? }], combos, checked, budget (risultato di fitBudget o null), report }
+// v56: dopo piano e budget le terre base si dividono sui colori (splitBasics), mana = risultato o null.
+// → { plan, deck, blocked: [{ card, why, with? }], combos, checked, budget (risultato di fitBudget o null), mana, report }
 export async function buildTailored({
   commanders, n, targets, pool, idx, avg = [], catsOf, findCombos = null, rounds = CONFIG.TAILOR_COMBO_ROUNDS,
   locked = [], excluded = [], budget = null,
@@ -146,6 +147,7 @@ export async function buildTailored({
   let combos = null;
   let checked = false;
   let fit = null;
+  let mana = null;
   for (let r = 0; ; r++) {
     plan = planFill({ deck: base, targets, pool: ok.filter((c) => !banned.has(c.name)), idx, avg, catsOf, fresh: true });
     deck = { ...base, cards: [...keep, ...plan.add.map((a) => ({ ...a.card, qty: a.qty, foil: false }))] };
@@ -154,6 +156,11 @@ export async function buildTailored({
       fit = fitBudget({ cards: deck.cards, pool: ok.filter((c) => !banned.has(c.name)), idx, catsOf, total: budget.total, per: budget.per,
         keep: new Set(keep.map((c) => c.name)) });
       deck = { ...deck, cards: fit.cards };
+    }
+    ({ deck, plan, mana } = colorBasics(deck, plan, pool));
+    if (fit) {
+      const t = deck.cards.reduce((s, c) => s + cardPrice(c) * (c.qty || 1), 0);
+      fit = { ...fit, cards: deck.cards, total: t, over: budget.total ? Math.max(0, t - budget.total) : 0 };
     }
     if (!findCombos) break;
     try { combos = await findCombos(deck); checked = true; } catch { combos = null; checked = false; break; }
@@ -168,7 +175,22 @@ export async function buildTailored({
     const combo = two.find((c) => c.cards.includes(front(worst.name)));
     blocked.push({ card: worst, why: 'combo da 2 carte', with: combo.cards.filter((x) => x !== front(worst.name)) });
   }
-  return { plan, deck, blocked, combos, checked, budget: fit, report: bracketReport(deck, combos, null) };
+  return { plan, deck, blocked, combos, checked, budget: fit, mana, report: bracketReport(deck, combos, null) };
+}
+
+// Terre base del mazzo creato divise sui colori (v56): stesse quantità totali, nuove per colore.
+// Le carte delle basi vengono dal mazzo o dalle candidate; un colore senza la sua base tra le candidate non ne riceve.
+export function colorBasics(deck, plan, pool) {
+  const cardOf = (k) => deck.cards.find((c) => c.name === BASIC_OF[k]) || pool.find((c) => c.name === BASIC_OF[k]);
+  const mana = splitBasics(deck, (k) => !!cardOf(k));
+  if (!mana) return { deck, plan, mana: null };
+  const add = mana.ids.filter((k) => mana.now[k] > 0).map((k) => ({ card: cardOf(k), qty: mana.now[k], why: 'basic' }));
+  const other = (c) => !mana.ids.some((k) => BASIC_OF[k] === c.name);
+  return {
+    deck: { ...deck, cards: [...deck.cards.filter(other), ...add.map((a) => ({ ...a.card, qty: a.qty, foil: false }))] },
+    plan: { ...plan, add: [...plan.add.filter((a) => other(a.card)), ...add] },
+    mana,
+  };
 }
 
 // ---------- Budget (v55, Nuovo mazzo su misura) ----------

@@ -1230,3 +1230,54 @@ test('completa su misura (v48): escono le carte che il bracket non ammette, il r
   // "Fai spazio" spento: nessuna carta tua esce oltre a quelle del bracket
   assert.equal(r.plan.remove.length, 0);
 });
+
+test('base di mana sui colori: fetch land e terre base divise sui simboli (v56)', async () => {
+  const { fetchColors, sourceColors, splitBasics } = await import('../js/rules.js');
+  const { colorBasics } = await import('../js/sumisura.js');
+  const land = (name, produced_mana, oracle_text = '', type_line = 'Land') => card({ name, type_line, produced_mana, oracle_text });
+  const ids = ['U', 'B', 'G'];
+  const delta = land('Polluted Delta', [], '{T}, Pay 1 life, Sacrifice Polluted Delta: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.');
+  const wilds = land('Evolving Wilds', [], '{T}, Sacrifice Evolving Wilds: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.');
+  const fore = land('Foreboding Landscape', ['C'], '{T}: Add {C}.\n{1}, {T}, Sacrifice Foreboding Landscape: Search your library for a basic Swamp, Forest, or Island card, put it onto the battlefield tapped, then shuffle.');
+  assert.deepEqual(fetchColors(delta, ids), ['U', 'B']);
+  assert.deepEqual(fetchColors(wilds, ids), ['U', 'B', 'G']);
+  assert.deepEqual(fetchColors(fore, ids), ['U', 'B', 'G']);
+  assert.deepEqual(fetchColors(card({ name: 'Cultivate', type_line: 'Sorcery', oracle_text: 'Search your library for up to two basic land cards' }), ids), [], 'solo le terre');
+  assert.deepEqual(fetchColors(land('Maze\'s End', ['C'], 'Search your library for a Gate card'), ids), []);
+  assert.deepEqual(sourceColors(land('Watery Grave', ['U', 'B']), ids), { colors: ['U', 'B'], fetched: [] });
+  assert.deepEqual(sourceColors(delta, ids).fetched, ['U', 'B']);
+
+  // Stats: le fetch contano come fonti
+  const cmd = card({ name: 'Teval', type_line: 'Legendary Creature', mana_cost: '{1}{B}{G}{U}', color_identity: ['B', 'G', 'U'] });
+  const basic = (name, qty, c) => ({ ...land(name, [c], '', `Basic Land — ${name}`), qty });
+  const spells = [
+    card({ name: 'G1', mana_cost: '{G}{G}', qty: 10 }), card({ name: 'B1', mana_cost: '{B}', qty: 5 }), card({ name: 'U1', mana_cost: '{U}', qty: 1 }),
+  ];
+  const deck = { commanders: [cmd], cards: [...spells, delta, land('Watery Grave', ['U', 'B']), basic('Island', 4, 'U'), basic('Swamp', 4, 'B'), basic('Forest', 4, 'G')], maybe: [] };
+  const mb = manaBase(deck);
+  const u = mb.find((m) => m.color === 'U');
+  assert.equal(u.landSources, 6); // Island 4 + Delta + Watery Grave
+  assert.equal(u.landFetch, 1);
+
+  // divisione delle 12 terre base: il verde (20 + 1 simboli) prende quasi tutto, nessun minimo per colore
+  const M = splitBasics(deck);
+  assert.equal(M.ids.join(''), 'UBG');
+  assert.deepEqual(M.old, { U: 4, B: 4, G: 4 });
+  assert.equal(M.now.U + M.now.B + M.now.G, 12);
+  assert.equal(M.now.U, 0);
+  assert.ok(M.now.G > M.now.B);
+  assert.deepEqual(M.nonBasic, { U: 2, B: 2, G: 0 });
+  assert.deepEqual(M.fetch, { U: 1, B: 1, G: 0 });
+  // senza la carta della base di un colore, quel colore non ne riceve
+  assert.equal(splitBasics(deck, (k) => k !== 'G').now.G, 0);
+
+  // colorBasics: stesse quantità totali, carte e piano aggiornati, motivo 'basic'
+  const plan = { add: deck.cards.map((c) => ({ card: c, qty: c.qty, why: /Basic/.test(c.type_line) ? 'basic' : 'pop' })) };
+  const r = colorBasics(deck, plan, []);
+  const n = (list, name) => list.filter((c) => (c.card || c).name === name).reduce((s, c) => s + c.qty, 0);
+  assert.equal(n(r.deck.cards, 'Forest'), M.now.G);
+  assert.equal(n(r.deck.cards, 'Island'), 0);
+  assert.equal(n(r.plan.add, 'Forest'), M.now.G);
+  assert.equal(r.deck.cards.reduce((s, c) => s + c.qty, 0), deck.cards.reduce((s, c) => s + c.qty, 0));
+  assert.ok(r.plan.add.filter((a) => a.card.name === 'Forest').every((a) => a.why === 'basic'));
+});

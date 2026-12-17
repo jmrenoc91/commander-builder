@@ -271,30 +271,94 @@ export function stats(deck) {
   };
 }
 
+// Terre base di ogni colore.
+export const BASIC_OF = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
+
+// Colori che una terra cerca nel grimorio (fetch land, v56): Polluted Delta → U, B; Evolving Wilds, Fabled Passage
+// ("basic land card") → tutti i colori dell'identità. Non conta come ramp: serve solo per le fonti di colore.
+export function fetchColors(card, ids) {
+  if (!isLand(card)) return [];
+  const m = (card.oracle_text || '').match(/search your library for ([^.]*)/i);
+  if (!m) return [];
+  const got = ids.filter((k) => new RegExp(`\\b${BASIC_OF[k]}\\b`).test(m[1]));
+  return got.length ? got : /\bland card/i.test(m[1]) ? [...ids] : [];
+}
+
+// Colori dell'identità che una carta dà: mana prodotto + (per le terre) colori cercati.
+// fetched = colori che arrivano solo cercando (per l'etichetta "N fetch").
+export function sourceColors(card, ids) {
+  const made = (card.produced_mana || []).filter((k) => ids.includes(k));
+  const fetched = fetchColors(card, ids).filter((k) => !made.includes(k));
+  return { colors: [...made, ...fetched], fetched };
+}
+
 // Base di mana: per ogni colore dell'identità, quota di simboli nei costi contro terre che lo producono.
+// Dalla v56 le fetch land contano come fonti dei colori che cercano (landFetch = quante sono fetch).
 // short = le terre coprono il colore molto meno di quanto lo chiedono i costi.
 export function manaBase(deck) {
   const ids = deckIdentity(deck);
   const s = stats(deck);
   const totalPips = ids.reduce((n, c) => n + s.colorPips[c], 0);
-  const lands = deck.cards.filter(isLand);
-  const others = deck.cards.filter((c) => !isLand(c));
-  const count = (list, color) => list.reduce((n, c) => n + ((c.produced_mana || []).includes(color) ? c.qty : 0), 0);
-  const known = lands.every((c) => Array.isArray(c.produced_mana));
+  const known = deck.cards.filter(isLand).every((c) => Array.isArray(c.produced_mana));
+  const src = Object.fromEntries(ids.map((k) => [k, { land: 0, fetch: 0, other: 0 }]));
+  deck.cards.forEach((c) => {
+    const { colors, fetched } = sourceColors(c, ids);
+    colors.forEach((k) => {
+      if (!isLand(c)) src[k].other += c.qty;
+      else { src[k].land += c.qty; if (fetched.includes(k)) src[k].fetch += c.qty; }
+    });
+  });
   return ids.map((color) => {
     const pipShare = totalPips ? s.colorPips[color] / totalPips : 0;
-    const landSources = count(lands, color);
-    const landShare = s.lands ? landSources / s.lands : 0;
+    const landShare = s.lands ? src[color].land / s.lands : 0;
     return {
       color,
       pips: s.colorPips[color],
       pipShare,
-      landSources,
+      landSources: src[color].land,
+      landFetch: src[color].fetch,
       landShare,
-      otherSources: count(others, color),
+      otherSources: src[color].other,
       short: known && s.lands >= 20 && pipShare >= 0.15 && landShare < pipShare * 0.6,
     };
   });
+}
+
+// Terre base divise sui colori (v56, Nuovo mazzo su misura, bozzetto in bozzetti/base-mana/).
+// Il numero di terre base resta quello del mazzo; si contano i simboli nei costi (comandante compreso) e le fonti
+// delle terre non base (fetch comprese); ogni base va al colore con meno fonti rispetto ai simboli
+// (simboli / (fonti + 1) più alto). Nessun minimo per colore (scelta di Rabbit). avail(colore) = c'è la carta della base.
+// → { ids, pips, share, nonBasic, fetch, old, now, lands }  (old/now = terre base per colore prima e dopo)
+export function splitBasics(deck, avail = () => true) {
+  const ids = ['W', 'U', 'B', 'R', 'G'].filter((k) => deck.commanders.some((c) => (c.color_identity || []).includes(k)));
+  const zero = () => Object.fromEntries(ids.map((k) => [k, 0]));
+  const P = zero();
+  [...deck.commanders.map((c) => ({ ...c, qty: 1 })), ...deck.cards].filter((c) => !isLand(c)).forEach((c) => {
+    const x = pips(c.mana_cost);
+    ids.forEach((k) => { P[k] += x[k] * (c.qty || 1); });
+  });
+  const S = zero();
+  const F = zero();
+  const old = zero();
+  let n = 0;
+  deck.cards.filter(isLand).forEach((c) => {
+    const k = ids.find((x) => c.name === BASIC_OF[x]);
+    if (k) { old[k] += c.qty; n += c.qty; return; }
+    const { colors, fetched } = sourceColors(c, ids);
+    colors.forEach((x) => { S[x] += c.qty; if (fetched.includes(x)) F[x] += c.qty; });
+  });
+  const now = zero();
+  const ok = ids.filter((k) => P[k] > 0 && avail(k));
+  if (!ok.length) return null;
+  for (; n > 0; n--) {
+    const k = ok.reduce((a, b) => (P[b] / (S[b] + now[b] + 1) > P[a] / (S[a] + now[a] + 1) ? b : a));
+    now[k]++;
+  }
+  const tot = ids.reduce((t, k) => t + P[k], 0);
+  return {
+    ids, pips: P, share: Object.fromEntries(ids.map((k) => [k, tot ? P[k] / tot : 0])), nonBasic: S, fetch: F, old, now,
+    lands: deck.cards.filter(isLand).reduce((t, c) => t + c.qty, 0),
+  };
 }
 
 // Mano di prova: mazzo mescolato (comandanti esclusi), una voce per copia.

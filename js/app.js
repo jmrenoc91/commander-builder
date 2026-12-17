@@ -7,7 +7,7 @@ import {
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
   filterPrints, artGroups, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
   tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo,
-  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport,
+  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport, BASIC_OF,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front } from './bracket.js';
@@ -837,7 +837,12 @@ function twWhy(c) {
   const a = tw.build.plan.add.find((x) => x.card.name === c.name) || {};
   const syn = m.synergy != null && m.synergy >= CONFIG.FILL_SYNERGY_MIN ? `sinergia +${m.synergy}` : '';
   const inAvg = (tw.datas.get(twDataKey())?.avg || []).some((x) => x.name === c.name);
-  if (a.why === 'basic') return 'Terra base · come il mazzo medio';
+  if (a.why === 'basic') {
+    // v56: terre base divise sui colori
+    const M = tw.build.mana;
+    const k = M?.ids.find((x) => BASIC_OF[x] === c.name);
+    return k ? `Terra base · ${COLOR_NAMES[k].toLowerCase()} ${Math.round(M.share[k] * 100)}% dei costi` : 'Terra base · come il mazzo medio';
+  }
   if (a.why === 'land') return `Terra${syn ? ` · ${syn}` : inAvg ? ' · nel mazzo medio' : ''}`;
   if (a.why === 'syn') return `Alta ${syn}`;
   if (a.why === 'pop') return inAvg ? 'Nel mazzo medio' : 'Tra le più giocate';
@@ -946,6 +951,7 @@ function twStep5() {
     <div class="rtx"><b>${ok ? `Rispetta il bracket ${tw.n}` : `Per l'app è bracket ${r.appLabel}`}</b><span>${esc(facts.join(', '))}.</span>
     <span class="ck">${B.src ? ICON.check : ''}${check}</span></div></div></div>
   ${B.budget ? twBudgetRes(B) : ''}
+  ${B.mana ? twManaHtml(B.mana) : ''}
   ${B.plan.left ? `<p class="note">Restano ${B.plan.left} posti liberi: tra le carte EDHREC non ce ne sono altre adatte al bracket e agli obiettivi.</p>` : ''}
   ${groups.map((g, gi) => {
     const sum = sectionSummary(g.list);
@@ -978,6 +984,28 @@ function twBudgetRes(B) {
   ].filter(Boolean).join(' ');
   return `<div class="spanel bgres"><div class="bgtop"><span><b>${eur0(R.total)}</b>${lim ? ` su ${eur0(lim)} di budget` : ` · al massimo ${tw.budget.per} € a carta`}</span><small>le 99 carte</small></div>
     ${lim ? `<div class="bgbar ${R.over ? 'over' : ''}"><i style="width:${Math.min(100, (R.total / lim) * 100)}%"></i></div>` : ''}<p>${esc(txt)}</p></div>`;
+}
+// Riquadro "Base di mana" dell'anteprima (v56, bozzetto in bozzetti/base-mana/): per colore terre base (con la
+// differenza dal mazzo medio), quota dei simboli nei costi e fonti tra le terre (fetch comprese).
+function twManaHtml(M) {
+  const pct = (x) => Math.round(x * 100);
+  const lead = [...M.ids].sort((a, b) => M.pips[b] - M.pips[a])[0];
+  const moved = M.ids.some((k) => M.now[k] !== M.old[k]);
+  const hasAvg = (tw.datas.get(twDataKey())?.avg || []).length > 0;
+  const was = M.ids.filter((k) => M.old[k]).map((k) => `${M.old[k]} ${BASIC_OF[k]}`).join(', ');
+  const txt = !moved ? 'Le terre base vanno già bene per i colori delle carte scelte.'
+    : `Terre base divise secondo i simboli nei costi delle carte scelte (comandante compreso), contando quello che danno già le altre terre: ${COLOR_NAMES[lead].toLowerCase()} è il colore più chiesto (${pct(M.share[lead])}% dei simboli).${hasAvg && was ? ` Il mazzo medio avrebbe ${was}.` : ''}`;
+  return `<div class="spanel bmp"><div class="sp-h"><span class="st">Base di mana</span><span class="r">${M.lands} terre</span></div>
+    ${M.ids.map((k) => {
+      const d = M.now[k] - M.old[k];
+      const src = M.nonBasic[k] + M.now[k];
+      return `<div class="mcol" style="--mc:${COLOR_HEX[k]}">
+      <div class="mc-h"><span class="halo">${sym(`{${k}}`)}</span><b>${COLOR_NAMES[k]}</b><span class="bmb">${M.now[k]} ${BASIC_OF[k]}${d ? `<i>${d > 0 ? '+' : '−'}${Math.abs(d)}</i>` : ''}</span></div>
+      <div class="mbar"><span>Nei costi</span><span class="t"><span class="f" style="width:${pct(M.share[k])}%"></span></span><span class="v"><b>${pct(M.share[k])}%</b> · ${M.pips[k]} simb.</span></div>
+      <div class="mbar"><span>Terre</span><span class="t"><span class="f light" style="width:${M.lands ? pct(src / M.lands) : 0}%"></span></span><span class="v"><b>${src}</b> fonti${M.fetch[k] ? `<small>${M.fetch[k]} fetch</small>` : ''}</span></div>
+    </div>`;
+    }).join('')}
+    <p class="snote">${esc(txt)}</p></div>`;
 }
 // Le carte rimaste fuori per il budget, dalle più giocate: tocco → scheda con swipe.
 function twDearHtml(B, who) {
@@ -3653,10 +3681,10 @@ function statsColorsHtml(deck) {
     ${mb.map((m) => `<div class="mcol" style="--mc:${COLOR_HEX[m.color]}">
       <div class="mc-h"><span class="halo">${sym(`{${m.color}}`)}</span><b>${COLOR_NAMES[m.color]}</b>${m.short ? `<span class="warn">Poche terre</span>` : `<span class="ok">${ICON.check}Coperto</span>`}</div>
       <div class="mbar"><span>Nei costi</span><span class="t"><span class="f" style="width:${pct(m.pipShare)}%"></span></span><span class="v"><b>${pct(m.pipShare)}%</b> · ${m.pips} simb.</span></div>
-      <div class="mbar"><span>Terre</span><span class="t"><span class="f light" style="width:${pct(m.landShare)}%"></span></span><span class="v"><b>${pct(m.landShare)}%</b> · ${m.landSources} terre</span></div>
+      <div class="mbar"><span>Terre</span><span class="t"><span class="f light" style="width:${pct(m.landShare)}%"></span></span><span class="v"><b>${pct(m.landShare)}%</b> · ${m.landSources} terre${m.landFetch ? `<small>${m.landFetch} fetch</small>` : ''}</span></div>
       <div class="mbar"><span>Altre fonti</span><span></span><span class="v"><b>${m.otherSources}</b> carte</span></div>
     </div>`).join('')}
-    <p class="snote">Le terre che cercano altre terre (es. Evolving Wilds) non contano come fonti.</p>
+    <p class="snote">Le terre che cercano altre terre (fetch, es. Polluted Delta) contano per i colori che possono prendere.</p>
   </div>`;
 }
 
