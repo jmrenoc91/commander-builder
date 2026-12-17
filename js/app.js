@@ -738,7 +738,9 @@ async function twBuild() {
   if (tw.step === 5) renderTailor();
 }
 // Nome nelle righe con la sigla GC dorata se la carta è un Game Changer (v51: anteprime del su misura e Controlli).
-const gcName = (c, html) => (gameChanger(c) ? `<span class="nt">${html}</span><span class="gcb">GC</span>` : html);
+// v53: anche la sigla rossa "Bandita" per le carte bandite in Commander.
+const cardBadges = (c) => `${c.legal === 'banned' ? '<span class="banb">Bandita</span>' : ''}${gameChanger(c) ? '<span class="gcb">GC</span>' : ''}`;
+const gcName = (c, html) => { const b = cardBadges(c); return b ? `<span class="nt">${html}</span>${b}` : html; };
 // Perché la carta è nel mazzo creato (v51, bozzetto in bozzetti/perche/): motivo di planFill + sinergia EDHREC.
 function twWhy(c) {
   const m = lookup(tw.build.idx, c.name) || {};
@@ -1210,7 +1212,7 @@ function csStep4() {
   <div class="igrid">${l.map((a, i) => {
     const m = lookup(B.idx, a.card.name);
     return `<div class="icard"><button class="iimg" data-cl="a${gi}" data-i="${i}"><img src="${esc(a.card.img)}" alt="" loading="lazy">${a.qty > 1 ? `<span class="avq">×${a.qty}</span>` : ''}</button>
-    <div class="iinfo"><span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${m?.synergy ? `<span class="${m.synergy > 0 ? 'pos' : 'neg'}">${m.synergy > 0 ? '+' : '−'}${Math.abs(m.synergy)}</span>` : ''}</span>${gameChanger(a.card) ? '<span class="gcb">GC</span>' : ''}</div></div>`;
+    <div class="iinfo"><span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${m?.synergy ? `<span class="${m.synergy > 0 ? 'pos' : 'neg'}">${m.synergy > 0 ? '+' : '−'}${Math.abs(m.synergy)}</span>` : ''}</span>${cardBadges(a.card)}</div></div>`;
   }).join('')}</div>`).join('')}` : ''}
 
   <div class="spanel" style="margin-top:16px"><h4>Funzioni dopo</h4><div class="fdiff">${FILL_KEYS.map(fd).join('')}</div></div>
@@ -1906,7 +1908,7 @@ function renderList(el, deck) {
     ? `<button class="gcard ${kind === 'maybe' ? 'dim' : ''}" ${attrs(c, kind, i)}>
         <span class="gimg"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(displayName(c))}">
           ${kind === 'card' && c.qty > 1 ? `<span class="gqty">${c.qty}</span>` : ''}</span>
-        <span class="gpr">${price(c)}${gameChanger(c) ? '<span class="gcb">GC</span>' : ''}</span>
+        <span class="gpr">${price(c)}${cardBadges(c)}</span>
       </button>`
     : `<div class="rwrap">${actsHtml(c, kind)}<button class="crow ${kind === 'maybe' ? 'dim' : ''}" ${attrs(c, kind, i)}>
         ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}
@@ -2641,7 +2643,7 @@ function renderSearch(el, deck) {
     return `<div class="icard">
       <button class="iimg" data-i="${i}"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(c.name)}">
         ${deck?.maybe.some((x) => x.name === c.name) ? `<span class="imb" title="In Forse">${ICON.bookmark}</span>` : ''}</button>
-      <div class="iinfo"><span class="s-price">${euro(c.eur)}${gameChanger(c) ? '<span class="gcb">GC</span>' : ''}</span>${right}</div>
+      <div class="iinfo"><span class="s-price">${euro(c.eur)}${cardBadges(c)}</span>${right}</div>
     </div>`;
   };
   const recentHtml = () => {
@@ -3589,7 +3591,7 @@ function renderIdeas(el, deck) {
       <button class="iimg" data-n="${esc(c.name)}"><img loading="lazy" src="${esc(c.img || c.img_small)}" alt="${esc(c.name)}">${extra}
         ${maybeHas(c.name) ? `<span class="imb" title="In Forse">${ICON.bookmark}</span>` : ''}</button>
       <div class="iinfo">
-        <span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${syn ? `<span class="${syn > 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : '−'}${Math.abs(syn)}</span>` : ''}${gameChanger(c) ? '<span class="gcb">GC</span>' : ''}</span>
+        <span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${syn ? `<span class="${syn > 0 ? 'pos' : 'neg'}">${syn > 0 ? '+' : '−'}${Math.abs(syn)}</span>` : ''}${cardBadges(c)}</span>
         ${has ? `<span class="addb done">${ICON.check}</span>` : `<button class="addb" data-add="${esc(c.name)}" aria-label="Aggiungi">${ICON.plus}</button>`}
       </div>
     </div>`;
@@ -4149,7 +4151,7 @@ function checkRow(c, kind, sub = null) {
     <i class="edge" style="background:${edgeColor(c)}"></i>
     <span class="mid">
       <span class="nm">${kind === 'card' && c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}</span>
-      <span class="sub">${esc(sub || (c.legal !== 'legal' ? `${{ banned: 'Bandita', not_legal: 'Non legale', restricted: 'Ristretta' }[c.legal] || c.legal} · ${subtypeOf(c)}` : subtypeOf(c)))}</span>
+      <span class="sub">${esc(sub || (c.legal !== 'legal' && c.legal !== 'banned' ? `${{ banned: 'Bandita', not_legal: 'Non legale', restricted: 'Ristretta' }[c.legal] || c.legal} · ${subtypeOf(c)}` : subtypeOf(c)))}</span>
     </span>
     <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span><span class="pr">${c.foil ? '<span class="foil">F</span>' : ''}${euro(cardPrice(c) || null)}</span></span>
   </button></div>`;
