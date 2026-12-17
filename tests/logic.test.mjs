@@ -323,7 +323,7 @@ test('coda Scryfall: le richieste partono senza aspettarsi e quelle in primo pia
 });
 
 // ---------- EDHREC ----------
-import { parsePage, parseAverageDeck, pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff, FILL_KEYS, averageTargets, planFill } from '../js/edhrec.js';
+import { parsePage, parseAverageDeck, pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff, FILL_KEYS, averageTargets, planFill, pageTargets, mergeTargets } from '../js/edhrec.js';
 
 const edhPage = {
   creature: 28.4, land: 36.2, instant: 10, sorcery: 8, artifact: 10, enchantment: 6, planeswalker: 0.4,
@@ -1056,6 +1056,20 @@ test('su misura: le regole del bracket tolgono le carte non ammesse', () => {
   assert.ok(b4.ok.some((c) => c.name === 'Mana Vault') && b4.ok.some((c) => c.name === 'Temporal Manipulation'));
   assert.ok(!b4.ok.some((c) => c.name === 'Armageddon'));
   assert.equal(bracketPool(pool, 5, (c) => inc[c.name]).blocked.length, 0);
+});
+
+test('obiettivi: stima dalla pagina quando il mazzo medio non ha tutor (v50)', () => {
+  const tutor = (name) => card({ name, type_line: 'Sorcery', oracle_text: 'Search your library for a card, put that card into your graveyard, then shuffle.' });
+  const pool = [tutor('Entomb'), tutor('Buried Alive'), tutor('Gifts'), tutor('Entomb'), card({ name: 'Bear', type_line: 'Creature — Bear' })];
+  const idx = new Map([['Entomb', { name: 'Entomb', inclusion: 60 }], ['Buried Alive', { name: 'Buried Alive', inclusion: 30 }], ['Gifts', { name: 'Gifts', inclusion: 20 }], ['Bear', { name: 'Bear', inclusion: 90 }]]);
+  const est = pageTargets(pool, idx, functionsOf);
+  assert.equal(Math.round(est.tutor * 10) / 10, 1.1); // Entomb contata una volta
+  const avgT = Object.fromEntries(FILL_KEYS.map((k) => [k, 0]));
+  avgT.land = 37; avgT.draw = 8;
+  const t = mergeTargets(avgT, { ...est, draw: 3.4, land: 20 });
+  assert.equal(t.tutor, 1);
+  assert.equal(t.draw, 8); // vale il più alto
+  assert.equal(t.land, 37);
 });
 
 test('su misura: una carta arrivata due volte occupa un posto solo tra i Game Changer (v49)', () => {

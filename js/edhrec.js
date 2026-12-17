@@ -180,6 +180,26 @@ export function averageTargets(avg, cardOf, catsOf) {
   return fillCounts(avg.map((a) => { const c = cardOf(a.name); return c && { ...c, qty: a.qty }; }).filter(Boolean), catsOf);
 }
 
+// Quante carte per voce gioca in media un mazzo, stimato dalla pagina EDHREC: somma delle percentuali delle carte
+// candidate (ogni carta una volta). Serve per le funzioni fatte di tante carte poco giocate una per una (tutor, counter):
+// il mazzo medio prende solo le carte più comuni e lì ne ha spesso 0 (v50: Teval Reanimator, 0 tutor e Entomb fuori).
+export function pageTargets(pool, idx, catsOf) {
+  const out = Object.fromEntries(FILL_KEYS.map((k) => [k, 0]));
+  const seen = new Set();
+  pool.forEach((c) => {
+    if (seen.has(c.name)) return;
+    seen.add(c.name);
+    const p = (lookup(idx, c.name)?.inclusion ?? 0) / 100;
+    fillCats(c, catsOf).forEach((k) => { if (k in out) out[k] += p; });
+  });
+  return out;
+}
+
+// Obiettivi proposti: per ogni voce il più alto tra mazzo medio e stima dalla pagina (arrotondata).
+export function mergeTargets(avgT, est) {
+  return Object.fromEntries(FILL_KEYS.map((k) => [k, Math.max(avgT[k] ?? 0, Math.round(est[k] ?? 0))]));
+}
+
 // Piano per completare il mazzo con gli obiettivi scelti. Non modifica il mazzo.
 //  targets: { land: 36, rocks: 7, ... } (totali nel mazzo, comprese le carte che ci sono già)
 //  pool: carte Scryfall candidate (pagina EDHREC + mazzo medio), idx: pageIndex della pagina

@@ -13,7 +13,7 @@ import { parseList, exportList } from './deckio.js';
 import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front } from './bracket.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
-  FILL_KEYS, fillCounts, averageTargets, TITLES, parsePage, parseAverageDeck,
+  FILL_KEYS, fillCounts, averageTargets, pageTargets, mergeTargets, TITLES, parsePage, parseAverageDeck,
 } from './edhrec.js';
 import {
   BRACKET_SUBS, PERIODS, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, defaultTargets, tailoredName, buildTailored,
@@ -677,7 +677,8 @@ async function tailorData({ slug, n, theme, fallback, ci }) {
   d.pool = (await edhFetchCards([...names, ...d.avg.map((a) => a.name), ...(d.avg.length ? [] : basics)]))
     .filter((c) => !seen.has(c.name) && seen.add(c.name));
   if (!d.avg.length) d.avg = basics.map((name) => ({ name, qty: 0 }));
-  d.avgTargets = d.avg.some((a) => a.qty) ? averageTargets(d.avg, (x) => edhCards.get(x), catsOf) : null;
+  // obiettivi = il più alto tra mazzo medio e stima dalla pagina (v50: il mazzo medio ha spesso 0 tutor)
+  d.avgTargets = d.avg.some((a) => a.qty) ? mergeTargets(averageTargets(d.avg, (x) => edhCards.get(x), catsOf), pageTargets(d.pool, d.idx, catsOf)) : null;
   return d;
 }
 function twStep4() {
