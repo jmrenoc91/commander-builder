@@ -767,7 +767,7 @@ function twStep4() {
     const hint = avg
       ? `Si parte dalla media dei mazzi ${esc(who)} ${d.inBracket ? `di bracket ${tw.n}` : 'di tutti i bracket'}. Puoi cambiarle: il resto lo riempio con le carte più in sinergia, poi con le più giocate.`
       : 'EDHREC non ha un mazzo medio per questa scelta: si parte dalle fasce consigliate. Il resto lo riempio con le carte più in sinergia, poi con le più giocate.';
-    body = `${twBudgetHtml(d)}${tw.n >= 4 ? twCloseHtml(d) + twFastHtml(d) : ''}<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
+    body = `${twBudgetHtml(d)}${tw.n >= 4 ? twCloseHtml(d) : ''}${tw.n === 4 ? twFastHtml(d) : ''}<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
       ${FILL_KEYS.map((k) => {
         const tg = d.targets[k];
         const ref = avg ? avg[k] : tg;
@@ -873,7 +873,8 @@ function twCloseHtml(d) {
   return `<div class="spanel ccp"><h4>Combo per chiudere</h4>
     <p class="hint">Nel bracket ${tw.n} le combo sono ammesse. Posso mettere nel mazzo i pezzi di una combo che vince la partita, tra le più giocate nei mazzi ${esc(who)}.</p>${body}</div>`;
 }
-// ----- mana veloce (v60, bracket 4–5, bozzetto in bozzetti/mana-veloce/) -----
+// ----- mana veloce (v60, solo bracket 4, l'unico che lo limita; bozzetto in bozzetti/mana-veloce/) -----
+// Nel bracket 5 niente riquadro (scelta di Rabbit): non c'è limite e i mazzi cEDH ne giocano già 9 o più.
 // Di partenza il mazzo ha il mana veloce che entra con le carte più giocate (d.est, la stima del Budget); con − / + si
 // sceglie quanto metterne (tw.fast, chiave = bracket + comandante + stile; senza voce = come di partenza). Le carte
 // scelte entrano bloccate e fanno posto ai Game Changer meno giocati; le altre di mana veloce restano fuori.
@@ -906,12 +907,11 @@ function twFastSub(c) {
 function twFastHtml(d) {
   const who = `${twShort()}${tw.theme.slug ? ` ${tw.theme.name}` : ''}`;
   const L = BRACKET_LIMITS[tw.n];
-  const rule = L.gc === Infinity ? `Nel bracket ${tw.n} i Game Changer non hanno limite: scegli quanto mana veloce mettere, fino a ${fastMax(tw.n)}.`
-    : `Nel bracket ${tw.n} puoi avere ${L.gc} Game Changer, di cui al massimo ${L.fast} di mana veloce.`;
+  const rule = `Nel bracket ${tw.n} puoi avere ${L.gc} Game Changer, di cui al massimo ${L.fast} di mana veloce.`;
   const f = twFastInfo(d);
   if (!f) return `<div class="spanel fmp"><h4>Mana veloce</h4><p class="hint">${rule} Calcolo quanto ne ha il mazzo con le carte più giocate…</p></div>`;
   if (!f.list.length) return `<div class="spanel fmp"><h4>Mana veloce</h4><p class="hint">${rule} Nei mazzi ${esc(who)} su EDHREC nessuno gioca carte di mana veloce.</p></div>`;
-  const full = L.gc !== Infinity && f.gcHave.length + f.cmdGc >= L.gc;
+  const full = f.gcHave.length + f.cmdGc >= L.gc;
   const names = (a) => a.map((c) => `<b>${esc(frontFace(c.name))}</b>`).join(', ');
   const baseCards = f.list.filter((c) => f.base.has(c.name));
   const now = !baseCards.length
@@ -932,13 +932,13 @@ function twFastHtml(d) {
       ${f.room.length ? `<div class="fmh">Fanno posto</div>${f.room.map((c) => row(c, `${GC_CATS[gameChanger(c)] || 'Game Changer'} · ${pct(c)}`, 'out')).join('')}` : ''}</div>`;
   }
   const gcTot = f.gcHave.length - f.room.length + f.pick.length + f.cmdGc;
-  const bar = L.gc === Infinity ? '' : `<div class="gcount">${Array.from({ length: L.gc }, (_, i) => `<i class="${i < f.pick.length ? 'f' : i < gcTot ? '' : 'e'}"></i>`).join('')}</div>`;
-  const tot = L.gc === Infinity ? `Game Changer: ${gcTot}` : `Game Changer: ${gcTot} su ${L.gc}`;
+  const bar = `<div class="gcount">${Array.from({ length: L.gc }, (_, i) => `<i class="${i < f.pick.length ? 'f' : i < gcTot ? '' : 'e'}"></i>`).join('')}</div>`;
+  const tot = `Game Changer: ${gcTot} su ${L.gc}`;
   return `<div class="spanel fmp"><h4>Mana veloce</h4><p class="hint">${rule} ${now}</p>
     <div class="goal"><span class="gl">Mana veloce<small>media dei mazzi: ${f.avgN} · di partenza: ${f.auto}</small></span>
       <span class="stp ${chg ? 'chg' : ''}"><button data-fast="-1" aria-label="Meno">−</button><b>${f.want}</b><button data-fast="1" aria-label="Più">+</button></span>
       <span class="gbar"><span class="tg" style="left:${(f.want / max) * 100}%"></span>${f.avgN !== f.want ? `<span class="mav" style="left:${(Math.min(f.avgN, max) / max) * 100}%"></span>` : ''}</span></div>
-    ${body}${bar}<p class="hint small">${tot}${f.pick.length && L.gc !== Infinity ? `, ${f.pick.length} di mana veloce (in oro)` : ''}. Entrano i più giocati nei mazzi ${esc(who)}; restano nel mazzo anche rifacendolo. Il mana veloce fa arrivare prima il comandante e le combo: lo vedi nella Velocità stimata dell'anteprima.</p></div>`;
+    ${body}${bar}<p class="hint small">${tot}${f.pick.length ? `, ${f.pick.length} di mana veloce (in oro)` : ''}. Entrano i più giocati nei mazzi ${esc(who)}; restano nel mazzo anche rifacendolo. Il mana veloce fa arrivare prima il comandante e le combo: lo vedi nella Velocità stimata dell'anteprima.</p></div>`;
 }
 // Riquadro dell'anteprima: carte intere dei pezzi e cosa fa.
 function twCloseRes(c) {
@@ -1015,7 +1015,7 @@ async function twBuild() {
   const pn = new Set(pieces.map((p) => p.name));
   // v60: mana veloce scelto negli Obiettivi: entra bloccato, il resto del mana veloce resta fuori
   let fast = null;
-  if (tw.n >= 4 && tw.fast.has(twDataKey())) {
+  if (tw.n === 4 && tw.fast.has(twDataKey())) {
     await twEstimate(d);
     if (!tw || tw.building !== key) return;
     const f = twFastInfo(d);

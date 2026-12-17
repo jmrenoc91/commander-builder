@@ -234,8 +234,8 @@ export function closingCombos(combos, { commanders, cardOf, inc, n, max = CONFIG
   }).filter((c) => c && c.inc >= minPct).sort((a, b) => b.inc - a.inc || b.count - a.count).slice(0, max);
 }
 
-// ---------- Mana veloce (v60, Nuovo mazzo su misura, bracket 4–5) ----------
-// Massimo che si può scegliere: il limite del bracket, mai più di 3 (anche nel 5, scelta di Rabbit).
+// ---------- Mana veloce (v60, Nuovo mazzo su misura, solo bracket 4) ----------
+// Massimo che si può scegliere: il limite del bracket (3 nel 4, 0 fino al 3), mai più di 3.
 export const fastMax = (n) => Math.min(BRACKET_LIMITS[n].fast, 3);
 // Mana veloce tra le candidate (non bandito, una carta per nome), dal più giocato. inc(carta) = percentuale EDHREC.
 export function fastList(pool, inc) {
