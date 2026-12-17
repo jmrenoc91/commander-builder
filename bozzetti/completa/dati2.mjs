@@ -25,6 +25,7 @@ const tp = THEME ? `/${THEME}` : '';
 const page = parsePage(await E(`commanders/${SLUG}/${SUB}${tp}`));
 const avg = parseAverageDeck(await E(`average-decks/${SLUG}/${SUB}${tp}`));
 const idx = pageIndex(page);
+const allIdx = pageIndex(parsePage(await E(`commanders/${SLUG}`))); // tutti i mazzi del comandante, per le carte che lo stile non ha
 const names = [...idx.values()].sort((a, b) => (b.inclusion ?? 0) - (a.inclusion ?? 0)).slice(0, 300).map((c) => c.name);
 const all = [...new Set([...names, ...avg.map((a) => a.name)])];
 const pool = [];
@@ -86,7 +87,10 @@ for (let r = 0; r < 8; r++) {
   console.log('giro', r, 'scarto', worst.card.name);
 }
 const sm = (c) => ({ name: c.name, art: c.art, img: c.img, mana_cost: c.mana_cost, type_line: c.type_line, color_identity: c.color_identity, inc: lookup(idx, c.name)?.inclusion ?? null, syn: lookup(idx, c.name)?.synergy ?? null, eur: c.eur });
+const swapOut = new Set(plan.swaps.map((s) => s.out.name));
+const noEdh = kept.filter((c) => !/Basic Land/.test(c.type_line) && !lookup(allIdx, c.name) && !swapOut.has(c.name));
 const res = {
+  noEdh: noEdh.map(sm),
   bracket: BR, theme: THEME, room: ROOM, decks: page.numDecks || null, brDecks: brPage.numDecks || null,
   themes: themes.map((t) => ({ name: t.name, slug: t.slug, count: t.count })),
   before: { app: before.app, two: before.two.map((c) => c.cards), gc: before.gc.map((x) => x.card.name) },
@@ -95,7 +99,7 @@ const res = {
   out: out.map((o) => ({ ...sm(o.card), reason: o.reason, combos: o.combos })),
   remove: plan.remove.map((r) => ({ ...sm(r.card), keys: r.keys })),
   add: plan.add.map((a) => ({ ...sm(a.card), qty: a.qty, why: a.why })),
-  swaps: plan.swaps.map((s) => ({ key: s.key, out: s.out.name, in: s.in.name, outArt: s.out.art, inArt: s.in.art, outInc: lookup(idx, s.out.name)?.inclusion ?? null, inInc: lookup(idx, s.in.name)?.inclusion ?? null })),
+  swaps: plan.swaps.map((s) => ({ key: s.key, out: s.out.name, in: s.in.name, outArt: s.out.art, inArt: s.in.art, outInc: lookup(idx, s.out.name)?.inclusion ?? null, outAll: lookup(allIdx, s.out.name)?.inclusion ?? null, inInc: lookup(idx, s.in.name)?.inclusion ?? null })),
   blocked: blocked.sort((a, b) => inc(b.card) - inc(a.card)).slice(0, 12).map((b) => ({ ...sm(b.card), why: b.why, with: b.with })),
 };
 fs.writeFileSync(dir + 'dati2.json', JSON.stringify(res, null, 1));

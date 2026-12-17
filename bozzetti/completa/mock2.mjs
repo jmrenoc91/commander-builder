@@ -43,14 +43,7 @@ const step1 = () => `${top('Scegli il bracket', 1)}
   <div class="cf-body"><div class="spanel"><h4>In che bracket lo giochi?</h4>
   <p class="hint">Aggiungo le carte più giocate nei mazzi Etali di quel bracket e tolgo dal mazzo quelle che le sue regole non ammettono (vanno in Forse).</p>
   <div class="bk-list">${[1, 2, 3, 4, 5].map((i) => `<button class="bk-item ${i === n ? 'on' : ''}"><span class="n">${i}</span>
-    <b>${BR[i].name}${i === D.before.app ? '<span class="now">Il tuo mazzo oggi</span>' : ''}</b><span>${BR[i].it}</span><em>${BR[i].rules}</em></button>`).join('')}</div>
-  </div>
-  <div class="spanel"><h4>Nel bracket ${n}</h4>
-    <div class="blim">
-      <div class="bad"><i></i><span><b>${esc(front(out.name))}</b> esce: è in ${out.combos.length} combo da 2 carte</span></div>
-      <div>${ICON.check}<span>Game Changer: ${D.before.gc.length} su 3 (${D.before.gc.map(esc).join(', ')})</span></div>
-      <div>${ICON.check}<span>Niente distruzione di terre né turni extra</span></div>
-    </div></div>
+    <b>${BR[i].name}${i === D.before.app ? '<span class="now">Il tuo mazzo oggi</span>' : ''}</b><span>${BR[i].it}</span><em>${BR[i].rules}</em>${i === n ? `<span class="mine">Nel tuo mazzo: esce <b>${esc(front(out.name))}</b> (${out.combos.length} combo da 2 carte) · Game Changer ${D.before.gc.length} su 3</span>` : ''}</button>`).join('')}</div>
   </div>${bar('', 'Avanti')}`;
 
 // ---- passo 2: stile ----
@@ -122,8 +115,12 @@ const step4 = () => `${top('Anteprima', 4)}
 
   <div class="sec"><span class="st">Possibili scambi</span><span class="sn">${D.swaps.length}</span><span class="sx">solo suggerimenti</span></div>
   <div class="panel">${D.swaps.map((s) => `<div class="swp"><span class="k">${LABEL[s.key]}</span>
-    <span class="c"><img src="${esc(s.outArt)}" alt=""><span>${esc(front(s.out))}<small>${s.outInc == null ? 'non su EDHREC' : s.outInc + '% dei mazzi'}</small></span></span>${ICON.arrow}
-    <span class="c"><img src="${esc(s.inArt)}" alt=""><span>${esc(front(s.in))}<small>${s.inInc}% dei mazzi</small></span></span></div>`).join('')}</div>
+    <span class="c"><img src="${esc(s.outArt)}" alt=""><span>${esc(front(s.out))}<small>${s.outInc != null ? s.outInc + '% dei mazzi Ramp' : s.outAll != null ? s.outAll + '% di tutti i mazzi' : 'non su EDHREC'}</small></span></span>${ICON.arrow}
+    <span class="c"><img src="${esc(s.inArt)}" alt=""><span>${esc(front(s.in))}<small>${s.inInc}% dei mazzi Ramp</small></span></span></div>`).join('')}</div>
+
+  <div class="sec"><span class="st">Non sono su EDHREC</span><span class="sn">${D.noEdh.length}</span><span class="sx">solo suggerimenti</span></div>
+  <div class="panel">${D.noEdh.map((c) => crow(c, 'Nessun mazzo Etali la gioca', '')).join('')}</div>
+  <p class="note">Nessun mazzo Etali su EDHREC le gioca: valuta se toglierle. Non le tolgo io, restano nel mazzo.</p>
 
   <div class="sec"><span class="st">Non entrano per il bracket</span><span class="sn">${D.blocked.length}</span></div>
   <div class="blk">${D.blocked.map((b) => `<button class="bk1"><img src="${esc(b.img)}" alt=""><span>${b.inc}% · ${blkWhy(b)}</span></button>`).join('')}</div>
@@ -151,10 +148,10 @@ async function shot(name, html, scroll = 0) {
   await pg.screenshot({ path: `${dir}v2-${name}.png` });
 }
 await shot('1-bracket', step1());
-await shot('1b-bracket-giu', step1(), 700);
 await shot('2-stile', step2());
 await shot('3-obiettivi', step3());
 await shot('3b-obiettivi-giu', step3(), 600);
 await shot('4-anteprima', step4());
 await shot('4b-anteprima-giu', step4(), 900);
+await shot('4c-anteprima-fondo', step4(), 1700);
 await b.close();

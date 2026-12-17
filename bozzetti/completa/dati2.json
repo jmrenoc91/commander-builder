@@ -1,4 +1,58 @@
 {
+ "noEdh": [
+  {
+   "name": "Allosaurus Shepherd",
+   "art": "https://cards.scryfall.io/art_crop/front/7/a/7afa0ee5-a0b8-472e-9991-09402ddb5de3.jpg?1783921876",
+   "img": "https://cards.scryfall.io/normal/front/7/a/7afa0ee5-a0b8-472e-9991-09402ddb5de3.jpg?1783921876",
+   "mana_cost": "{G}",
+   "type_line": "Creature — Elf Shaman",
+   "color_identity": [
+    "G"
+   ],
+   "inc": null,
+   "syn": null,
+   "eur": "52.13"
+  },
+  {
+   "name": "Ghalta, Stampede Tyrant",
+   "art": "https://cards.scryfall.io/art_crop/front/7/2/72e805e9-69be-45c1-aa04-f460641a0c1e.jpg?1783913747",
+   "img": "https://cards.scryfall.io/normal/front/7/2/72e805e9-69be-45c1-aa04-f460641a0c1e.jpg?1783913747",
+   "mana_cost": "{5}{G}{G}{G}",
+   "type_line": "Legendary Creature — Elder Dinosaur",
+   "color_identity": [
+    "G"
+   ],
+   "inc": null,
+   "syn": null,
+   "eur": "29.04"
+  },
+  {
+   "name": "Chandra's Ignition",
+   "art": "https://cards.scryfall.io/art_crop/front/9/6/960f45a3-f9cf-41e6-b813-f3dee620a944.jpg?1783913867",
+   "img": "https://cards.scryfall.io/normal/front/9/6/960f45a3-f9cf-41e6-b813-f3dee620a944.jpg?1783913867",
+   "mana_cost": "{3}{R}{R}",
+   "type_line": "Sorcery",
+   "color_identity": [
+    "R"
+   ],
+   "inc": 13,
+   "syn": 1,
+   "eur": "4.99"
+  },
+  {
+   "name": "Hanweir Battlements",
+   "art": "https://cards.scryfall.io/art_crop/front/8/c/8c0acb91-edfc-43a5-af77-6614327fce43.jpg?1783908057",
+   "img": "https://cards.scryfall.io/normal/front/8/c/8c0acb91-edfc-43a5-af77-6614327fce43.jpg?1783908057",
+   "mana_cost": "",
+   "type_line": "Land",
+   "color_identity": [
+    "R"
+   ],
+   "inc": null,
+   "syn": null,
+   "eur": "1.06"
+  }
+ ],
  "bracket": 3,
  "theme": "ramp",
  "room": false,
@@ -181,6 +235,7 @@
    "outArt": "https://cards.scryfall.io/art_crop/front/5/8/5819e3f3-da49-4003-88ce-f3b7bb495787.jpg?1784072707",
    "inArt": "https://cards.scryfall.io/art_crop/front/a/7/a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba.jpg?1793281380",
    "outInc": null,
+   "outAll": 32,
    "inInc": 64
   },
   {
@@ -190,6 +245,7 @@
    "outArt": "https://cards.scryfall.io/art_crop/front/6/2/62b3f560-262b-4bc3-9aef-535fd7082c28.jpg?1784634289",
    "inArt": "https://cards.scryfall.io/art_crop/front/e/f/efa9d2dc-b3b8-4475-bbfc-2db457ee4ffd.jpg?1783913855",
    "outInc": null,
+   "outAll": null,
    "inInc": 33
   },
   {
@@ -199,6 +255,7 @@
    "outArt": "https://cards.scryfall.io/art_crop/front/3/c/3c35ca79-eb72-427a-a8ed-404b2214389a.jpg?1783931034",
    "inArt": "https://cards.scryfall.io/art_crop/front/7/6/7673784e-db4b-43a1-8d55-1bb9fc1e284f.jpg?1783903008",
    "outInc": null,
+   "outAll": null,
    "inInc": 22
   },
   {
@@ -208,6 +265,7 @@
    "outArt": "https://cards.scryfall.io/art_crop/front/2/6/265522eb-4f6a-40e7-b374-3833fa63c80b.jpg?1783904430",
    "inArt": "https://cards.scryfall.io/art_crop/front/f/3/f39aa2e9-e294-4ce6-bf5e-e1f579101a7a.jpg?1783918434",
    "outInc": null,
+   "outAll": 19,
    "inInc": 29
   }
  ],
