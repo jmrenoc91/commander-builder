@@ -445,7 +445,8 @@ function twGet(path) {
 
 function startTailor() {
   tw = { step: 1, max: 1, n: 0, period: '', colors: [], q: '', ranks: new Map(), search: null, shown: [], pick: null,
-    cmdPages: new Map(), theme: null, datas: new Map(), build: null, building: '', name: '', open: new Set(['Creature']) };
+    cmdPages: new Map(), theme: null, datas: new Map(), build: null, building: '', name: '', open: new Set(['Creature']),
+    edits: new Map(), swapOpen: '', redo: false };
   location.hash = '#/new/1';
 }
 const twGo = (step) => { tw.max = step; location.hash = `#/new/${step}`; };
@@ -712,7 +713,42 @@ function twStep4() {
 // ----- passo 5: anteprima -----
 const TW_TYPES = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle', 'Land', 'Other'];
 let twSbDown = false; // Spellbook non ha risposto: per questa creazione si usano le combo EDHREC
-const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}`;
+const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}|${twEd().v}`;
+// v54, anteprima su cui lavorare (bozzetto in bozzetti/anteprima/): modifiche dell'utente per bracket + comandante + stile.
+// locked: nome → { card, why, p, swap? } (bloccate e scambiate: restano rifacendo il mazzo);
+// excl: nome → { card, p } (escluse: con p ancora nel mazzo, barrate, finché non si rifà; poi in "Escluse da te");
+// back: nomi rimessi da "Escluse da te"; p = modifica non ancora applicata; v cresce a ogni "Rifai il mazzo".
+function twEd() {
+  const k = twDataKey();
+  if (!tw.edits.has(k)) tw.edits.set(k, { locked: new Map(), excl: new Map(), back: new Set(), v: 0 });
+  return tw.edits.get(k);
+}
+function twPending() {
+  const e = twEd();
+  const L = [...e.locked.values()].filter((x) => x.p);
+  return { swap: L.filter((x) => x.swap).length, lock: L.filter((x) => !x.swap).length,
+    excl: [...e.excl.values()].filter((x) => x.p).length, back: e.back.size };
+}
+const twPendingN = (p = twPending()) => p.swap + p.lock + p.excl + p.back;
+// Alternative per "Scambia": carte EDHREC non nel mazzo della stessa funzione (o dello stesso tipo), terre con terre,
+// ammesse dal bracket (né tra quelle fuori per il bracket, né Game Changer oltre il limite), dalle più giocate.
+function twAlts(c) {
+  const B = tw.build;
+  const e = twEd();
+  const out = new Set([...B.deck.cards, ...tw.pick.cards, ...B.blocked.map((b) => b.card), ...[...e.excl.values()].map((x) => x.card)].map((x) => x.name));
+  const a = B.plan.add.find((x) => x.card.name === c.name);
+  const key = FILL_LABEL[a?.why] ? a.why : (catsOf(c) || []).find((k) => FILL_LABEL[k]) || null;
+  const gcLeft = BRACKET_LIMITS[tw.n].gc - [...tw.pick.cards, ...B.deck.cards].filter((x) => x.name !== c.name && gameChanger(x)).length;
+  const isLand = (x) => mainType(x) === 'Land';
+  const inc = (x) => lookup(B.idx, x.name)?.inclusion ?? 0;
+  const seen = new Set();
+  const list = tw.datas.get(twDataKey()).pool
+    .filter((x) => !out.has(x.name) && !seen.has(x.name) && seen.add(x.name) && !isBasic(x) && isLand(x) === isLand(c))
+    .filter((x) => (key ? (catsOf(x) || []).includes(key) : mainType(x) === mainType(c)))
+    .filter((x) => !gameChanger(x) || gcLeft > 0)
+    .sort((x, y) => inc(y) - inc(x)).slice(0, CONFIG.TAILOR_SWAP_ALTS);
+  return { key, list };
+}
 async function twBuild() {
   const d = tw.datas.get(twDataKey());
   const key = twBuildKey();
@@ -731,9 +767,16 @@ async function twBuild() {
     edh ||= await api.edhrecCombos(names);
     return edh;
   };
-  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: d.pool, idx: d.idx, avg: d.avg, catsOf, findCombos });
+  const e = twEd();
+  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: d.pool, idx: d.idx, avg: d.avg, catsOf, findCombos,
+    locked: [...e.locked.values()].map((x) => x.card), excluded: [...e.excl.keys()] });
   if (!tw || tw.building !== key) return;
   tw.building = '';
+  tw.redo = false;
+  tw.swapOpen = '';
+  e.locked.forEach((x) => { x.p = false; });
+  e.excl.forEach((x) => { x.p = false; });
+  e.back.clear();
   tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket };
   if (tw.step === 5) renderTailor();
 }
@@ -743,6 +786,8 @@ const cardBadges = (c) => `${c.legal === 'banned' ? '<span class="banb">Bandita<
 const gcName = (c, html) => { const b = cardBadges(c); return b ? `<span class="nt">${html}</span>${b}` : html; };
 // Perché la carta è nel mazzo creato (v51, bozzetto in bozzetti/perche/): motivo di planFill + sinergia EDHREC.
 function twWhy(c) {
+  const L = twEd().locked.get(c.name);
+  if (L?.why) return L.why;
   const m = lookup(tw.build.idx, c.name) || {};
   const a = tw.build.plan.add.find((x) => x.card.name === c.name) || {};
   const syn = m.synergy != null && m.synergy >= CONFIG.FILL_SYNERGY_MIN ? `sinergia +${m.synergy}` : '';
@@ -754,12 +799,48 @@ function twWhy(c) {
   if (FILL_LABEL[a.why]) return `${FILL_LABEL[a.why]}${syn ? ` · ${syn}` : ''}`;
   return '';
 }
+// Azioni dello swipe nell'anteprima (v54): [azione, icona, testo, classe].
+const TW_ACTS = {
+  swap: ['swap', 'swap', 'Scambia', 'a-swp'], lock: ['lock', 'lock', 'Blocca', 'a-lck'], unlock: ['unlock', 'unlock', 'Sblocca', 'a-lck'],
+  excl: ['excl', 'ban', 'Escludi', 'a-del'], back: ['back', 'undo', 'Rimetti', 'a-copy'],
+};
+const twActs = (c, acts) => `<div class="acts">${acts.map((a) => { const [k, ic, t, cl] = TW_ACTS[a]; return `<button class="${cl}" data-ta="${k}" data-n="${esc(c.name)}">${ICON[ic]}${t}</button>`; }).join('')}</div>`;
 function twRow(c, i, sec) {
   const m = lookup(tw.build.idx, c.name);
-  const why = twWhy(c);
-  return `<div class="rwrap"><button class="crow tall" data-sec="${sec}" data-i="${i}">
+  const e = twEd();
+  const out = e.excl.get(c.name)?.p;
+  const lock = e.locked.has(c.name);
+  const why = out ? 'Esclusa · tocca per rimetterla' : twWhy(c);
+  // le terre base non si bloccano né si scambiano: le loro quantità seguono il mazzo medio
+  const acts = isBasic(c) ? [] : out ? ['back'] : ['swap', lock ? 'unlock' : 'lock', 'excl'];
+  return `<div class="rwrap ${lock ? 'tlock' : ''} ${out ? 'tout' : ''}">${acts.length ? twActs(c, acts) : ''}<button class="crow tall" data-sec="${sec}" data-i="${i}">
     ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}<i class="edge" style="background:${edgeColor(c)}"></i>
-    <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}</span><span class="sub">${esc(subtypeOf(c))}</span>${why ? `<span class="whyp">${esc(why)}</span>` : ''}</span>
+    <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}${lock ? `<span class="tlk">${ICON.lock}</span>` : ''}</span><span class="sub">${esc(subtypeOf(c))}</span>${why ? `<span class="whyp">${esc(why)}</span>` : ''}</span>
+    <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>${m?.inclusion != null ? `<span class="ipct">${m.inclusion}%</span>` : ''}</span></button></div>
+    ${tw.swapOpen === c.name ? twSwapHtml(c) : ''}`;
+}
+// Striscia "Al posto di …" sotto la riga: carte intere con percentuale e sinergia, il pulsante le mette al posto della carta.
+function twSwapHtml(c) {
+  const { key, list } = twAlts(c);
+  tw.altsShown = list;
+  const lab = key ? FILL_LABEL[key] : TYPE_NAMES[mainType(c)];
+  const card = (x, i) => {
+    const m = lookup(tw.build.idx, x.name) || {};
+    return `<div class="icard"><button class="iimg" data-alt="${i}"><img loading="lazy" src="${esc(x.img || x.img_small)}" alt="${esc(x.name)}"></button>
+      <div class="iinfo"><span class="inum">${m.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${m.synergy ? `<span class="${m.synergy > 0 ? 'pos' : 'neg'}">${m.synergy > 0 ? '+' : '−'}${Math.abs(m.synergy)}</span>` : ''}${cardBadges(x)}</span>
+      <button class="addb" data-tsw="${i}" aria-label="Metti al posto di ${esc(frontFace(c.name))}">${ICON.swap}</button></div></div>`;
+  };
+  return `<div class="tswap"><div class="tsh"><span><b>Al posto di ${esc(frontFace(c.name))}</b><small>${esc(lab)} · le più giocate che non hai, adatte al bracket ${tw.n}</small></span>
+    <button class="tsx" data-tw="swapclose" aria-label="Chiudi">${ICON.close}</button></div>
+    ${list.length ? `<div class="gstrip">${list.map(card).join('')}</div>
+    <p class="note">Tocca ${ICON.swap} sotto una carta per metterla al suo posto: resterà anche se rifai il mazzo.</p>` : '<p class="note">Tra le carte EDHREC non ce ne sono altre adatte.</p>'}</div>`;
+}
+// Riga di una carta esclusa (sezione "Escluse da te"): swipe → Rimetti.
+function twOutRow(c, i) {
+  const m = lookup(tw.build.idx, c.name);
+  return `<div class="rwrap">${twActs(c, ['back'])}<button class="crow tall" data-xo="${i}">
+    ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}<i class="edge" style="background:${edgeColor(c)}"></i>
+    <span class="mid"><span class="nm">${gcName(c, esc(frontFace(displayName(c))))}</span><span class="sub">${esc(subtypeOf(c))}</span><span class="whyp">${esc(twEd().excl.get(c.name)?.swap ? `Scambiata con ${frontFace(twEd().excl.get(c.name).swap)}` : 'Esclusa da te')}</span></span>
     <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>${m?.inclusion != null ? `<span class="ipct">${m.inclusion}%</span>` : ''}</span></button></div>`;
 }
 const twGroups = () => TW_TYPES.map((k) => ({ k, list: tw.build.deck.cards.filter((c) => mainType(c) === k).sort((a, b) => a.cmc - b.cmc || a.name.localeCompare(b.name)) }))
@@ -770,7 +851,7 @@ const twBlocked = () => {
   return tw.build.blocked.filter((b) => b.with || inc(b.card) >= 5).sort((a, b) => inc(b.card) - inc(a.card)).slice(0, 10).map((b) => ({ ...b, inc: inc(b.card) }));
 };
 function twStep5() {
-  const B = tw.build?.key === twBuildKey() ? tw.build : null;
+  const B = tw.build?.key === twBuildKey() || (tw.redo && tw.build) ? tw.build : null;
   if (!B) {
     twBuild();
     return `${twTop('Anteprima', 'Passo 5 di 5')}<div class="cf-body"><div class="spanel"><p class="empty">Creo il mazzo e controllo le combo su Commander Spellbook…</p></div></div>
@@ -802,6 +883,13 @@ function twStep5() {
   const who = `${twShort()}${tw.theme.slug ? ` ${tw.theme.name}` : ''}`;
   const groups = twGroups();
   tw.groups = groups;
+  const ed = twEd();
+  const outs = [...ed.excl.values()].filter((x) => !x.p).map((x) => x.card);
+  tw.outShown = outs;
+  const P = twPending();
+  const pn = twPendingN(P);
+  const pTxt = [P.swap && `${P.swap} ${P.swap === 1 ? 'scambiata' : 'scambiate'}`, P.lock && `${P.lock} ${P.lock === 1 ? 'bloccata' : 'bloccate'}`,
+    P.excl && `${P.excl} ${P.excl === 1 ? 'esclusa' : 'escluse'}`, P.back && `${P.back} ${P.back === 1 ? 'rimessa' : 'rimesse'}`].filter(Boolean).join(' · ');
   const closedSec = (k) => !tw.open.has(k);
   return `${twTop('Anteprima', 'Passo 5 di 5')}
   <div class="cf-body">
@@ -824,7 +912,11 @@ function twStep5() {
   ${blk.length ? `<div class="sec"><span class="st">Non entrano per il bracket</span><span class="sn">${blk.length}</span></div>
   <div class="blk">${blk.map((b, i) => `<button class="bk1" data-blk="${i}"><img src="${esc(b.card.img)}" alt="" loading="lazy"><span>${b.inc}% · ${b.with ? 'combo da 2 carte' : /^Game Changer/.test(b.why) ? 'Game Changer' : esc(b.why)}</span></button>`).join('')}</div>
   <p class="note">Le giocano molti mazzi ${esc(who)}, ma nel bracket ${tw.n} non sono ammesse${noteParts.length ? `: ${esc(noteParts.join('; '))}` : ''}.</p>` : ''}
-  </div>${twBar('<button class="bk" data-tw="back">Obiettivi</button>', 'Crea il mazzo')}`;
+  ${outs.length ? `<div class="sec"><span class="st">Escluse da te</span><span class="sn">${outs.length}</span></div>
+  <div class="lsec"><div class="panel">${outs.map(twOutRow).join('')}</div></div><p class="note">Fai swipe a sinistra per rimetterle: rifacendo il mazzo potranno tornare.</p>` : ''}
+  </div>${pn || tw.redo ? `<div class="tredo"><span><b>${tw.redo ? 'Rifaccio il mazzo…' : `${pn} ${pn === 1 ? 'modifica' : 'modifiche'}`}</b><small>${tw.redo ? 'Controllo anche le combo' : esc(pTxt)}</small></span>
+    <button data-tw="redo" ${tw.redo ? 'disabled' : ''}>${ICON.flip}Rifai il mazzo</button></div>` : ''}
+  ${twBar('<button class="bk" data-tw="back">Obiettivi</button>', 'Crea il mazzo', !!(pn || tw.redo))}`;
 }
 
 function twCreate() {
@@ -864,10 +956,65 @@ function renderTailor() {
     q.onkeydown = (e) => { if (e.key === 'Enter') { clearTimeout(twSearchTimer); twRunSearch(); q.blur(); } };
   }
   cf.onclick = twClick;
+  // v54: swipe a sinistra sulle righe dell'anteprima (Scambia, Blocca, Escludi), come nel Mazzo; niente anteprima grande.
+  if (tw.step === 5 && tw.build) listGestures(cf, null, null, () => {});
+}
+
+// Azioni dello swipe e della striscia "Al posto di" (v54).
+function twAct(act, name) {
+  const e = twEd();
+  const B = tw.build;
+  const c = B.deck.cards.find((x) => x.name === name) || e.excl.get(name)?.card;
+  if (!c) return;
+  if (act === 'swap') { tw.swapOpen = tw.swapOpen === name ? '' : name; }
+  else if (act === 'lock') e.locked.set(name, { card: c, why: twWhy(c), p: true });
+  else if (act === 'unlock') { e.locked.delete(name); }
+  else if (act === 'excl') { e.locked.delete(name); e.excl.set(name, { card: c, p: true }); if (tw.swapOpen === name) tw.swapOpen = ''; }
+  else if (act === 'back') {
+    const x = e.excl.get(name);
+    e.excl.delete(name);
+    if (x && !x.p) e.back.add(name);
+  }
+  renderTailor();
+}
+function twSwap(oldName, alt) {
+  const e = twEd();
+  const B = tw.build;
+  const i = B.deck.cards.findIndex((x) => x.name === oldName);
+  if (i < 0) return;
+  const old = B.deck.cards[i];
+  B.deck.cards[i] = { ...alt, qty: 1, foil: false };
+  e.locked.delete(oldName);
+  // se si scambia una carta già scambiata, la "vecchia" resta quella di partenza
+  const prev = [...e.excl.values()].find((x) => x.swap === oldName);
+  if (prev) prev.swap = alt.name;
+  else e.excl.set(oldName, { card: old, p: false, swap: alt.name });
+  e.back.delete(alt.name);
+  e.locked.set(alt.name, { card: alt, why: `Scelta da te · al posto di ${frontFace((prev?.card || old).name)}`, p: true, swap: true });
+  tw.swapOpen = '';
+  toast(`${frontFace(alt.name)} al posto di ${frontFace(old.name)}`);
+  renderTailor();
 }
 
 async function twClick(e) {
+  const ta = e.target.closest('[data-ta]');
+  if (ta) { twAct(ta.dataset.ta, ta.dataset.n); return; }
+  const tsw = e.target.closest('[data-tsw]');
+  if (tsw) { const alt = tw.altsShown[+tsw.dataset.tsw]; if (alt) twSwap(tw.swapOpen, alt); return; }
+  const al = e.target.closest('[data-alt]');
+  if (al) { openCard(tw.altsShown[+al.dataset.alt], { nav: { items: tw.altsShown, i: +al.dataset.alt, get: (x) => x } }); return; }
+  const xo = e.target.closest('[data-xo]');
+  if (xo) { openCard(tw.outShown[+xo.dataset.xo], { nav: { items: tw.outShown, i: +xo.dataset.xo, get: (x) => x } }); return; }
   const a = e.target.closest('[data-tw]')?.dataset.tw;
+  if (a === 'swapclose') { tw.swapOpen = ''; renderTailor(); return; }
+  if (a === 'redo') {
+    if (tw.redo) return;
+    twEd().v++;
+    tw.redo = true;
+    renderTailor();
+    twBuild();
+    return;
+  }
   if (a === 'close') { twClose(); return; }
   if (a === 'back') { history.back(); return; }
   if (a === 'next') { if (tw.step < 5) twGo(tw.step + 1); else twCreate(); return; }
@@ -938,6 +1085,8 @@ async function twClick(e) {
   const row = e.target.closest('.crow[data-sec]');
   if (row) {
     const list = tw.groups[+row.dataset.sec].list;
+    const c = list[+row.dataset.i];
+    if (twEd().excl.get(c?.name)?.p) { twAct('back', c.name); return; }
     openCard(list[+row.dataset.i], { nav: { items: list, i: +row.dataset.i, get: (x) => x } });
     return;
   }
@@ -1421,6 +1570,11 @@ const ICON = {
   download: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3"/></svg>',
   wand: '<svg viewBox="0 0 24 24"><path d="M4 20L15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M10 4.5v1.5M19.5 13H18"/></svg>',
   edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  swap: '<svg viewBox="0 0 24 24"><path d="M4 8h13M14 4.5L17.5 8 14 11.5"/><path d="M20 16H7M10 12.5L6.5 16l3.5 3.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
+  unlock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.6-1.7"/></svg>',
+  ban: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg>',
+  undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
   flip: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/></svg>',
 };
 

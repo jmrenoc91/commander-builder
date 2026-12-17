@@ -1118,6 +1118,34 @@ test('su misura: il mazzo nuovo scarta le combo da 2 carte e rifà il piano', as
   assert.equal(r0.deck.cards.reduce((s, c) => s + c.qty, 0), 99);
 });
 
+test('su misura (v54): carte bloccate restano, escluse non entrano, nelle combo esce la carta non bloccata', async () => {
+  const cmd = card({ name: 'Boss', type_line: 'Legendary Creature — Elf', color_identity: ['G'] });
+  const forest = card({ name: 'Forest', type_line: 'Basic Land — Forest', color_identity: [] });
+  const swamp = card({ name: 'Swamp', type_line: 'Basic Land — Swamp', color_identity: [] });
+  const dual = card({ name: 'Dual', type_line: 'Land' });
+  const spells = Array.from({ length: 70 }, (_, i) => card({ name: `Spell ${i}`, type_line: 'Creature — Elf' }));
+  const pieceA = card({ name: 'Combo A', type_line: 'Creature — Elf' });
+  const pieceB = card({ name: 'Combo B', type_line: 'Creature — Elf' });
+  const page = { lists: [{ title: 'x', cards: [...spells, pieceA, pieceB, dual].map((c, i) => ({ name: c.name, inclusion: c === pieceA ? 90 : c === pieceB ? 80 : 50 - i / 2, synergy: 0 })) }] };
+  const idx = pIdx(page);
+  const targets = { land: 36, rocks: 0, ramp: 0, draw: 0, removal: 0, wipe: 0, tutor: 0, counter: 0 };
+  const findCombos = async () => [{ cards: ['Combo A', 'Combo B'], results: ['Infinite mana'], count: 1 }];
+  const pool = [forest, swamp, dual, pieceA, pieceB, ...spells];
+  const avg = [{ name: 'Forest', qty: 20 }, { name: 'Swamp', qty: 15 }];
+  const last = spells[69];
+  const r = await buildTailored({ commanders: [cmd], n: 3, targets, pool, idx, avg, catsOf: () => [], findCombos,
+    locked: [pieceB, last, dual], excluded: ['Spell 0'] });
+  const names = r.deck.cards.map((c) => c.name);
+  assert.ok(names.includes('Combo B') && !names.includes('Combo A'), 'la carta bloccata resta, esce l\'altro pezzo');
+  assert.ok(names.includes('Spell 69'), 'la carta bloccata meno giocata resta');
+  assert.ok(!names.includes('Spell 0'), 'la carta esclusa non entra');
+  assert.equal(r.deck.cards.reduce((s, c) => s + c.qty, 0), 99);
+  // con una terra bloccata le base restano quelle del mazzo medio
+  assert.equal(r.deck.cards.find((c) => c.name === 'Forest').qty, 20);
+  assert.equal(r.deck.cards.find((c) => c.name === 'Swamp').qty, 15);
+  assert.equal(names.filter((x) => x === 'Dual').length, 1);
+});
+
 test('completa su misura (v48): escono le carte che il bracket non ammette, il resto si completa', async () => {
   const cmd = card({ name: 'Boss', type_line: 'Legendary Creature — Elf', color_identity: ['G'] });
   const forest = card({ name: 'Forest', type_line: 'Basic Land — Forest', color_identity: [] });

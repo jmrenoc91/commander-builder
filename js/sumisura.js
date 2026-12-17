@@ -124,13 +124,19 @@ export function tailoredName(commanders, theme = '') {
 // Crea il mazzo. findCombos(mazzo) → combo nel formato di parseSpellbook (null = non controllare).
 // Se il bracket non ammette combo da 2 carte, a ogni giro si scarta la carta nuova meno giocata di una combo da 2
 // e si rifà il piano (al massimo `rounds` giri). Se findCombos fallisce, il mazzo resta com'è (checked: false).
+// locked = carte che restano comunque (bloccate o scambiate nell'anteprima, v54), excluded = nomi che non entrano.
 // → { plan, deck, blocked: [{ card, why, with? }], combos, checked, report }
 export async function buildTailored({
   commanders, n, targets, pool, idx, avg = [], catsOf, findCombos = null, rounds = CONFIG.TAILOR_COMBO_ROUNDS,
+  locked = [], excluded = [],
 }) {
   const inc = (c) => lookup(idx, c.name)?.inclusion ?? 0;
-  const { ok, blocked } = bracketPool(pool, n, inc, commanders);
-  const base = { commanders, cards: [], maybe: [] };
+  // v54: carte bloccate dall'utente (restano, contano nei limiti del bracket) ed escluse (non entrano)
+  const keep = locked.map((c) => ({ ...c, qty: c.qty || 1, foil: false }));
+  const skip = new Set([...excluded, ...keep.map((c) => c.name)]);
+  const { ok, blocked } = bracketPool(pool.filter((c) => !skip.has(c.name)), n, inc,
+    [...commanders, ...keep.filter((c) => gameChanger(c) || givesExtraTurn(c))]);
+  const base = { commanders, cards: keep, maybe: [] };
   const cmd = new Set(commanders.map((c) => front(c.name)));
   const banned = new Set();
   let plan;
@@ -138,11 +144,12 @@ export async function buildTailored({
   let combos = null;
   let checked = false;
   for (let r = 0; ; r++) {
-    plan = planFill({ deck: base, targets, pool: ok.filter((c) => !banned.has(c.name)), idx, avg, catsOf });
-    deck = { ...base, cards: plan.add.map((a) => ({ ...a.card, qty: a.qty, foil: false })) };
+    plan = planFill({ deck: base, targets, pool: ok.filter((c) => !banned.has(c.name)), idx, avg, catsOf, fresh: true });
+    deck = { ...base, cards: [...keep, ...plan.add.map((a) => ({ ...a.card, qty: a.qty, foil: false }))] };
     if (!findCombos) break;
     try { combos = await findCombos(deck); checked = true; } catch { combos = null; checked = false; break; }
     if (BRACKET_LIMITS[n].two || r >= rounds) break;
+    // esce sempre il pezzo scelto dall'app, mai una carta bloccata
     const two = deckCombos(deck, combos).filter(isTwoCard);
     const bad = new Set(two.flatMap((c) => c.cards.filter((x) => !cmd.has(x))));
     const worst = plan.add.filter((a) => bad.has(front(a.card.name))).sort((x, y) => inc(x.card) - inc(y.card))[0];

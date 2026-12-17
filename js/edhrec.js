@@ -209,7 +209,7 @@ export function mergeTargets(avgT, est) {
 // posti liberi (prima le sinergiche, poi le più giocate, saltando le voci già all'obiettivo).
 // Restituisce { before, after, add: [{ card, qty, why }], remove: [{ card, qty, keys }], swaps, left }.
 export function planFill({
-  deck, targets, pool, idx, avg = [], catsOf, makeRoom = false,
+  deck, targets, pool, idx, avg = [], catsOf, makeRoom = false, fresh = false,
   size = CONFIG.DECK_SIZE, synMin = CONFIG.FILL_SYNERGY_MIN, swapGap = CONFIG.FILL_SWAP_GAP,
 }) {
   const meta = (c) => lookup(idx, c.name) || {};
@@ -256,8 +256,9 @@ export function planFill({
 
   // 2. terre: mazzo senza terre -> prima le base del mazzo medio con le loro quantità;
   //    poi le non base, sinergiche e poi più giocate; se mancano ancora, altre base a giro.
+  //    fresh = mazzo nuovo del su misura: le base del mazzo medio anche se ci sono già terre bloccate dall'utente.
   const basics = avg.map((a) => ({ card: byName.get(a.name), qty: a.qty })).filter((b) => b.card && isBasic(b.card));
-  if (before.land === 0) {
+  if (before.land === 0 || fresh) {
     basics.forEach((b) => {
       const q = Math.min(b.qty, lim('land') - now.land, room);
       if (q > 0) addCard(b.card, 'basic', q);
