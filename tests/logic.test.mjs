@@ -764,13 +764,13 @@ test('checkReport: regole con i problemi prima, carte coinvolte e pulsanti', () 
   assert.deepEqual(rules.map((r) => [r.key, r.ok]), [['count', false], ['identity', false], ['legal', false], ['single', false], ['cmd', true]]);
   const by = Object.fromEntries(rules.map((r) => [r.key, r]));
   assert.equal(by.count.detail, 'ne mancano 95');
-  assert.equal(by.count.fix, 'fill');
+  assert.equal(by.count.fix, 'ideas');
   assert.equal(by.identity.detail, '1 carta fuori dai colori di Krenko');
   assert.equal(by.identity.fix, 'offMaybe');
   assert.deepEqual(by.identity.cards.map((x) => [x.card.name, x.kind]), [['Counterspell', 'card']]);
   assert.equal(by.legal.detail, '1 carta bandita o non ammessa in Commander');
   assert.deepEqual(by.single.cards.map((x) => x.card.name), ['Lightning Bolt']);
-  // Senza comandante: niente identità, niente "Completa su misura".
+  // Senza comandante: niente identità, niente "Vedi i consigli".
   const empty = checkReport({ commanders: [], cards: [], maybe: [] }, () => []);
   assert.equal(empty.rules[0].title, 'Nessun comandante');
   assert.equal(empty.rules.find((r) => r.key === 'count').fix, undefined);
@@ -1014,7 +1014,7 @@ test('parseSpellbookAlmost: combo a cui manca una carta sola (v40)', () => {
 });
 
 // ---------- v47: Nuovo mazzo su misura ----------
-import { colorSlug, colorLabel, colorQuery, pairColorQuery, fitsColors, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets, bracketOut, buildCompletion, notOnEdhrec, fitBudget, similarity, fastMax, fastList, fastChoice, gcMakeRoom } from '../js/sumisura.js';
+import { colorSlug, colorLabel, colorQuery, pairColorQuery, fitsColors, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets, bracketOut, fitBudget, similarity, fastMax, fastList, fastChoice, gcMakeRoom } from '../js/sumisura.js';
 import { pageIndex as pIdx } from '../js/edhrec.js';
 
 test('su misura: indirizzi EDHREC della classifica e colori', () => {
@@ -1188,7 +1188,7 @@ test('budget (v55): la carta troppo cara lascia il posto a una simile più econo
   assert.ok(r.budget && r.deck.cards.every((x) => +x.eur <= 5 || x.eur == null), r.deck.cards.map((x) => x.name + x.eur).join());
 });
 
-test('completa su misura (v48): escono le carte che il bracket non ammette, il resto si completa', async () => {
+test('per scendere di bracket (v48, Controlli dalla v61): le carte che il bracket non ammette', () => {
   const cmd = card({ name: 'Boss', type_line: 'Legendary Creature — Elf', color_identity: ['G'] });
   const forest = card({ name: 'Forest', type_line: 'Basic Land — Forest', color_identity: [] });
   const mine = Array.from({ length: 40 }, (_, i) => ({ ...card({ name: `Mine ${i}`, type_line: 'Creature — Elf' }), qty: 1 }));
@@ -1208,27 +1208,10 @@ test('completa su misura (v48): escono le carte che il bracket non ammette, il r
   // senza combo note (non ancora arrivate) si controllano solo le carte
   assert.deepEqual(bracketOut(deck, 3, null).out, []);
 
-  const spells = Array.from({ length: 40 }, (_, i) => card({ name: `Spell ${i}`, type_line: 'Creature — Elf' }));
-  const newA = card({ name: 'New A', type_line: 'Creature — Elf' });
-  const page = { lists: [{ title: 'x', cards: [newA, ...spells, ...mine.slice(0, 30)].map((c, i) => ({ name: c.name, inclusion: c === newA ? 95 : 60 - i / 2, synergy: 0 })) }] };
-  const idx = pIdx(page);
-  const targets = { land: 30, rocks: 0, ramp: 0, draw: 0, removal: 0, wipe: 0, tutor: 0, counter: 0 };
-  // New A farebbe una combo da 2 carte con Piece 1: viene scartata e si rifà il piano
-  const findCombos = async (d) => (d.cards.some((c) => c.name === 'New A') ? [{ cards: ['New A', 'Piece 1'], results: ['Infinite mana'], count: 1 }] : []);
-  const r = await buildCompletion({ deck, n: 3, targets, pool: [newA, ...spells], idx, avg: [], catsOf: () => [], combos, findCombos });
-  const names = r.deck.cards.map((c) => c.name);
-  assert.ok(!names.includes('Terror') && !names.includes('New A'));
-  assert.ok(names.includes('The One Ring'), 'nel bracket 3 un Game Changer resta');
-  assert.equal(r.deck.cards.reduce((s, c) => s + c.qty, 0), 99);
-  assert.deepEqual(r.blocked.find((b) => b.with)?.with, ['Piece 1']);
-  assert.equal(r.report.two.length, 0);
-  assert.equal(r.checked, true);
-  // le carte del mazzo che EDHREC non ha (Mine 30–39, Piece, Ring) sono solo consigliate, non tolte
-  assert.ok(r.noEdh.some((c) => c.name === 'Mine 35') && !r.noEdh.some((c) => c.name === 'Forest'));
-  assert.ok(names.includes('Mine 35'));
-  assert.deepEqual(notOnEdhrec([mine[35], mine[0]], idx, [{ out: mine[0] }]).map((c) => c.name), ['Mine 35']);
-  // "Fai spazio" spento: nessuna carta tua esce oltre a quelle del bracket
-  assert.equal(r.plan.remove.length, 0);
+  // bracket 5 → 4: esce la distruzione di terre di massa, le combo restano
+  const moon = { ...card({ name: 'Blood Moon', type_line: 'Enchantment' }), qty: 1 };
+  const d5 = { ...deck, cards: [...deck.cards, moon] };
+  assert.deepEqual(bracketOut(d5, 4, combos).out.map((o) => [o.card.name, o.why]), [['Blood Moon', 'distruzione di terre']]);
 });
 
 test('base di mana sui colori: fetch land e terre base divise sui simboli (v56)', async () => {

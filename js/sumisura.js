@@ -1,6 +1,6 @@
 // Nuovo mazzo su misura (v47, dal bozzetto in bozzetti/su-misura/). Logica pura, testabile con Node.
 // Percorso: bracket → comandante (classifica EDHREC del bracket) → stile (tema EDHREC) → obiettivi → anteprima.
-// Il mazzo si crea con planFill (come Completa su misura) su un mazzo vuoto col comandante, dopo aver tolto
+// Il mazzo si crea con planFill su un mazzo vuoto col comandante, dopo aver tolto
 // dalle candidate le carte che il bracket non ammette; poi si controllano le combo da 2 carte e si rifà il piano.
 import { CONFIG } from './config.js';
 import { gameChanger, isMassLandDenial, givesExtraTurn, deckCombos, isTwoCard, bracketReport, front } from './bracket.js';
@@ -342,57 +342,8 @@ export function fitBudget({ cards, pool, idx, catsOf, total = 0, per = 0, keep =
   };
 }
 
-// ---------- Completa su misura (v48, dal bozzetto in bozzetti/completa/) ----------
-// Completa un mazzo esistente per il bracket n scelto dall'utente: toglie le carte che il bracket non ammette
-// (vanno in Forse), poi planFill con le candidate ammesse e giri di controllo delle combo da 2 carte come buildTailored.
-// findCombos(mazzo) → combo nel formato di parseSpellbook (null = non controllare); combos = combo del mazzo di adesso.
-// allIdx = pagina EDHREC di tutti i mazzi del comandante, per le carte che la pagina dello stile non ha.
-// → { out: [{ card, why, with? }], plan, deck, blocked, combos, checked, report, noEdh }
-export async function buildCompletion({
-  deck, n, targets, pool, idx, allIdx = null, avg = [], catsOf, combos = null, findCombos = null, makeRoom = false,
-  rounds = CONFIG.TAILOR_COMBO_ROUNDS,
-}) {
-  const L = BRACKET_LIMITS[n];
-  const pctOf = (c) => lookup(idx, c.name)?.inclusion ?? (allIdx && lookup(allIdx, c.name)?.inclusion) ?? 0;
-  const { out, kept } = bracketOut(deck, n, combos, pctOf);
-  // candidate ammesse, contando i Game Changer e i turni extra che restano nel mazzo
-  const owned = new Set([...deck.commanders, ...kept].map((c) => c.name));
-  const cand = pool.filter((c) => !owned.has(c.name) && !out.some((o) => o.card.name === c.name));
-  const { ok, blocked } = bracketPool(cand, n, pctOf, [...deck.commanders, ...kept.filter((c) => gameChanger(c) || givesExtraTurn(c))]);
-  const base = { ...deck, cards: kept };
-  const banned = new Set();
-  let plan;
-  let res;
-  let found = null;
-  let checked = false;
-  for (let r = 0; ; r++) {
-    plan = planFill({ deck: base, targets, pool: ok.filter((c) => !banned.has(c.name)), idx, avg, catsOf, makeRoom });
-    const rm = new Set(plan.remove.map((x) => x.card.name));
-    const added = plan.add.map((a) => {
-      const ex = kept.find((c) => c.name === a.card.name);
-      return ex ? null : { ...a.card, qty: a.qty, foil: false };
-    }).filter(Boolean);
-    const cards = kept.filter((c) => !rm.has(c.name)).map((c) => {
-      const more = plan.add.find((a) => a.card.name === c.name);
-      return more ? { ...c, qty: c.qty + more.qty } : c;
-    });
-    res = { ...deck, cards: [...cards, ...added] };
-    if (!findCombos) break;
-    try { found = await findCombos(res); checked = true; } catch { found = null; checked = false; break; }
-    if (L.two || r >= rounds) break;
-    const two = deckCombos(res, found).filter(isTwoCard);
-    const news = new Set(added.map((c) => front(c.name)));
-    const bad = new Set(two.flatMap((c) => c.cards.filter((x) => news.has(x))));
-    const worst = plan.add.filter((a) => bad.has(front(a.card.name))).sort((x, y) => pctOf(x.card) - pctOf(y.card))[0];
-    if (!worst) break;
-    banned.add(worst.card.name);
-    const combo = two.find((c) => c.cards.includes(front(worst.card.name)));
-    blocked.push({ card: worst.card, why: 'combo da 2 carte', with: combo.cards.filter((x) => x !== front(worst.card.name)) });
-  }
-  return { out, plan, deck: res, blocked, combos: found, checked, report: bracketReport(res, found, null), noEdh: notOnEdhrec(res.cards, allIdx || idx, plan.swaps) };
-}
-
-// Carte del mazzo che il bracket n non ammette (vanno in Forse). combos = combo del mazzo (null = non controllate).
+// ---------- Per scendere di bracket (v61, Controlli) ----------
+// Carte del mazzo che il bracket n non ammette (riga "Per scendere al bracket N" di Controlli). combos = combo del mazzo (null = non controllate).
 // Combo da 2 carte: esce il pezzo che sta in più combo (a pari merito il meno giocato, pctOf = percentuale EDHREC),
 // finché non ne resta nessuna; i comandanti non escono. Poi Game Changer, distruzione di terre e turni extra oltre
 // il limite (restano i più giocati). → { out: [{ card, why, with? }], kept: carte che restano }
@@ -417,11 +368,4 @@ export function bracketOut(deck, n, combos, pctOf = () => 0) {
   const own = bracketPool(kept0, n, pctOf, deck.commanders);
   own.blocked.forEach((b) => out.push({ card: b.card, why: b.why }));
   return { out, kept: kept0.filter((c) => !own.blocked.some((b) => b.card === c)) };
-}
-
-// Carte del mazzo che nessun mazzo del comandante gioca su EDHREC (terre base escluse), tranne quelle già negli scambi:
-// solo un consiglio, non si tolgono da sole (scelta di Rabbit).
-export function notOnEdhrec(cards, idx, swaps = []) {
-  const inSwaps = new Set(swaps.map((s) => s.out.name));
-  return cards.filter((c) => !/\bBasic\b/.test(c.type_line || '') && !inSwaps.has(c.name) && !lookup(idx, c.name));
 }

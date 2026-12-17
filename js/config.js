@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '60',
+  APP_VERSION: '61',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -56,7 +56,7 @@ export const CONFIG = {
   // Consigli: carte proposte per ogni funzione scarsa, e quante possibili carte da tagliare mostrare
   EDHREC_PER_GAP: 8,
   EDHREC_CUTS: 12,
-  // Completa su misura: quante carte EDHREC (le più giocate) scaricare come candidate,
+  // Su misura (planFill): quante carte EDHREC (le più giocate) scaricare come candidate,
   // sinergia minima (%) per considerare una carta "sinergica" col comandante,
   // e di quanti punti di inclusione una carta deve superare la tua per proporre lo scambio.
   FILL_POOL: 300,

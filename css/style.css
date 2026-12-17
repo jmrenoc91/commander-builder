@@ -852,10 +852,7 @@ select.ipick { width: auto; max-width: 58%; padding: 8px 10px; border-radius: 10
 .avtop span { color: var(--muted); font-size: 14px; }
 .avbar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); margin: 10px 0 6px; overflow: hidden; }
 .avbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--c1, var(--accent)), var(--c2, var(--accent))); }
-.avsub { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
-.avbtn { display: block; width: 100%; height: 46px; border-radius: 14px; font-weight: 600; font-size: 15px; color: #fff;
-  background: linear-gradient(135deg, var(--c1, var(--accent)), var(--c2, var(--accent))); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
-.avbtn:active { transform: scale(.98); }
+.avsub { font-size: 12.5px; color: var(--muted); }
 .avh { padding-top: 10px; }
 .avh .st { font-size: 14.5px; }
 .avx { padding-top: 26px; }
@@ -1328,48 +1325,10 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .cf .blk .bk1 { flex: none; width: 92px; text-align: center; color: inherit; }
 .cf .blk .bk1 img { width: 92px; aspect-ratio: 488 / 680; border-radius: 6px; filter: grayscale(.85) brightness(.75); }
 .cf .blk .bk1 span { display: block; font-size: 11px; color: #9aa1ad; margin-top: 4px; line-height: 1.25; }
-/* v48: Completa su misura (bozzetto in bozzetti/completa/, v2). Usa le classi .cf del Nuovo mazzo su misura. */
-.cf .bk-item .now { display: inline-block; margin-left: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #dfe3ea; padding: 2px 8px; border-radius: 99px; background: var(--pill-bg); box-shadow: var(--pill-sh); vertical-align: 2px; }
+/* v48: parti delle pagine .cf (nate con Completa su misura, tolta nella v61) usate dal Nuovo mazzo su misura. */
 .cf .spanel + .spanel { margin-top: 12px; }
-.cf .blim { display: grid; gap: 8px; margin: 8px 0 2px; }
-.cf .blim div { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; color: #c7ccd6; line-height: 1.35; }
-.cf .blim svg { flex: none; width: 16px; height: 16px; margin-top: 1px; stroke: var(--ag1, #dfe3ea); stroke-width: 1.8; fill: none; }
-.cf .blim .bad i { flex: none; width: 16px; height: 16px; margin-top: 1px; display: grid; place-items: center; }
-.cf .blim .bad i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e8ebf0; box-shadow: 0 0 8px rgba(255,255,255,.5); }
-.cf .blim b { color: #fff; font-weight: 600; }
-.cf .goal .gbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--ag2, #aab1bd), var(--ag1, #eef1f5)); opacity: .55; }
-.cf .gover { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: rgba(255,255,255,.1); color: #e8ebf0; margin-left: 6px; }
-.cf .gleg { display: flex; gap: 14px; font-size: 11.5px; color: #8b929e; margin: 2px 0 4px; }
-.cf .gleg i { display: inline-block; vertical-align: middle; margin-right: 5px; }
-.cf .gleg .l1 { width: 14px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ag2, #aab1bd), var(--ag1, #eef1f5)); opacity: .55; }
-.cf .gleg .l2 { width: 2px; height: 12px; background: #fff; }
-.cf .opt { display: flex; gap: 12px; align-items: center; padding: 12px 0 2px; border-top: 1px solid rgba(255,255,255,.06); margin-top: 6px; }
-.cf .opt div { flex: 1; font-size: 14px; font-weight: 600; }
-.cf .opt small { display: block; font-size: 12px; font-weight: 400; color: #8b929e; margin-top: 2px; line-height: 1.35; }
-.cf .sec .sx { margin-left: auto; font-size: 12px; color: #8b929e; }
 .cf .crow .sub b { color: #e8ebf0; font-weight: 600; }
-.cf .cmbs { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 12px; }
-.cf .cmb { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #c7ccd6; padding: 4px 9px 4px 4px; border-radius: 99px; background: rgba(255,255,255,.06); }
-.cf .cmb img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
-.cf .why2 { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #8b929e; padding: 0 4px 6px; }
 .cf .igrid { margin-bottom: 6px; }
-.cf .fdiff { display: grid; gap: 8px; margin-top: 8px; }
-.cf .fd { display: grid; grid-template-columns: 100px 1fr 64px; align-items: center; gap: 10px; font-size: 13px; }
-.cf .fd .b { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); }
-.cf .fd .b i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--ag2, #aab1bd), var(--ag1, #eef1f5)); }
-.cf .fd .b u { position: absolute; top: 0; bottom: 0; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,.9) 0 3px, rgba(255,255,255,.35) 3px 6px); }
-.cf .fd .n { text-align: right; color: #c7ccd6; }
-.cf .fd .n b { color: #fff; }
-.cf .swp { display: grid; grid-template-columns: 1fr 22px 1fr; align-items: center; gap: 6px; padding: 10px 12px; border-top: 1px solid rgba(255,255,255,.06); }
-.cf .swp:first-child { border-top: 0; }
-.cf .swp .k { grid-column: 1 / -1; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #8b929e; }
-.cf .swp .c { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.cf .swp .c img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
-.cf .swp .c span { min-width: 0; font-size: 13px; line-height: 1.25; }
-.cf .swp .c span small { display: block; color: #8b929e; font-size: 11.5px; }
-.cf .swp svg { width: 18px; height: 18px; stroke: #c7ccd6; stroke-width: 1.8; fill: none; }
-.cf .bk-item .mine { grid-column: 2; margin-top: 6px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.1); font-size: 12px; color: #dfe3ea; line-height: 1.4; }
-.cf .bk-item .mine b { font-size: 12px; font-weight: 600; }
 
 /* v51: sigla GC dorata dei Game Changer (anteprime del su misura, Controlli) e motivo della carta nell'anteprima del Nuovo mazzo su misura */
 .nm:has(.gcb) { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -1504,3 +1463,7 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .fmp .gcount i { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ag2, #aab1bd), var(--ag1, #eef1f5)); opacity: .5; }
 .fmp .gcount i.f { background: linear-gradient(90deg, #d7b45a, #f4dc8d); opacity: .9; }
 .fmp .gcount i.e { background: rgba(255,255,255,.07); opacity: 1; }
+
+/* v61: "Per scendere al bracket N" in Controlli (bozzetto in bozzetti/via-completa/) */
+.kdown { padding: 10px 0 4px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.kdnote { margin: -2px 0 6px 38px; font-size: 12px; color: var(--muted); line-height: 1.4; }

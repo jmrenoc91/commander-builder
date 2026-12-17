@@ -158,7 +158,7 @@ export function averageDiff(deck, avg) {
   return { missing, extra };
 }
 
-// ---------- Completa su misura ----------
+// ---------- Completamento (planFill, usato dal Nuovo mazzo su misura) ----------
 // Voci del completamento: le terre più le funzioni di CONFIG.CATEGORIES.
 export const FILL_KEYS = ['land', ...CONFIG.CATEGORIES.map((c) => c.key)];
 

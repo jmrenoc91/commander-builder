@@ -165,7 +165,7 @@ export function validate(deck) {
 }
 
 // v33: scheda Controlli. Regole del formato una per voce (prima i problemi) e consigli non obbligatori.
-// rules: { key, ok, title, detail, cards?: [{ card, kind: 'cmd' | 'card' }], fix?: 'fill' | 'offMaybe' }
+// rules: { key, ok, title, detail, cards?: [{ card, kind: 'cmd' | 'card' }], fix?: 'ideas' | 'offMaybe' }
 // tips: { title, detail }; low: funzioni sotto la fascia (etichette), per la riga "Da rinforzare".
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export function checkReport(deck, catsOf) {
@@ -188,7 +188,7 @@ export function checkReport(deck, catsOf) {
   if (total === size) rules.push({ key: 'count', ok: true, title: `${size} carte`, detail: 'comandante incluso' });
   else rules.push({ key: 'count', ok: false, title: `${total} carte su ${size}`,
     detail: total < size ? (size - total === 1 ? 'ne manca 1' : `ne mancano ${size - total}`) : `${total - size} di troppo`,
-    fix: total < size && cmd.length ? 'fill' : undefined });
+    fix: total < size && cmd.length ? 'ideas' : undefined });
 
   // Identità di colore
   if (cmd.length) {
