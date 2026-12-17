@@ -234,6 +234,32 @@ export function closingCombos(combos, { commanders, cardOf, inc, n, max = CONFIG
   }).filter((c) => c && c.inc >= minPct).sort((a, b) => b.inc - a.inc || b.count - a.count).slice(0, max);
 }
 
+// ---------- Mana veloce (v60, Nuovo mazzo su misura, bracket 4–5) ----------
+// Massimo che si può scegliere: il limite del bracket, mai più di 3 (anche nel 5, scelta di Rabbit).
+export const fastMax = (n) => Math.min(BRACKET_LIMITS[n].fast, 3);
+// Mana veloce tra le candidate (non bandito, una carta per nome), dal più giocato. inc(carta) = percentuale EDHREC.
+export function fastList(pool, inc) {
+  const seen = new Set();
+  return pool.filter((c) => gameChanger(c) === 'fast' && c.legal !== 'banned' && !seen.has(c.name) && seen.add(c.name))
+    .sort((a, b) => inc(b) - inc(a));
+}
+// Scelta dell'utente: want carte di mana veloce. base = nomi di quelle che il mazzo ha già con le carte più giocate
+// (restano per prime), poi le più giocate. → { pick: [carta] (entrano bloccate), drop: [nome] (escluse) }
+export function fastChoice(list, base, want) {
+  const order = [...list.filter((c) => base.has(c.name)), ...list.filter((c) => !base.has(c.name))];
+  const pick = order.slice(0, Math.max(0, want));
+  const p = new Set(pick.map((c) => c.name));
+  return { pick, drop: list.filter((c) => !p.has(c.name)).map((c) => c.name) };
+}
+// Game Changer che fanno posto: le altre carte Game Changer del mazzo (have, senza mana veloce), dalle meno giocate,
+// quante ne servono per stare nel limite del bracket con add carte in più. others = Game Changer che restano comunque
+// (comandanti, mana veloce rimasto).
+export function gcMakeRoom(have, add, n, inc, others = 0) {
+  const L = BRACKET_LIMITS[n].gc;
+  const over = Math.max(0, have.length + add + others - L);
+  return [...have].sort((a, b) => inc(a) - inc(b)).slice(0, Math.min(over, have.length));
+}
+
 // ---------- Budget (v55, Nuovo mazzo su misura) ----------
 // Parole del testo che non dicono cosa fa la carta (per la somiglianza tra due carte).
 const STOP = new Set(('that this with your from each when whenever into onto have then until card cards creature creatures target '

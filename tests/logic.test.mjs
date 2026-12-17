@@ -1014,7 +1014,7 @@ test('parseSpellbookAlmost: combo a cui manca una carta sola (v40)', () => {
 });
 
 // ---------- v47: Nuovo mazzo su misura ----------
-import { colorSlug, colorLabel, colorQuery, pairColorQuery, fitsColors, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets, bracketOut, buildCompletion, notOnEdhrec, fitBudget, similarity } from '../js/sumisura.js';
+import { colorSlug, colorLabel, colorQuery, pairColorQuery, fitsColors, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets, bracketOut, buildCompletion, notOnEdhrec, fitBudget, similarity, fastMax, fastList, fastChoice, gcMakeRoom } from '../js/sumisura.js';
 import { pageIndex as pIdx } from '../js/edhrec.js';
 
 test('su misura: indirizzi EDHREC della classifica e colori', () => {
@@ -1359,4 +1359,28 @@ test('coppie partner dalla ricerca del su misura (v59)', () => {
   assert.ok(!fitsColors([tymna], ['W', 'U', 'B', 'R']));
   assert.ok(fitsColors([tymna], []));
   assert.ok(!fitsColors([tymna], ['C']));
+});
+
+test('mana veloce scelto nel su misura (v60)', () => {
+  const C = (name, extra = {}) => ({ name, type_line: 'Artifact', ...extra });
+  const inc = { 'Ancient Tomb': 43, 'Mana Vault': 24, 'Chrome Mox': 16, 'Mox Diamond': 8, 'Fierce Guardianship': 45, 'Demonic Tutor': 52, 'Rhystic Study': 54, 'Sol Ring': 90 };
+  const I = (c) => inc[c.name] ?? 0;
+  assert.equal(fastMax(4), 3);
+  assert.equal(fastMax(5), 3);
+  assert.equal(fastMax(3), 0);
+  const pool = [C('Sol Ring'), C('Mox Diamond'), C('Ancient Tomb', { type_line: 'Land' }), C('Mana Vault'), C('Mana Vault'), C('Chrome Mox'), C('Mana Crypt', { legal: 'banned' })];
+  const list = fastList(pool, I);
+  assert.deepEqual(list.map((c) => c.name), ['Ancient Tomb', 'Mana Vault', 'Chrome Mox', 'Mox Diamond']);
+  // di partenza Chrome Mox: resta per prima, poi le più giocate
+  const ch = fastChoice(list, new Set(['Chrome Mox']), 2);
+  assert.deepEqual(ch.pick.map((c) => c.name), ['Chrome Mox', 'Ancient Tomb']);
+  assert.deepEqual(ch.drop, ['Mana Vault', 'Mox Diamond']);
+  assert.deepEqual(fastChoice(list, new Set(['Chrome Mox']), 0).pick, []);
+  // fanno posto i Game Changer meno giocati, solo quanti servono per il limite
+  const gcs = ['Fierce Guardianship', 'Demonic Tutor', 'Rhystic Study', 'Cyclonic Rift', 'Orcish Bowmasters', 'The One Ring'].map((n) => C(n));
+  Object.assign(inc, { 'Cyclonic Rift': 57, 'Orcish Bowmasters': 87, 'The One Ring': 86 });
+  assert.deepEqual(gcMakeRoom(gcs, 2, 4, I).map((c) => c.name), ['Fierce Guardianship', 'Demonic Tutor']);
+  assert.deepEqual(gcMakeRoom(gcs.slice(0, 3), 2, 4, I), []);
+  assert.deepEqual(gcMakeRoom(gcs.slice(0, 4), 2, 4, I, 1).map((c) => c.name), ['Fierce Guardianship']);
+  assert.deepEqual(gcMakeRoom(gcs, 3, 5, I), []);
 });

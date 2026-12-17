@@ -17,7 +17,7 @@ import {
 } from './edhrec.js';
 import {
   BRACKET_SUBS, PERIODS, colorLabel, colorQuery, pairColorQuery, fitsColors, rankingPath, parseRanking, rankingCards, defaultTargets, tailoredName, buildTailored,
-  BRACKET_LIMITS, bracketOut, buildCompletion, closingCombos, isWinCombo, comboKey,
+  BRACKET_LIMITS, bracketOut, buildCompletion, closingCombos, isWinCombo, comboKey, fastMax, fastList, fastChoice, gcMakeRoom,
 } from './sumisura.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -446,7 +446,7 @@ function twGet(path) {
 function startTailor() {
   tw = { step: 1, max: 1, n: 0, period: '', colors: [], q: '', ranks: new Map(), search: null, shown: [], pick: null,
     cmdPages: new Map(), theme: null, datas: new Map(), build: null, building: '', name: '', open: new Set(['Creature']),
-    edits: new Map(), swapOpen: '', redo: false, budget: { total: 0, per: 0 }, close: new Map(), pp: new Map(), ppBase: null };
+    edits: new Map(), swapOpen: '', redo: false, budget: { total: 0, per: 0 }, close: new Map(), fast: new Map(), pp: new Map(), ppBase: null };
   location.hash = '#/new/1';
 }
 const twGo = (step) => { tw.max = step; location.hash = `#/new/${step}`; };
@@ -767,7 +767,7 @@ function twStep4() {
     const hint = avg
       ? `Si parte dalla media dei mazzi ${esc(who)} ${d.inBracket ? `di bracket ${tw.n}` : 'di tutti i bracket'}. Puoi cambiarle: il resto lo riempio con le carte più in sinergia, poi con le più giocate.`
       : 'EDHREC non ha un mazzo medio per questa scelta: si parte dalle fasce consigliate. Il resto lo riempio con le carte più in sinergia, poi con le più giocate.';
-    body = `${twBudgetHtml(d)}${tw.n >= 4 ? twCloseHtml(d) : ''}<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
+    body = `${twBudgetHtml(d)}${tw.n >= 4 ? twCloseHtml(d) + twFastHtml(d) : ''}<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
       ${FILL_KEYS.map((k) => {
         const tg = d.targets[k];
         const ref = avg ? avg[k] : tg;
@@ -784,7 +784,7 @@ function twStep4() {
 // ----- passo 5: anteprima -----
 const TW_TYPES = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle', 'Land', 'Other'];
 let twSbDown = false; // Spellbook non ha risposto: per questa creazione si usano le combo EDHREC
-const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}|${twEd().v}|${tw.budget.total}|${tw.budget.per}|${tw.close.get(twDataKey()) || ''}`;
+const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}|${twEd().v}|${tw.budget.total}|${tw.budget.per}|${tw.close.get(twDataKey()) || ''}|${tw.fast.get(twDataKey()) ?? ''}`;
 // ----- budget (v55, bozzetto in bozzetti/budget/) -----
 const twBudgetOn = () => !!(tw.budget.total || tw.budget.per);
 const eur0 = (v) => euro(Math.round(v)).replace(',00', '');
@@ -802,15 +802,20 @@ function twCheap(d) {
 }
 const twPool = (d) => (twBudgetOn() && d.cheapPool) || d.pool;
 // Quanto costerebbero le 99 carte senza budget (stampe più economiche, combo non controllate), per il passo 4.
-async function twEstimate(d) {
+// v60: restituisce la promessa del calcolo in corso, così twBuild può aspettarlo (serve al mana veloce).
+function twEstimate(d) {
   const key = JSON.stringify(d.targets);
-  if (d.est?.key === key || d.estKey === key) return;
+  if (d.est?.key === key) return Promise.resolve();
+  if (d.estKey === key) return d.estP;
   d.estKey = key;
-  await twCheap(d);
-  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: d.cheapPool, idx: d.idx, avg: d.avg, catsOf });
-  if (!tw || d.estKey !== key) return;
-  d.est = { key, value: b.deck.cards.reduce((s, c) => s + cardPrice(c) * c.qty, 0), have: new Set([...tw.pick.cards, ...b.deck.cards].map((c) => front(c.name))) };
-  if (tw.step === 4 && tw.datas.get(twDataKey()) === d) renderTailor();
+  d.estP = (async () => {
+    await twCheap(d);
+    const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: d.cheapPool, idx: d.idx, avg: d.avg, catsOf });
+    if (!tw || d.estKey !== key) return;
+    d.est = { key, value: b.deck.cards.reduce((s, c) => s + cardPrice(c) * c.qty, 0), have: new Set([...tw.pick.cards, ...b.deck.cards].map((c) => front(c.name))) };
+    if (tw.step === 4 && tw.datas.get(twDataKey()) === d) renderTailor();
+  })();
+  return d.estP;
 }
 function twBudgetHtml(d) {
   const B = tw.budget;
@@ -867,6 +872,73 @@ function twCloseHtml(d) {
         : '<p class="hint small">Tra le combo EDHREC del comandante nessuna che vince la partita ha tutti i pezzi ammessi dal bracket.</p>'}`;
   return `<div class="spanel ccp"><h4>Combo per chiudere</h4>
     <p class="hint">Nel bracket ${tw.n} le combo sono ammesse. Posso mettere nel mazzo i pezzi di una combo che vince la partita, tra le più giocate nei mazzi ${esc(who)}.</p>${body}</div>`;
+}
+// ----- mana veloce (v60, bracket 4–5, bozzetto in bozzetti/mana-veloce/) -----
+// Di partenza il mazzo ha il mana veloce che entra con le carte più giocate (d.est, la stima del Budget); con − / + si
+// sceglie quanto metterne (tw.fast, chiave = bracket + comandante + stile; senza voce = come di partenza). Le carte
+// scelte entrano bloccate e fanno posto ai Game Changer meno giocati; le altre di mana veloce restano fuori.
+function twFastInfo(d) {
+  if (d.est?.key !== JSON.stringify(d.targets)) return null;
+  const inc = (c) => lookup(d.idx, c.name)?.inclusion ?? 0;
+  const pool = twPool(d);
+  const list = fastList(pool, inc);
+  const max = Math.min(fastMax(tw.n), list.length);
+  const base = new Set(list.filter((c) => d.est.have.has(front(c.name))).map((c) => c.name));
+  const auto = Math.min(base.size, max);
+  const want = Math.min(tw.fast.get(twDataKey()) ?? auto, max);
+  const { pick, drop } = fastChoice(list, base, want);
+  const cmd = new Set(tw.pick.cards.map((c) => front(c.name)));
+  const byName = new Map();
+  pool.forEach((c) => { if (!byName.has(front(c.name))) byName.set(front(c.name), c); });
+  const gcHave = [...d.est.have].filter((n) => !cmd.has(n) && gameChanger({ name: n }) && gameChanger({ name: n }) !== 'fast').map((n) => byName.get(n) || { name: n });
+  const cmdGc = tw.pick.cards.filter(gameChanger).length;
+  const room = gcMakeRoom(gcHave, pick.length, tw.n, inc, cmdGc);
+  const avgN = (d.avg || []).filter((a) => a.qty && gameChanger({ name: a.name }) === 'fast').length;
+  return { inc, list, max, base, auto, want, pick, drop, room, gcHave, cmdGc, avgN,
+    add: pick.filter((c) => !base.has(c.name)), out: list.filter((c) => base.has(c.name) && !pick.some((p) => p.name === c.name)) };
+}
+const twFastPiece = (c) => !!tw.build?.fast?.has(c.name);
+function twFastSub(c) {
+  if (mainType(c) === 'Land') return 'Terra';
+  if ((catsOf(c) || []).includes('rocks')) return 'Roccia di mana';
+  return TYPE_NAMES[mainType(c)]?.replace(/i$/, 'o') || 'Artefatto';
+}
+function twFastHtml(d) {
+  const who = `${twShort()}${tw.theme.slug ? ` ${tw.theme.name}` : ''}`;
+  const L = BRACKET_LIMITS[tw.n];
+  const rule = L.gc === Infinity ? `Nel bracket ${tw.n} i Game Changer non hanno limite: scegli quanto mana veloce mettere, fino a ${fastMax(tw.n)}.`
+    : `Nel bracket ${tw.n} puoi avere ${L.gc} Game Changer, di cui al massimo ${L.fast} di mana veloce.`;
+  const f = twFastInfo(d);
+  if (!f) return `<div class="spanel fmp"><h4>Mana veloce</h4><p class="hint">${rule} Calcolo quanto ne ha il mazzo con le carte più giocate…</p></div>`;
+  if (!f.list.length) return `<div class="spanel fmp"><h4>Mana veloce</h4><p class="hint">${rule} Nei mazzi ${esc(who)} su EDHREC nessuno gioca carte di mana veloce.</p></div>`;
+  const full = L.gc !== Infinity && f.gcHave.length + f.cmdGc >= L.gc;
+  const names = (a) => a.map((c) => `<b>${esc(frontFace(c.name))}</b>`).join(', ');
+  const baseCards = f.list.filter((c) => f.base.has(c.name));
+  const now = !baseCards.length
+    ? `Con le carte più giocate il mazzo non ne ha${full ? `: i posti vanno a tutor e carte di vantaggio, più giocate nei mazzi ${esc(who)}` : ''}.`
+    : `Con le carte più giocate il mazzo ne ha ${baseCards.length === 1 ? 'una' : baseCards.length}: ${names(baseCards)}.`;
+  const pct = (c) => `nel ${f.inc(c)}% dei mazzi`;
+  const row = (c, sub, cls = '') => `<div class="fmr ${cls}">${c.art ? `<img src="${esc(c.art)}" alt="" loading="lazy">` : '<i class="noart"></i>'}<span class="t"><b>${gcName(c, esc(frontFace(c.name)))}</b><small>${esc(sub)}</small></span></div>`;
+  const chg = f.want !== f.auto;
+  const max = Math.max(3, f.max);
+  let body = '';
+  if (!chg) {
+    const next = f.want < f.max ? f.list.find((c) => !f.base.has(c.name)) : null;
+    const room = next ? gcMakeRoom(f.gcHave, f.want + 1, tw.n, f.inc, f.cmdGc)[0] : null;
+    if (next) body = `<p class="fmnext">Alzando, entra per primo <b>${esc(frontFace(next.name))}</b> (${pct(next)})${room ? ` al posto di <b>${esc(frontFace(room.name))}</b> (${f.inc(room)}%), il Game Changer meno giocato tra quelli scelti` : ''}.</p>`;
+  } else {
+    body = `<div class="fml">${f.add.length ? `<div class="fmh">Entrano</div>${f.add.map((c) => row(c, `${twFastSub(c)} · ${pct(c)}`)).join('')}` : ''}
+      ${f.out.length ? `<div class="fmh">Escono</div>${f.out.map((c) => row(c, `${twFastSub(c)} · ${pct(c)}`, 'out')).join('')}` : ''}
+      ${f.room.length ? `<div class="fmh">Fanno posto</div>${f.room.map((c) => row(c, `${GC_CATS[gameChanger(c)] || 'Game Changer'} · ${pct(c)}`, 'out')).join('')}` : ''}</div>`;
+  }
+  const gcTot = f.gcHave.length - f.room.length + f.pick.length + f.cmdGc;
+  const bar = L.gc === Infinity ? '' : `<div class="gcount">${Array.from({ length: L.gc }, (_, i) => `<i class="${i < f.pick.length ? 'f' : i < gcTot ? '' : 'e'}"></i>`).join('')}</div>`;
+  const tot = L.gc === Infinity ? `Game Changer: ${gcTot}` : `Game Changer: ${gcTot} su ${L.gc}`;
+  return `<div class="spanel fmp"><h4>Mana veloce</h4><p class="hint">${rule} ${now}</p>
+    <div class="goal"><span class="gl">Mana veloce<small>media dei mazzi: ${f.avgN} · di partenza: ${f.auto}</small></span>
+      <span class="stp ${chg ? 'chg' : ''}"><button data-fast="-1" aria-label="Meno">−</button><b>${f.want}</b><button data-fast="1" aria-label="Più">+</button></span>
+      <span class="gbar"><span class="tg" style="left:${(f.want / max) * 100}%"></span>${f.avgN !== f.want ? `<span class="mav" style="left:${(Math.min(f.avgN, max) / max) * 100}%"></span>` : ''}</span></div>
+    ${body}${bar}<p class="hint small">${tot}${f.pick.length && L.gc !== Infinity ? `, ${f.pick.length} di mana veloce (in oro)` : ''}. Entrano i più giocati nei mazzi ${esc(who)}; restano nel mazzo anche rifacendolo. Il mana veloce fa arrivare prima il comandante e le combo: lo vedi nella Velocità stimata dell'anteprima.</p></div>`;
 }
 // Riquadro dell'anteprima: carte intere dei pezzi e cosa fa.
 function twCloseRes(c) {
@@ -941,8 +1013,18 @@ async function twBuild() {
   const pool = twPool(d);
   const pieces = close ? close.pieces.filter((p) => !e.locked.has(p.name)).map((p) => pool.find((x) => x.name === p.name) || p) : [];
   const pn = new Set(pieces.map((p) => p.name));
+  // v60: mana veloce scelto negli Obiettivi: entra bloccato, il resto del mana veloce resta fuori
+  let fast = null;
+  if (tw.n >= 4 && tw.fast.has(twDataKey())) {
+    await twEstimate(d);
+    if (!tw || tw.building !== key) return;
+    const f = twFastInfo(d);
+    if (f) fast = { pick: f.pick.filter((c) => !e.locked.has(c.name) && !pn.has(c.name)), drop: f.drop.filter((n) => !pn.has(n) && !e.locked.has(n)) };
+  }
+  const fn = new Set((fast?.pick || []).map((c) => c.name));
   const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool, idx: d.idx, avg: d.avg, catsOf, findCombos,
-    locked: [...[...e.locked.values()].map((x) => x.card), ...pieces], excluded: [...e.excl.keys()].filter((n) => !pn.has(n)), budget: twBudgetOn() ? { ...tw.budget } : null });
+    locked: [...[...e.locked.values()].map((x) => x.card), ...pieces, ...(fast?.pick || [])],
+    excluded: [...e.excl.keys()].filter((n) => !pn.has(n) && !fn.has(n)).concat(fast?.drop || []), budget: twBudgetOn() ? { ...tw.budget } : null });
   if (!tw || tw.building !== key) return;
   tw.building = '';
   tw.redo = false;
@@ -956,7 +1038,7 @@ async function twBuild() {
   const known = Array.isArray(b.combos);
   const speed = simulate({ deck: { ...b.deck, commanders: tw.pick.cards }, combos: known ? deckCombos(b.deck, b.combos) : [], games: CONFIG.BRACKET_GAMES });
   if (known) b.report = bracketReport(b.deck, b.combos, speed);
-  tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket, close, speed, speedKnown: known };
+  tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket, close, fast: fn, speed, speedKnown: known };
   if (tw.step === 5) renderTailor();
 }
 // Nome nelle righe con la sigla GC dorata se la carta è un Game Changer (v51: anteprime del su misura e Controlli).
@@ -969,6 +1051,7 @@ function twWhy(c) {
     const others = tw.build.close.cards.filter((n) => n !== front(c.name)).map((n) => n.split(',')[0]);
     return `Combo per chiudere · con ${others.join(', ')}`;
   }
+  if (twFastPiece(c)) return 'Mana veloce · scelto da te';
   const L = twEd().locked.get(c.name);
   if (L?.why) return L.why;
   const bs = tw.build.budget?.swaps.find((x) => x.in.name === c.name);
@@ -999,7 +1082,7 @@ function twRow(c, i, sec) {
   const m = lookup(tw.build.idx, c.name);
   const e = twEd();
   const out = e.excl.get(c.name)?.p;
-  const piece = twClosePiece(c);
+  const piece = twClosePiece(c) || twFastPiece(c);
   const lock = piece || e.locked.has(c.name);
   const why = out ? 'Esclusa · tocca per rimetterla' : twWhy(c);
   // le terre base non si bloccano né si scambiano: le loro quantità seguono il mazzo medio
@@ -1291,6 +1374,15 @@ async function twClick(e) {
   }
   const bp = e.target.closest('[data-bp]');
   if (bp) { tw.budget.per = +bp.dataset.bp; renderTailor(); return; }
+  const fst = e.target.closest('[data-fast]');
+  if (fst) {
+    const f = twFastInfo(tw.datas.get(twDataKey()));
+    if (!f) return;
+    const w = Math.max(0, Math.min(f.max, f.want + +fst.dataset.fast));
+    if (w === f.auto) tw.fast.delete(twDataKey()); else tw.fast.set(twDataKey(), w);
+    renderTailor();
+    return;
+  }
   const cc = e.target.closest('[data-cc]');
   if (cc) { if (cc.dataset.cc) tw.close.set(twDataKey(), cc.dataset.cc); else tw.close.delete(twDataKey()); renderTailor(); return; }
   const ccard = e.target.closest('[data-ccard]');
