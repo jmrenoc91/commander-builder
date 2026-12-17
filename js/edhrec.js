@@ -163,7 +163,7 @@ export function averageDiff(deck, avg) {
 export const FILL_KEYS = ['land', ...CONFIG.CATEGORIES.map((c) => c.key)];
 
 // Funzioni di una carta per il completamento: le terre contano anche come "land".
-const fillCats = (c, catsOf) => {
+export const fillCats = (c, catsOf) => {
   const cats = catsOf(c) || [];
   return mainType(c) === 'Land' ? ['land', ...cats] : cats;
 };

@@ -1425,3 +1425,20 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .tredo button:disabled { opacity: .5; }
 .tredo svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cf:has(.tredo) .cf-body { padding-bottom: calc(180px + var(--safe-bottom)); }
+
+/* v55: budget del Nuovo mazzo su misura (passo Obiettivi e anteprima) */
+.bgp .bgl { margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: #e8ebf0; }
+.bgpills { display: flex; flex-wrap: wrap; gap: 8px; }
+.bgpills button { padding: 8px 13px; border-radius: 999px; font-size: 13.5px; color: #e8ebf0; background: var(--pill-bg); box-shadow: var(--pill-sh); }
+.bgpills button.on { color: #14161b; font-weight: 600; background: linear-gradient(135deg, #f3f5f9, #a3abb9); box-shadow: 0 4px 14px rgba(220,228,240,.2); }
+.bgp .hint b { color: #e8ebf0; }
+.bgp .hint.small { margin-top: 14px; font-size: 12px; }
+.bgres .bgtop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bgres .bgtop span { font-size: 14px; color: var(--muted); }
+.bgres .bgtop b { font-size: 22px; color: #f3f5f9; font-weight: 700; margin-right: 4px; }
+.bgres .bgtop small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.bgbar { position: relative; height: 8px; margin: 10px 0; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.bgbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: linear-gradient(90deg, #a3abb9, #f3f5f9); }
+.bgbar.over i { background: linear-gradient(90deg, #c9867e, #ff9b8f); }
+.bgres p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.cf .blk .bk1 b { color: #e8ebf0; font-weight: 600; }

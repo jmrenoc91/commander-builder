@@ -1014,7 +1014,7 @@ test('parseSpellbookAlmost: combo a cui manca una carta sola (v40)', () => {
 });
 
 // ---------- v47: Nuovo mazzo su misura ----------
-import { colorSlug, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets, bracketOut, buildCompletion, notOnEdhrec } from '../js/sumisura.js';
+import { colorSlug, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets, bracketOut, buildCompletion, notOnEdhrec, fitBudget, similarity } from '../js/sumisura.js';
 import { pageIndex as pIdx } from '../js/edhrec.js';
 
 test('su misura: indirizzi EDHREC della classifica e colori', () => {
@@ -1144,6 +1144,48 @@ test('su misura (v54): carte bloccate restano, escluse non entrano, nelle combo 
   assert.equal(r.deck.cards.find((c) => c.name === 'Forest').qty, 20);
   assert.equal(r.deck.cards.find((c) => c.name === 'Swamp').qty, 15);
   assert.equal(names.filter((x) => x === 'Dual').length, 1);
+});
+
+test('budget (v55): la carta troppo cara lascia il posto a una simile più economica', async () => {
+  const cats = { 'Cara Rimozione': ['removal'], 'Rimozione Media': ['removal'], 'Rimozione Povera': ['removal'], 'Pescata Povera': ['draw'],
+    'Roccia Cara': ['rocks'], 'Roccia Povera': ['rocks'] };
+  const catsOf = (c) => cats[c.name] || [];
+  const forest = card({ name: 'Forest', type_line: 'Basic Land — Forest', eur: '0.10' });
+  const caraRim = card({ name: 'Cara Rimozione', eur: '30', cmc: 2, oracle_text: 'Destroy target artifact or enchantment.' });
+  const media = card({ name: 'Rimozione Media', eur: '4', cmc: 2, oracle_text: 'Destroy target artifact or enchantment. Draw a card.' });
+  const povera = card({ name: 'Rimozione Povera', eur: '0.50', cmc: 5, type_line: 'Sorcery', oracle_text: 'Exile target permanent.' });
+  const pescata = card({ name: 'Pescata Povera', eur: '0.20', cmc: 2, oracle_text: 'Draw two cards.' });
+  const roccia = card({ name: 'Roccia Cara', type_line: 'Artifact', eur: '50', cmc: 0, oracle_text: '{T}: Add {C}{C}.' });
+  const rocciaP = card({ name: 'Roccia Povera', type_line: 'Artifact', eur: '1', cmc: 2, oracle_text: '{T}: Add {C}.' });
+  const senza = card({ name: 'Senza Prezzo', eur: null, oracle_text: 'Destroy target artifact.' });
+  const idx = pIdx({ lists: [{ title: 'x', cards: [caraRim, media, povera, pescata, roccia, rocciaP, senza].map((c) => ({ name: c.name, inclusion: 40, synergy: 0 })) }] });
+  // la sostituta ha la stessa funzione, il testo più simile e costa meno; mai una pescata al posto di una rimozione
+  assert.ok(similarity(caraRim, media, catsOf) > similarity(caraRim, povera, catsOf));
+  assert.equal(similarity(caraRim, pescata, catsOf), null);
+  assert.equal(similarity(caraRim, forest, catsOf), null);
+  const pool = [caraRim, media, povera, pescata, roccia, rocciaP, senza, forest];
+  const cards = [{ ...caraRim }, { ...roccia }, { ...forest, qty: 10 }];
+  // tetto per carta: escono le carte sopra 5 €
+  const a = fitBudget({ cards, pool, idx, catsOf, per: 5 });
+  assert.deepEqual(a.cards.map((c) => c.name), ['Rimozione Media', 'Roccia Povera', 'Forest']);
+  assert.deepEqual(a.swaps.map((x) => [x.out.name, x.in.name]), [['Roccia Cara', 'Roccia Povera'], ['Cara Rimozione', 'Rimozione Media']]);
+  // tetto del mazzo: si sostituisce finché si sta nel budget, anche due volte la stessa carta (la partenza resta quella)
+  const b = fitBudget({ cards, pool, idx, catsOf, total: 3 });
+  assert.deepEqual(b.cards.map((c) => c.name).sort(), ['Forest', 'Rimozione Povera', 'Roccia Povera']);
+  assert.ok(b.total <= 3 && b.over === 0);
+  assert.equal(b.swaps.find((x) => x.in.name === 'Rimozione Povera').out.name, 'Cara Rimozione');
+  // una carta tolta perché cara non torna come sostituta: con la Media nel mazzo e la Cara tolta, al posto della
+  // Media va la Povera e non di nuovo la Cara
+  const d = fitBudget({ cards: [{ ...media }, { ...caraRim }], pool, idx, catsOf, per: 1 });
+  assert.ok(!d.cards.some((x) => x.name === 'Cara Rimozione'));
+  // carte bloccate e terre base non si toccano; budget impossibile: over > 0
+  const c = fitBudget({ cards, pool, idx, catsOf, total: 3, keep: new Set(['Roccia Cara']) });
+  assert.ok(c.cards.some((x) => x.name === 'Roccia Cara') && c.over > 0);
+  // nel Nuovo mazzo su misura
+  const cmd = card({ name: 'Boss', type_line: 'Legendary Creature — Elf', color_identity: ['G'] });
+  const targets = { land: 10, rocks: 1, ramp: 0, draw: 0, removal: 1, wipe: 0, tutor: 0, counter: 0 };
+  const r = await buildTailored({ commanders: [cmd], n: 3, targets, pool, idx, avg: [{ name: 'Forest', qty: 10 }], catsOf, size: 12, budget: { total: 0, per: 5 } });
+  assert.ok(r.budget && r.deck.cards.every((x) => +x.eur <= 5 || x.eur == null), r.deck.cards.map((x) => x.name + x.eur).join());
 });
 
 test('completa su misura (v48): escono le carte che il bracket non ammette, il resto si completa', async () => {

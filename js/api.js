@@ -194,6 +194,19 @@ export async function italianNames(oracleIds, groupSize = 15) {
   return out;
 }
 
+// Stampa più economica (prezzo Cardmarket normale) di ogni carta, per il budget del Nuovo mazzo su misura (v55).
+// Scryfall sceglie con prefer:eur-low tra le stampe di carta; a gruppi di CHEAP_GROUP carte per ricerca.
+// → Map oracle_id → carta ridotta (solo le carte che hanno una stampa con prezzo)
+export async function cheapestPrints(oracleIds, groupSize = CONFIG.CHEAP_GROUP) {
+  const out = new Map();
+  for (let i = 0; i < oracleIds.length; i += groupSize) {
+    const group = oracleIds.slice(i, i + groupSize);
+    const q = `(${group.map((id) => `oracleid:${id}`).join(' or ')}) prefer:eur-low -is:digital`;
+    (await searchAll(q, { unique: 'cards' })).forEach((c) => { if (c.eur) out.set(c.oracle_id, c); });
+  }
+  return out;
+}
+
 // ---------- EDHREC ----------
 export { edhrecSlug } from './edhrec.js';
 

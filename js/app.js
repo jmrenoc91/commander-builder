@@ -446,7 +446,7 @@ function twGet(path) {
 function startTailor() {
   tw = { step: 1, max: 1, n: 0, period: '', colors: [], q: '', ranks: new Map(), search: null, shown: [], pick: null,
     cmdPages: new Map(), theme: null, datas: new Map(), build: null, building: '', name: '', open: new Set(['Creature']),
-    edits: new Map(), swapOpen: '', redo: false };
+    edits: new Map(), swapOpen: '', redo: false, budget: { total: 0, per: 0 } };
   location.hash = '#/new/1';
 }
 const twGo = (step) => { tw.max = step; location.hash = `#/new/${step}`; };
@@ -696,7 +696,7 @@ function twStep4() {
     const hint = avg
       ? `Si parte dalla media dei mazzi ${esc(who)} ${d.inBracket ? `di bracket ${tw.n}` : 'di tutti i bracket'}. Puoi cambiarle: il resto lo riempio con le carte più in sinergia, poi con le più giocate.`
       : 'EDHREC non ha un mazzo medio per questa scelta: si parte dalle fasce consigliate. Il resto lo riempio con le carte più in sinergia, poi con le più giocate.';
-    body = `<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
+    body = `${twBudgetHtml(d)}<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
       ${FILL_KEYS.map((k) => {
         const tg = d.targets[k];
         const ref = avg ? avg[k] : tg;
@@ -713,7 +713,48 @@ function twStep4() {
 // ----- passo 5: anteprima -----
 const TW_TYPES = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle', 'Land', 'Other'];
 let twSbDown = false; // Spellbook non ha risposto: per questa creazione si usano le combo EDHREC
-const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}|${twEd().v}`;
+const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}|${twEd().v}|${tw.budget.total}|${tw.budget.per}`;
+// ----- budget (v55, bozzetto in bozzetti/budget/) -----
+const twBudgetOn = () => !!(tw.budget.total || tw.budget.per);
+const eur0 = (v) => euro(Math.round(v)).replace(',00', '');
+// Stampe più economiche delle candidate (una volta per bracket + comandante + stile): d.cheapPool = candidate con
+// quelle stampe. Se Scryfall non risponde restano le stampe di sempre (d.cheapFail).
+function twCheap(d) {
+  d.cheapP ||= (async () => {
+    try {
+      const ids = [...new Set(d.pool.filter((c) => !isBasic(c) && c.oracle_id).map((c) => c.oracle_id))];
+      const cheap = await api.cheapestPrints(ids);
+      d.cheapPool = d.pool.map((c) => { const x = cheap.get(c.oracle_id); return x && x.name === c.name ? x : c; });
+    } catch { d.cheapPool = d.pool; d.cheapFail = true; }
+  })();
+  return d.cheapP;
+}
+const twPool = (d) => (twBudgetOn() && d.cheapPool) || d.pool;
+// Quanto costerebbero le 99 carte senza budget (stampe più economiche, combo non controllate), per il passo 4.
+async function twEstimate(d) {
+  const key = JSON.stringify(d.targets);
+  if (d.est?.key === key || d.estKey === key) return;
+  d.estKey = key;
+  await twCheap(d);
+  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: d.cheapPool, idx: d.idx, avg: d.avg, catsOf });
+  if (!tw || d.estKey !== key) return;
+  d.est = { key, value: b.deck.cards.reduce((s, c) => s + cardPrice(c) * c.qty, 0) };
+  if (tw.step === 4 && tw.datas.get(twDataKey()) === d) renderTailor();
+}
+function twBudgetHtml(d) {
+  const B = tw.budget;
+  const est = d.est?.key === JSON.stringify(d.targets) ? d.est.value : null;
+  if (est == null) twEstimate(d);
+  const pill = (attr, v, label, on) => `<button class="${on ? 'on' : ''}" data-${attr}="${v}">${label}</button>`;
+  const other = B.total && !CONFIG.BUDGET_TOTALS.includes(B.total);
+  return `<div class="spanel bgp"><h4>Budget</h4>
+    <p class="hint">Quanto vuoi spendere per le 99 carte (il comandante non conta). ${est != null ? `Con le carte più giocate il mazzo costerebbe circa <b>${eur0(est)}</b>.` : 'Calcolo quanto costerebbe con le carte più giocate…'}</p>
+    <div class="bgl">Tutto il mazzo</div>
+    <div class="bgpills">${pill('bt', 0, 'Nessun limite', !B.total)}${CONFIG.BUDGET_TOTALS.map((v) => pill('bt', v, `${v} €`, B.total === v)).join('')}${pill('bt', -1, other ? `Altro: ${B.total} €` : 'Altro…', other)}</div>
+    <div class="bgl">Al massimo per carta</div>
+    <div class="bgpills">${pill('bp', 0, 'Nessuno', !B.per)}${CONFIG.BUDGET_PER_CARD.map((v) => pill('bp', v, `${v} €`, B.per === v)).join('')}</div>
+    <p class="hint small">Se una carta costa troppo la sostituisco con una più economica che fa cose simili (stessa funzione, testo e costo vicini). Prezzi Cardmarket da Scryfall, della stampa più economica${d.cheapFail ? ' (ora Scryfall non risponde: uso la stampa più comune)' : ''}.</p></div>`;
+}
 // v54, anteprima su cui lavorare (bozzetto in bozzetti/anteprima/): modifiche dell'utente per bracket + comandante + stile.
 // locked: nome → { card, why, p, swap? } (bloccate e scambiate: restano rifacendo il mazzo);
 // excl: nome → { card, p } (escluse: con p ancora nel mazzo, barrate, finché non si rifà; poi in "Escluse da te");
@@ -742,8 +783,9 @@ function twAlts(c) {
   const isLand = (x) => mainType(x) === 'Land';
   const inc = (x) => lookup(B.idx, x.name)?.inclusion ?? 0;
   const seen = new Set();
-  const list = tw.datas.get(twDataKey()).pool
+  const list = twPool(tw.datas.get(twDataKey()))
     .filter((x) => !out.has(x.name) && !seen.has(x.name) && seen.add(x.name) && !isBasic(x) && isLand(x) === isLand(c))
+    .filter((x) => !tw.budget.per || cardPrice(x) <= tw.budget.per)
     .filter((x) => (key ? (catsOf(x) || []).includes(key) : mainType(x) === mainType(c)))
     .filter((x) => !gameChanger(x) || gcLeft > 0)
     .sort((x, y) => inc(y) - inc(x)).slice(0, CONFIG.TAILOR_SWAP_ALTS);
@@ -768,8 +810,9 @@ async function twBuild() {
     return edh;
   };
   const e = twEd();
-  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: d.pool, idx: d.idx, avg: d.avg, catsOf, findCombos,
-    locked: [...e.locked.values()].map((x) => x.card), excluded: [...e.excl.keys()] });
+  if (twBudgetOn()) await twCheap(d);
+  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: twPool(d), idx: d.idx, avg: d.avg, catsOf, findCombos,
+    locked: [...e.locked.values()].map((x) => x.card), excluded: [...e.excl.keys()], budget: twBudgetOn() ? { ...tw.budget } : null });
   if (!tw || tw.building !== key) return;
   tw.building = '';
   tw.redo = false;
@@ -788,6 +831,8 @@ const gcName = (c, html) => { const b = cardBadges(c); return b ? `<span class="
 function twWhy(c) {
   const L = twEd().locked.get(c.name);
   if (L?.why) return L.why;
+  const bs = tw.build.budget?.swaps.find((x) => x.in.name === c.name);
+  if (bs) return `Più economica · al posto di ${frontFace(bs.out.name)}`;
   const m = lookup(tw.build.idx, c.name) || {};
   const a = tw.build.plan.add.find((x) => x.card.name === c.name) || {};
   const syn = m.synergy != null && m.synergy >= CONFIG.FILL_SYNERGY_MIN ? `sinergia +${m.synergy}` : '';
@@ -830,7 +875,7 @@ function twSwapHtml(c) {
       <div class="iinfo"><span class="inum">${m.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${m.synergy ? `<span class="${m.synergy > 0 ? 'pos' : 'neg'}">${m.synergy > 0 ? '+' : '−'}${Math.abs(m.synergy)}</span>` : ''}${cardBadges(x)}</span>
       <button class="addb" data-tsw="${i}" aria-label="Metti al posto di ${esc(frontFace(c.name))}">${ICON.swap}</button></div></div>`;
   };
-  return `<div class="tswap"><div class="tsh"><span><b>Al posto di ${esc(frontFace(c.name))}</b><small>${esc(lab)} · le più giocate che non hai, adatte al bracket ${tw.n}</small></span>
+  return `<div class="tswap"><div class="tsh"><span><b>Al posto di ${esc(frontFace(c.name))}</b><small>${esc(lab)} · le più giocate che non hai, adatte al bracket ${tw.n}${tw.budget.per ? ` e sotto ${tw.budget.per} €` : ''}</small></span>
     <button class="tsx" data-tw="swapclose" aria-label="Chiudi">${ICON.close}</button></div>
     ${list.length ? `<div class="gstrip">${list.map(card).join('')}</div>
     <p class="note">Tocca ${ICON.swap} sotto una carta per metterla al suo posto: resterà anche se rifai il mazzo.</p>` : '<p class="note">Tra le carte EDHREC non ce ne sono altre adatte.</p>'}</div>`;
@@ -878,7 +923,7 @@ function twStep5() {
   const others = [...new Set(blk.filter((b) => !b.with).map((b) => b.why))];
   const noteParts = [
     combos.length ? `${combos.map((b) => frontFace(b.card.name)).join(' e ')} ${combos.length > 1 ? 'farebbero' : 'farebbe'} combo da 2 carte (con ${[...new Set(combos.flatMap((b) => b.with))].join(', ')})` : '',
-    others.length ? `${combos.length ? 'le altre' : 'sono'}: ${others.join(', ')}` : '',
+    others.length ? `${combos.length ? 'le altre: ' : ''}${others.join(', ')}` : '',
   ].filter(Boolean);
   const who = `${twShort()}${tw.theme.slug ? ` ${tw.theme.name}` : ''}`;
   const groups = twGroups();
@@ -900,6 +945,7 @@ function twStep5() {
   <div class="spanel"><div class="res"><div class="big"><b>${tw.n}</b><span>${BRACKETS[tw.n].name}</span></div>
     <div class="rtx"><b>${ok ? `Rispetta il bracket ${tw.n}` : `Per l'app è bracket ${r.appLabel}`}</b><span>${esc(facts.join(', '))}.</span>
     <span class="ck">${B.src ? ICON.check : ''}${check}</span></div></div></div>
+  ${B.budget ? twBudgetRes(B) : ''}
   ${B.plan.left ? `<p class="note">Restano ${B.plan.left} posti liberi: tra le carte EDHREC non ce ne sono altre adatte al bracket e agli obiettivi.</p>` : ''}
   ${groups.map((g, gi) => {
     const sum = sectionSummary(g.list);
@@ -909,6 +955,7 @@ function twStep5() {
       <span class="stot">${euro(sum.total)}</span><span class="chev">${ICON.chev}</span></button>
       <div class="panel">${g.list.map((c, i) => twRow(c, i, gi)).join('')}</div></div>`;
   }).join('')}
+  ${B.budget?.swaps.length ? twDearHtml(B, who) : ''}
   ${blk.length ? `<div class="sec"><span class="st">Non entrano per il bracket</span><span class="sn">${blk.length}</span></div>
   <div class="blk">${blk.map((b, i) => `<button class="bk1" data-blk="${i}"><img src="${esc(b.card.img)}" alt="" loading="lazy"><span>${b.inc}% · ${b.with ? 'combo da 2 carte' : /^Game Changer/.test(b.why) ? 'Game Changer' : esc(b.why)}</span></button>`).join('')}</div>
   <p class="note">Le giocano molti mazzi ${esc(who)}, ma nel bracket ${tw.n} non sono ammesse${noteParts.length ? `: ${esc(noteParts.join('; '))}` : ''}.</p>` : ''}
@@ -917,6 +964,30 @@ function twStep5() {
   </div>${pn || tw.redo ? `<div class="tredo"><span><b>${tw.redo ? 'Rifaccio il mazzo…' : `${pn} ${pn === 1 ? 'modifica' : 'modifiche'}`}</b><small>${tw.redo ? 'Controllo anche le combo' : esc(pTxt)}</small></span>
     <button data-tw="redo" ${tw.redo ? 'disabled' : ''}>${ICON.flip}Rifai il mazzo</button></div>` : ''}
   ${twBar('<button class="bk" data-tw="back">Obiettivi</button>', 'Crea il mazzo', !!(pn || tw.redo))}`;
+}
+
+// Riquadro del budget nell'anteprima: spesa delle 99 carte contro il budget, sostituzioni fatte.
+function twBudgetRes(B) {
+  const R = B.budget;
+  const lim = tw.budget.total;
+  const n = R.swaps.length;
+  const txt = [
+    n ? `${n} ${n === 1 ? 'carta troppo cara sostituita' : 'carte troppo care sostituite'} con altre più economiche che fanno cose simili${tw.budget.per ? `, nessuna sopra ${tw.budget.per} €` : ''}.` : 'Nessuna carta da sostituire: il mazzo ci sta già.',
+    R.over ? `Non ci sta del tutto: tra le carte EDHREC non ci sono altre sostitute più economiche (${eur0(R.over)} oltre).` : '',
+    R.noPrice ? `${R.noPrice === 1 ? '1 carta senza prezzo su Scryfall non conta' : `${R.noPrice} carte senza prezzo su Scryfall non contano`}.` : '',
+  ].filter(Boolean).join(' ');
+  return `<div class="spanel bgres"><div class="bgtop"><span><b>${eur0(R.total)}</b>${lim ? ` su ${eur0(lim)} di budget` : ` · al massimo ${tw.budget.per} € a carta`}</span><small>le 99 carte</small></div>
+    ${lim ? `<div class="bgbar ${R.over ? 'over' : ''}"><i style="width:${Math.min(100, (R.total / lim) * 100)}%"></i></div>` : ''}<p>${esc(txt)}</p></div>`;
+}
+// Le carte rimaste fuori per il budget, dalle più giocate: tocco → scheda con swipe.
+function twDearHtml(B, who) {
+  const inc = (c) => lookup(B.idx, c.name)?.inclusion ?? 0;
+  const list = B.budget.swaps.map((x) => x.out).sort((a, b) => inc(b) - inc(a)).slice(0, 12);
+  tw.dearShown = list;
+  const lim = tw.budget.total ? eur0(tw.budget.total) : `${tw.budget.per} € a carta`;
+  return `<div class="sec"><span class="st">Troppo care</span><span class="sn">${B.budget.swaps.length}</span></div>
+  <div class="blk">${list.map((c, i) => `<button class="bk1" data-dear="${i}"><img src="${esc(c.img)}" alt="" loading="lazy"><span>${inc(c)}% · <b>${euro(cardPrice(c))}</b></span></button>`).join('')}</div>
+  <p class="note">Le giocano molti mazzi ${esc(who)}, ma con ${lim} non ci stanno: al loro posto ho messo carte più economiche che fanno cose simili (nel mazzo hanno «Più economica · al posto di…»).</p>`;
 }
 
 function twCreate() {
@@ -999,6 +1070,22 @@ function twSwap(oldName, alt) {
 async function twClick(e) {
   const ta = e.target.closest('[data-ta]');
   if (ta) { twAct(ta.dataset.ta, ta.dataset.n); return; }
+  const bt = e.target.closest('[data-bt]');
+  if (bt) {
+    let v = +bt.dataset.bt;
+    if (v < 0) {
+      const t = await dialog({ title: 'Budget per le 99 carte', body: 'Quanti euro, comandante escluso.', input: tw.budget.total ? String(tw.budget.total) : '', ok: 'Usa' });
+      if (t === null || !tw) return;
+      v = Math.round(parseFloat(t.replace(',', '.').replace(/[^\d.]/g, '')) || 0);
+    }
+    tw.budget.total = Math.max(0, v);
+    renderTailor();
+    return;
+  }
+  const bp = e.target.closest('[data-bp]');
+  if (bp) { tw.budget.per = +bp.dataset.bp; renderTailor(); return; }
+  const dear = e.target.closest('[data-dear]');
+  if (dear) { openCard(tw.dearShown[+dear.dataset.dear], { nav: { items: tw.dearShown, i: +dear.dataset.dear, get: (x) => x } }); return; }
   const tsw = e.target.closest('[data-tsw]');
   if (tsw) { const alt = tw.altsShown[+tsw.dataset.tsw]; if (alt) twSwap(tw.swapOpen, alt); return; }
   const al = e.target.closest('[data-alt]');

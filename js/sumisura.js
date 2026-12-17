@@ -4,7 +4,8 @@
 // dalle candidate le carte che il bracket non ammette; poi si controllano le combo da 2 carte e si rifà il piano.
 import { CONFIG } from './config.js';
 import { gameChanger, isMassLandDenial, givesExtraTurn, deckCombos, isTwoCard, bracketReport, front } from './bracket.js';
-import { planFill, lookup, FILL_KEYS } from './edhrec.js';
+import { planFill, lookup, FILL_KEYS, fillCats } from './edhrec.js';
+import { cardPrice, isBasic, mainType } from './rules.js';
 
 // Nomi dei bracket negli indirizzi EDHREC (commanders/<nome>.json, commanders/<slug>/<nome>.json …).
 export const BRACKET_SUBS = [null, 'exhibition', 'core', 'upgraded', 'optimized', 'cedh'];
@@ -124,11 +125,12 @@ export function tailoredName(commanders, theme = '') {
 // Crea il mazzo. findCombos(mazzo) → combo nel formato di parseSpellbook (null = non controllare).
 // Se il bracket non ammette combo da 2 carte, a ogni giro si scarta la carta nuova meno giocata di una combo da 2
 // e si rifà il piano (al massimo `rounds` giri). Se findCombos fallisce, il mazzo resta com'è (checked: false).
+// budget = { total, per } in € (0 = nessun limite; v55): dopo il piano le carte troppo care si sostituiscono (fitBudget).
 // locked = carte che restano comunque (bloccate o scambiate nell'anteprima, v54), excluded = nomi che non entrano.
-// → { plan, deck, blocked: [{ card, why, with? }], combos, checked, report }
+// → { plan, deck, blocked: [{ card, why, with? }], combos, checked, budget (risultato di fitBudget o null), report }
 export async function buildTailored({
   commanders, n, targets, pool, idx, avg = [], catsOf, findCombos = null, rounds = CONFIG.TAILOR_COMBO_ROUNDS,
-  locked = [], excluded = [],
+  locked = [], excluded = [], budget = null,
 }) {
   const inc = (c) => lookup(idx, c.name)?.inclusion ?? 0;
   // v54: carte bloccate dall'utente (restano, contano nei limiti del bracket) ed escluse (non entrano)
@@ -143,22 +145,112 @@ export async function buildTailored({
   let deck;
   let combos = null;
   let checked = false;
+  let fit = null;
   for (let r = 0; ; r++) {
     plan = planFill({ deck: base, targets, pool: ok.filter((c) => !banned.has(c.name)), idx, avg, catsOf, fresh: true });
     deck = { ...base, cards: [...keep, ...plan.add.map((a) => ({ ...a.card, qty: a.qty, foil: false }))] };
+    // v55: budget, le carte troppo care si sostituiscono con altre simili più economiche
+    if (budget && (budget.total || budget.per)) {
+      fit = fitBudget({ cards: deck.cards, pool: ok.filter((c) => !banned.has(c.name)), idx, catsOf, total: budget.total, per: budget.per,
+        keep: new Set(keep.map((c) => c.name)) });
+      deck = { ...deck, cards: fit.cards };
+    }
     if (!findCombos) break;
     try { combos = await findCombos(deck); checked = true; } catch { combos = null; checked = false; break; }
     if (BRACKET_LIMITS[n].two || r >= rounds) break;
     // esce sempre il pezzo scelto dall'app, mai una carta bloccata
     const two = deckCombos(deck, combos).filter(isTwoCard);
     const bad = new Set(two.flatMap((c) => c.cards.filter((x) => !cmd.has(x))));
-    const worst = plan.add.filter((a) => bad.has(front(a.card.name))).sort((x, y) => inc(x.card) - inc(y.card))[0];
+    const kept = new Set(keep.map((c) => c.name));
+    const worst = deck.cards.filter((c) => !kept.has(c.name) && bad.has(front(c.name))).sort((x, y) => inc(x) - inc(y))[0];
     if (!worst) break;
-    banned.add(worst.card.name);
-    const combo = two.find((c) => c.cards.includes(front(worst.card.name)));
-    blocked.push({ card: worst.card, why: 'combo da 2 carte', with: combo.cards.filter((x) => x !== front(worst.card.name)) });
+    banned.add(worst.name);
+    const combo = two.find((c) => c.cards.includes(front(worst.name)));
+    blocked.push({ card: worst, why: 'combo da 2 carte', with: combo.cards.filter((x) => x !== front(worst.name)) });
   }
-  return { plan, deck, blocked, combos, checked, report: bracketReport(deck, combos, null) };
+  return { plan, deck, blocked, combos, checked, budget: fit, report: bracketReport(deck, combos, null) };
+}
+
+// ---------- Budget (v55, Nuovo mazzo su misura) ----------
+// Parole del testo che non dicono cosa fa la carta (per la somiglianza tra due carte).
+const STOP = new Set(('that this with your from each when whenever into onto have then until card cards creature creatures target '
+  + 'player players opponent opponents control controls turn turns where there their they those other another under '
+  + 'battlefield instead also only more than less same this\'s could would were been does dont doesn\'t').split(' '));
+const words = (c) => new Set(((c.oracle_text || '').toLowerCase().replace(/\([^)]*\)/g, '').match(/[a-z']{4,}/g) || []).filter((w) => !STOP.has(w)));
+const jaccard = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; a.forEach((w) => { if (b.has(w)) n++; }); return n / (a.size + b.size - n); };
+
+// Quanto la carta r può prendere il posto di c: stesse funzioni (rocce, rimozioni…), stesso tipo, costo vicino,
+// testo simile; a parità, più giocata e più sinergica. null = non adatta (nessuna funzione in comune, terra con non terra).
+export function similarity(c, r, catsOf, meta = () => ({})) {
+  if ((mainType(c) === 'Land') !== (mainType(r) === 'Land')) return null;
+  const kc = fillCats(c, catsOf).filter((k) => FILL_KEYS.includes(k));
+  const kr = new Set(fillCats(r, catsOf));
+  const shared = kc.filter((k) => kr.has(k)).length;
+  if (kc.length && !shared) return null;
+  const m = meta(r);
+  return 3 * shared - 2 * (kc.length - shared) + (mainType(c) === mainType(r) ? 2 : 0) - 0.5 * Math.abs((c.cmc || 0) - (r.cmc || 0))
+    + 4 * jaccard(words(c), words(r)) + (m.inclusion ?? 0) / 25 + Math.max(0, m.synergy ?? 0) / 50;
+}
+
+// Fa stare le carte nel budget. per = tetto per carta, total = tetto delle carte (comandante escluso), in €.
+// Ogni carta troppo cara (prima quelle sopra il tetto per carta, poi quelle che costano di più rispetto a quanto sono
+// giocate) si sostituisce con la candidata più simile (similarity) che costa meno; le carte senza prezzo non si scelgono
+// come sostitute. keep = nomi che non si toccano (bloccate). Le terre base restano.
+// → { cards, swaps: [{ out: carta di partenza, in: carta messa al suo posto }], total, over (€ oltre il budget), noPrice }
+export function fitBudget({ cards, pool, idx, catsOf, total = 0, per = 0, keep = new Set(), rounds = CONFIG.BUDGET_ROUNDS }) {
+  const price = cardPrice;
+  const meta = (c) => lookup(idx, c.name) || {};
+  const inc = (c) => meta(c).inclusion ?? 0;
+  cards = cards.map((c) => ({ ...c }));
+  const inDeck = new Set(cards.map((c) => c.name));
+  const seen = new Set();
+  const cands = pool.filter((c) => !isBasic(c) && c.eur && !seen.has(c.name) && seen.add(c.name));
+  const origin = new Map();
+  const gone = new Set(); // carte già tolte perché troppo care: non tornano come sostitute di un'altra
+  const fixed = (c) => keep.has(c.name) || isBasic(c);
+  const best = (c, cap) => {
+    let top = null;
+    let topS = -Infinity;
+    cands.forEach((r) => {
+      if (inDeck.has(r.name) || gone.has(r.name) || price(r) >= price(c) || (cap && price(r) > cap)) return;
+      const sc = similarity(c, r, catsOf, meta);
+      if (sc != null && sc > topS) { top = r; topS = sc; }
+    });
+    return top;
+  };
+  const swap = (c, r) => {
+    const i = cards.indexOf(c);
+    cards[i] = { ...r, qty: 1, foil: false };
+    inDeck.delete(c.name);
+    gone.add(c.name);
+    inDeck.add(r.name);
+    origin.set(r.name, origin.get(c.name) || c);
+    origin.delete(c.name);
+  };
+  const sum = () => cards.reduce((s, c) => s + price(c) * (c.qty || 1), 0);
+  if (per) {
+    [...cards].filter((c) => !fixed(c) && price(c) > per).sort((a, b) => price(b) - price(a)).forEach((c) => {
+      const r = best(c, per);
+      if (r) swap(c, r);
+    });
+  }
+  for (let n = 0; total && n < rounds && sum() > total; n++) {
+    const order = cards.filter((c) => !fixed(c) && price(c) > 0).sort((a, b) => price(b) / (inc(b) + 10) - price(a) / (inc(a) + 10));
+    let done = false;
+    for (const c of order) {
+      const r = best(c, per);
+      if (r) { swap(c, r); done = true; break; }
+    }
+    if (!done) break;
+  }
+  const t = sum();
+  return {
+    cards,
+    swaps: [...origin].map(([name, out]) => ({ out, in: cards.find((c) => c.name === name) })),
+    total: t,
+    over: total ? Math.max(0, t - total) : 0,
+    noPrice: cards.filter((c) => !isBasic(c) && !c.eur).length,
+  };
 }
 
 // ---------- Completa su misura (v48, dal bozzetto in bozzetti/completa/) ----------
