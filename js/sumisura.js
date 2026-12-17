@@ -36,6 +36,22 @@ export function colorLabel(colors) {
 }
 // Query Scryfall per i colori scelti (ricerca dei comandanti): identità esatta.
 export const colorQuery = (colors) => (colors?.length ? `id=${colors.includes('C') ? 'c' : colorKey([...colors]).toLowerCase()}` : '');
+// Ricerca del comandante coi colori (v59): esattamente quei colori, oppure meno colori se può avere un secondo
+// comandante (Partner, Background, Friends forever, compagno del Dottore) che porta agli altri.
+const PAIR_TEXT = '(o:partner or o:"choose a background" or o:"friends forever" or o:"doctor\'s companion" or t:"time lord")';
+export function pairColorQuery(colors) {
+  const q = colorQuery(colors);
+  if (!q || colors.includes('C')) return q;
+  const k = colorKey([...colors]).toLowerCase();
+  return k.length > 1 ? `(id=${k} or (id<${k} ${PAIR_TEXT}))` : q;
+}
+// I comandanti hanno esattamente i colori scelti? (nessun colore scelto = sempre; incolore = nessun colore)
+export function fitsColors(cards, colors) {
+  if (!colors?.length) return true;
+  const ids = new Set(cards.flatMap((c) => c.color_identity || []));
+  if (colors.includes('C')) return !ids.size;
+  return ids.size === colors.length && colors.every((c) => ids.has(c));
+}
 
 // Indirizzo della classifica: commanders/[<colori>/]<bracket>[/<periodo>].
 export function rankingPath(n, period = '', colors = []) {

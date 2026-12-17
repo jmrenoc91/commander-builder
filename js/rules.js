@@ -60,6 +60,21 @@ function partnerInfo(card) {
   };
 }
 
+// Che secondo comandante può avere (v59, coppie dalla ricerca del Nuovo mazzo su misura): null se nessuno.
+// I Background non ne hanno: si arriva a loro dal comandante con "Choose a Background".
+export function partnerKind(card) {
+  if (isBackground(card)) return null;
+  const p = partnerInfo(card);
+  if (p.withName) return { kind: 'with', label: `Partner with ${p.withName}`, name: p.withName };
+  if (p.plain) return { kind: 'partner', label: 'Partner' };
+  if (p.group) return { kind: 'group', label: `Partner—${p.group}`, name: p.group };
+  if (p.friends) return { kind: 'friends', label: 'Friends forever' };
+  if (p.chooseBackground) return { kind: 'background', label: 'Background' };
+  if (p.doctorsCompanion) return { kind: 'companion', label: "Doctor's companion" };
+  if (p.isDoctor) return { kind: 'doctor', label: 'Dottore' };
+  return null;
+}
+
 // Due comandanti insieme: partner, "partner with", friends forever, background, companion del Dottore.
 export function pairAllowed(a, b) {
   const pa = partnerInfo(a);

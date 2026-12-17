@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import * as api from './api.js';
 import * as store from './store.js';
 import {
-  validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed,
+  validate, stats, deckIdentity, deckCount, mainType, maxCopies, canBeCommander, pairAllowed, partnerKind,
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
   filterPrints, artGroups, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
   tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo,
@@ -16,7 +16,7 @@ import {
   FILL_KEYS, fillCounts, averageTargets, pageTargets, mergeTargets, TITLES, parsePage, parseAverageDeck,
 } from './edhrec.js';
 import {
-  BRACKET_SUBS, PERIODS, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, defaultTargets, tailoredName, buildTailored,
+  BRACKET_SUBS, PERIODS, colorLabel, colorQuery, pairColorQuery, fitsColors, rankingPath, parseRanking, rankingCards, defaultTargets, tailoredName, buildTailored,
   BRACKET_LIMITS, bracketOut, buildCompletion, closingCombos, isWinCombo, comboKey,
 } from './sumisura.js';
 
@@ -446,7 +446,7 @@ function twGet(path) {
 function startTailor() {
   tw = { step: 1, max: 1, n: 0, period: '', colors: [], q: '', ranks: new Map(), search: null, shown: [], pick: null,
     cmdPages: new Map(), theme: null, datas: new Map(), build: null, building: '', name: '', open: new Set(['Creature']),
-    edits: new Map(), swapOpen: '', redo: false, budget: { total: 0, per: 0 }, close: new Map() };
+    edits: new Map(), swapOpen: '', redo: false, budget: { total: 0, per: 0 }, close: new Map(), pp: new Map(), ppBase: null };
   location.hash = '#/new/1';
 }
 const twGo = (step) => { tw.max = step; location.hash = `#/new/${step}`; };
@@ -511,7 +511,7 @@ async function twRunSearch() {
   const my = ++twSearchSeq;
   tw.search = { q, loading: true, list: [] };
   twDrawList();
-  const query = ['is:commander legal:commander', colorQuery(tw.colors), q].filter(Boolean).join(' ');
+  const query = ['is:commander legal:commander', pairColorQuery(tw.colors), q].filter(Boolean).join(' ');
   try {
     let r = await api.search(`${query} prefer:default`);
     // Niente in inglese: riprovo col nome italiano, poi prendo le versioni inglesi (come in Cerca).
@@ -523,7 +523,8 @@ async function twRunSearch() {
       }
     }
     if (my !== twSearchSeq || !tw) return;
-    tw.search.list = r.cards.slice(0, 20).map((c) => ({ name: c.name, slug: api.edhrecSlug([c.name]), decks: null, rank: '', cards: [c] }));
+    // v59: coi colori scelti, quelli con meno colori restano solo se possono avere un secondo comandante
+    tw.search.list = r.cards.filter((c) => fitsColors([c], tw.colors) || partnerKind(c)).slice(0, 20).map((c) => ({ name: c.name, slug: api.edhrecSlug([c.name]), decks: null, rank: '', cards: [c] }));
   } catch (e) {
     if (my !== twSearchSeq || !tw) return;
     tw.search.error = e.message;
@@ -536,9 +537,78 @@ const twCmdRow = (e, i) => {
   const ci = twIdentity(e.cards);
   return `<button class="cmd ${on ? 'on' : ''}" data-cmd="${i}"><span class="ca">${e.cards.map((c) => (c.art ? `<img src="${esc(c.art)}" alt="" loading="lazy">` : '')).join('')}</span>
     <span class="rk">${e.rank}</span><span class="mid"><span class="nm">${esc(e.cards.map((c) => frontFace(c.name)).join(' + '))}</span>
-    <span class="sb"><span class="pips">${identityHtml(ci)}</span>${e.decks != null ? `<span>${twNum(e.decks)} mazzi</span>` : ''}</span></span>
+    <span class="sb"><span class="pips">${identityHtml(ci)}</span>${e.decks != null ? `<span>${twNum(e.decks)} mazzi</span>`
+      : tw.search && !fitsColors(e.cards, tw.colors) ? '<span>con un secondo comandante</span>' : ''}</span></span>
     ${on ? `<span class="ck">${ICON.check}</span>` : ''}</button>`;
 };
+
+// ----- coppie dalla ricerca (v59, bozzetto in bozzetti/partner-ricerca/) -----
+// Scegliendo dalla ricerca un comandante che può averne un secondo, sotto la riga "Con chi lo giochi?": da solo
+// (di partenza, scelta di Rabbit) o con le coppie più giocate su EDHREC (pages/partners/<slug>, tutti i bracket).
+const PP_TEXT = {
+  with: (k) => `ha <b>Partner with ${esc(k.name)}</b>: può stare da solo o con ${esc(frontFace(k.name))}.`,
+  partner: () => 'ha <b>Partner</b>: puoi giocarlo da solo o con un altro comandante con Partner.',
+  group: (k) => `ha <b>Partner—${esc(k.name)}</b>: puoi giocarlo da solo o con un altro del gruppo.`,
+  friends: () => 'ha <b>Friends forever</b>: puoi giocarlo da solo o con un altro Friends forever.',
+  background: () => 'ha <b>Choose a Background</b>: puoi aggiungere un Background come secondo comandante.',
+  companion: () => "ha <b>Doctor's companion</b>: puoi giocarlo da solo o con un Dottore.",
+  doctor: () => "è un <b>Dottore</b>: puoi giocarlo da solo o con un compagno (Doctor's companion).",
+};
+const twSoloEntry = (c, decks = null) => ({ name: c.name, slug: api.edhrecSlug([c.name]), decks, rank: '', cards: [c] });
+async function twLoadPairs(card) {
+  const slug = api.edhrecSlug([card.name]);
+  if (tw.pp.has(slug)) return;
+  const r = { loading: true, list: [], solo: null, more: false };
+  tw.pp.set(slug, r);
+  const k = partnerKind(card);
+  try {
+    let views = [];
+    // "Partner with" non ha la pagina delle coppie (403): resta il compagno col nome
+    try { views = (await twGet(`partners/${slug}`))?.container?.json_dict?.cardlists?.[0]?.cardviews || []; } catch { /* niente pagina */ }
+    if (k?.kind === 'with' && !views.some((v) => v.name === k.name)) views = [{ name: k.name, num_decks: null }, ...views];
+    await edhFetchCards(views.map((v) => v.name));
+    r.list = views.map((v) => ({ decks: v.num_decks ?? null, slug: v.url ? v.url.replace('/commanders/', '') : api.edhrecSlug([card.name, v.name]), card: edhCards.get(v.name) }))
+      .filter((x) => x.card && pairAllowed(card, x.card));
+  } catch (e) { r.error = edhError(e); }
+  try { r.solo = parsePage(await twGet(`commanders/${slug}`)).numDecks || null; } catch { r.solo = null; }
+  r.loading = false;
+  if (tw?.step === 2) twDrawList();
+}
+// Coppie che si vedono: ammesse e, coi colori scelti, esattamente in quei colori.
+const twPairs = (base, r) => r.list.filter((x) => fitsColors([base, x.card], tw.colors));
+function twPairHtml(base) {
+  const k = partnerKind(base);
+  const slug = api.edhrecSlug([base.name]);
+  const r = tw.pp.get(slug);
+  if (!k) return '';
+  if (!r) { twLoadPairs(base); return '<div class="spanel ppan"><p class="empty">Carico le coppie da EDHREC…</p></div>'; }
+  const short = frontFace(base.name).split(',')[0];
+  const two = tw.pick?.cards.length === 2;
+  const solo = fitsColors([base], tw.colors);
+  const pairs = twPairs(base, r);
+  const opt = (on, key, art, name, ci, decks) => `<button class="ccopt ppopt ${on ? 'on' : ''}" data-pp="${key}"><span class="rad"></span>
+    <span class="ppa">${art ? `<img src="${esc(art)}" alt="">` : ''}</span>
+    <span class="ppm"><b>${name}</b><span class="sb"><span class="pips">${identityHtml(ci)}</span>${decks != null ? `<span>${twNum(decks)} mazzi${key === 'solo' ? '' : ' insieme'}</span>` : ''}</span></span></button>`;
+  const max = r.more ? pairs.length : CONFIG.TAILOR_PAIRS;
+  const intro = solo ? `${esc(short)} ${PP_TEXT[k.kind](k)}` : `Nei colori scelti ${esc(short)} ha bisogno di un secondo comandante (${esc(k.label)}).`;
+  const body = r.loading ? '<p class="empty">Carico le coppie da EDHREC…</p>'
+    : `${solo ? opt(!two, 'solo', base.art, `Solo ${esc(short)}`, twIdentity([base]), r.solo) : ''}
+    ${pairs.slice(0, max).map((x) => opt(two && tw.pick.cards[1].name === x.card.name, r.list.indexOf(x), x.card.art, `+ ${esc(frontFace(x.card.name))}`, twIdentity([base, x.card]), x.decks)).join('')}
+    ${pairs.length > max ? `<button class="ppmore" data-pp="more">Mostra le altre ${pairs.length - max}</button>` : ''}
+    ${!pairs.length ? `<p class="empty">${r.error ? esc(r.error) : 'EDHREC non ha coppie per questo comandante in questi colori.'}</p>` : ''}
+    ${pairs.length && pairs.some((x) => x.decks != null) ? `<p class="ppnote">Numero di mazzi di tutti i bracket: EDHREC non divide le coppie per bracket. Lo stile del passo dopo invece è del bracket ${tw.n}.</p>` : ''}`;
+  return `<div class="spanel ppan"><div class="sp-h"><span class="st">Con chi lo giochi?</span><span class="r">${esc(k.label)}</span></div>
+    <p class="ccal no">${intro}${pairs.length > 1 ? ' Le coppie più giocate su EDHREC:' : ''}</p>${body}</div>`;
+}
+// Riga del comandante scelto dalla ricerca: con la coppia mostra le due arti e i due nomi.
+function twBaseRow(e, i) {
+  const cards = tw.pick ? tw.pick.cards : e.cards;
+  const ci = twIdentity(cards);
+  return `<button class="cmd ${tw.pick ? 'on' : ''}" data-cmd="${i}"><span class="ca">${cards.map((c) => (c.art ? `<img src="${esc(c.art)}" alt="" loading="lazy">` : '')).join('')}</span>
+    <span class="rk"></span><span class="mid"><span class="nm">${esc(cards.map((c) => frontFace(c.name)).join(' + '))}</span>
+    <span class="sb"><span class="pips">${identityHtml(ci)}</span>${tw.pick?.decks ? `<span>${twNum(tw.pick.decks)} mazzi</span>` : !tw.pick ? '<span>scegli con chi giocarlo</span>' : ''}</span></span>
+    ${tw.pick ? `<span class="ck">${ICON.check}</span>` : ''}</button>${twPairHtml(e.cards[0])}`;
+}
 function twListHtml() {
   if (tw.search) {
     const s = tw.search;
@@ -546,7 +616,8 @@ function twListHtml() {
     if (s.loading) return '<p class="empty">Cerco…</p>';
     if (s.error) return `<p class="empty">${esc(s.error)}</p>`;
     if (!s.list.length) return '<p class="empty">Nessun comandante trovato.</p>';
-    return `<div class="subh"><b>Risultati</b><small>${s.list.length}</small></div>${s.list.map(twCmdRow).join('')}`;
+    const base = tw.ppBase;
+    return `<div class="subh"><b>Risultati</b><small>${s.list.length}</small></div>${s.list.map((e, i) => (base && e.cards[0].name === base.name ? twBaseRow(e, i) : twCmdRow(e, i))).join('')}`;
   }
   const key = twRankKey();
   const r = tw.ranks.get(key);
@@ -1271,6 +1342,8 @@ async function twClick(e) {
     const c = gem.dataset.gem;
     if (c === 'C') tw.colors = tw.colors.includes('C') ? [] : ['C'];
     else tw.colors = tw.colors.includes(c) ? tw.colors.filter((x) => x !== c) : [...tw.colors.filter((x) => x !== 'C'), c];
+    // v59: una scelta dalla ricerca che non ha più i colori scelti si toglie
+    if (tw.ppBase && tw.pick && !fitsColors(tw.pick.cards, tw.colors)) tw.pick = null;
     renderTailor();
     if (tw.q.trim()) twRunSearch();
     return;
@@ -1279,7 +1352,31 @@ async function twClick(e) {
   if (cmd) {
     const entry = tw.shown[+cmd.dataset.cmd];
     if (!entry) return;
+    // v59: dalla ricerca, un comandante che può averne un secondo apre "Con chi lo giochi?" (di partenza da solo,
+    // se ha i colori scelti; altrimenti niente scelta finché non si sceglie la coppia)
+    const kind = tw.search && entry.cards.length === 1 ? partnerKind(entry.cards[0]) : null;
+    if (kind) {
+      if (tw.ppBase?.name === entry.cards[0].name) return;
+      tw.ppBase = entry.cards[0];
+      tw.pick = fitsColors(entry.cards, tw.colors) ? entry : null;
+      tw.theme = null; tw.name = '';
+      renderTailor();
+      return;
+    }
+    tw.ppBase = null;
     if (tw.pick?.name !== entry.name) { tw.pick = entry; tw.theme = null; tw.name = ''; }
+    renderTailor();
+    return;
+  }
+  const pp = e.target.closest('[data-pp]');
+  if (pp && tw.ppBase) {
+    const base = tw.ppBase;
+    const r = tw.pp.get(api.edhrecSlug([base.name]));
+    const k = pp.dataset.pp;
+    if (k === 'more') { r.more = true; twDrawList(); return; }
+    const x = k === 'solo' ? null : r.list[+k];
+    const next = x ? { name: `${base.name} // ${x.card.name}`, slug: x.slug, decks: x.decks, rank: '', cards: [base, x.card] } : twSoloEntry(base, r.solo);
+    if (tw.pick?.name !== next.name) { tw.pick = next; tw.theme = null; tw.name = ''; }
     renderTailor();
     return;
   }

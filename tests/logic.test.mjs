@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
+import { validate, stats, pairAllowed, partnerKind, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboSize, comboText, manaInfo, simulate, bracketReport, speedCmp, GAME_CHANGERS } from '../js/bracket.js';
 import { featureIt, comboResultsIt } from '../js/comboit.js';
@@ -1014,7 +1014,7 @@ test('parseSpellbookAlmost: combo a cui manca una carta sola (v40)', () => {
 });
 
 // ---------- v47: Nuovo mazzo su misura ----------
-import { colorSlug, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets, bracketOut, buildCompletion, notOnEdhrec, fitBudget, similarity } from '../js/sumisura.js';
+import { colorSlug, colorLabel, colorQuery, pairColorQuery, fitsColors, rankingPath, parseRanking, rankingCards, bracketPool, buildTailored, tailoredName, defaultTargets, bracketOut, buildCompletion, notOnEdhrec, fitBudget, similarity } from '../js/sumisura.js';
 import { pageIndex as pIdx } from '../js/edhrec.js';
 
 test('su misura: indirizzi EDHREC della classifica e colori', () => {
@@ -1335,4 +1335,28 @@ test('velocità confrontata coi mazzi del bracket (v58: comune a Controlli e su 
   const fast = { cmdTurn: 4, comboBy: [0, 0, 0, 0, 0, 0, 0.3] };
   assert.equal(bracketReport(deck, [], fast).app, 4);
   assert.equal(bracketReport(deck, [], { ...fast, comboBy: [0, 0, 0, 0, 0, 0, 0.1] }).app, 1);
+});
+
+test('coppie partner dalla ricerca del su misura (v59)', () => {
+  const c = (name, type, text, ci) => ({ name, type_line: type, oracle_text: text, color_identity: ci });
+  const tymna = c('Tymna the Weaver', 'Legendary Creature — Human Cleric', 'Lifelink\nPartner (You can have two commanders if both have partner.)', ['W', 'B']);
+  const pir = c('Pir, Imaginative Rascal', 'Legendary Creature — Human', 'Partner with Toothy, Imaginary Friend (When this creature enters…)', ['G']);
+  const wilson = c('Wilson, Refined Grizzly', 'Legendary Creature — Bear Warrior', 'Choose a Background (You can have a Background as a second commander.)', ['G']);
+  const giants = c('Raised by Giants', 'Legendary Enchantment — Background', 'Commander creatures you own have base power and toughness 10/10.', ['G']);
+  const atraxa = c("Atraxa, Praetors' Voice", 'Legendary Creature — Phyrexian Angel Horror', 'Flying, vigilance, deathtouch, lifelink\nAt the beginning of your end step, proliferate.', ['W', 'U', 'B', 'G']);
+  assert.equal(partnerKind(tymna).kind, 'partner');
+  assert.deepEqual(partnerKind(pir), { kind: 'with', label: 'Partner with Toothy, Imaginary Friend', name: 'Toothy, Imaginary Friend' });
+  assert.equal(partnerKind(wilson).kind, 'background');
+  assert.equal(partnerKind(giants), null, 'i Background non si cercano da soli');
+  assert.equal(partnerKind(atraxa), null);
+  // ricerca coi colori: esattamente quei colori, o meno se può avere un secondo comandante
+  assert.match(pairColorQuery(['W', 'U', 'B', 'R']), /^\(id=wubr or \(id<wubr \(o:partner or .*\)\)\)$/);
+  assert.equal(pairColorQuery(['G']), 'id=g');
+  assert.equal(pairColorQuery(['C']), 'id=c');
+  assert.equal(pairColorQuery([]), '');
+  const kraum = c("Kraum, Ludevic's Opus", 'Legendary Creature — Zombie Horror', 'Flying, haste\nPartner', ['U', 'R']);
+  assert.ok(fitsColors([tymna, kraum], ['W', 'U', 'B', 'R']));
+  assert.ok(!fitsColors([tymna], ['W', 'U', 'B', 'R']));
+  assert.ok(fitsColors([tymna], []));
+  assert.ok(!fitsColors([tymna], ['C']));
 });

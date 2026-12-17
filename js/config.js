@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '58',
+  APP_VERSION: '59',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -73,6 +73,8 @@ export const CONFIG = {
   // Combo per chiudere (v57, bracket 4–5): quante combo proporre e percentuale minima del pezzo meno giocato
   TAILOR_CLOSE_COMBOS: 4,
   TAILOR_CLOSE_MIN_PCT: 1,
+  // Coppie partner proposte dalla ricerca del comandante prima di "Mostra le altre" (v59)
+  TAILOR_PAIRS: 5,
   // Budget del Nuovo mazzo su misura (v55): scelte in € per le 99 carte e per carta; quante sostituzioni al massimo;
   // quante carte per ricerca quando si cercano le stampe più economiche su Scryfall (la ricerca non può superare circa 1000 caratteri)
   BUDGET_TOTALS: [100, 250, 500],
