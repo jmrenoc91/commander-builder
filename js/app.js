@@ -672,7 +672,10 @@ async function tailorData({ slug, n, theme, fallback, ci }) {
   const names = [...d.idx.values()].sort((a, b) => (b.inclusion ?? 0) - (a.inclusion ?? 0)).slice(0, CONFIG.FILL_POOL).map((c) => c.name);
   // Senza mazzo medio: le terre base dei colori del comandante, per completare le terre a giro.
   const basics = ci.length ? ci.map((c) => ({ W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' }[c])) : ['Wastes'];
-  d.pool = await edhFetchCards([...names, ...d.avg.map((a) => a.name), ...(d.avg.length ? [] : basics)]);
+  // senza doppioni: le carte del mazzo medio sono quasi tutte anche tra le più giocate (v49)
+  const seen = new Set();
+  d.pool = (await edhFetchCards([...names, ...d.avg.map((a) => a.name), ...(d.avg.length ? [] : basics)]))
+    .filter((c) => !seen.has(c.name) && seen.add(c.name));
   if (!d.avg.length) d.avg = basics.map((name) => ({ name, qty: 0 }));
   d.avgTargets = d.avg.some((a) => a.qty) ? averageTargets(d.avg, (x) => edhCards.get(x), catsOf) : null;
   return d;

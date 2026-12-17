@@ -72,9 +72,13 @@ export const BRACKET_LIMITS = {
 
 // Toglie dalle candidate le carte che il bracket n non ammette. Tra i Game Changer e i turni extra restano i più giocati
 // fino al limite (contando quelli del comandante). inc(carta) = percentuale EDHREC.
+// Ogni carta conta una volta sola anche se arriva più volte (v49: una carta nelle più giocate e nel mazzo medio
+// occupava due posti tra i Game Changer, e nel bracket 4 ne entravano 3 invece di 6).
 // → { ok: carte ammesse, blocked: [{ card, why }] }
 export function bracketPool(pool, n, inc, commanders = []) {
   const L = BRACKET_LIMITS[n];
+  const seen = new Set();
+  pool = pool.filter((c) => !seen.has(c.name) && seen.add(c.name));
   const cmdGc = commanders.filter(gameChanger);
   let gcLeft = L.gc - cmdGc.length;
   let fastLeft = L.fast - cmdGc.filter((c) => gameChanger(c) === 'fast').length;

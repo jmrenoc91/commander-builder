@@ -1058,6 +1058,25 @@ test('su misura: le regole del bracket tolgono le carte non ammesse', () => {
   assert.equal(bracketPool(pool, 5, (c) => inc[c.name]).blocked.length, 0);
 });
 
+test('su misura: una carta arrivata due volte occupa un posto solo tra i Game Changer (v49)', () => {
+  // le candidate sono le più giocate + il mazzo medio: i Game Changer del mazzo medio arrivano due volte
+  const inc = { 'Cyclonic Rift': 52, 'Smothering Tithe': 50, "Teferi's Protection": 47, 'Demonic Tutor': 42, 'Rhystic Study': 41, 'Vampiric Tutor': 32, 'Ancient Tomb': 30, 'Mana Vault': 20, 'Time Warp': 15, 'Temporal Manipulation': 12 };
+  const one = Object.keys(inc).map((name) => card({ name, oracle_text: /Time Warp|Temporal/.test(name) ? 'Target player takes an extra turn after this one.' : '' }));
+  const pool = [...one, ...one.map((c) => ({ ...c }))];
+  const gc = (r) => r.ok.filter((c) => GAME_CHANGERS[c.name]).map((c) => c.name);
+  assert.deepEqual(gc(bracketPool(pool, 4, (c) => inc[c.name])), ['Cyclonic Rift', 'Smothering Tithe', "Teferi's Protection", 'Demonic Tutor', 'Rhystic Study', 'Vampiric Tutor']);
+  assert.equal(gc(bracketPool(pool, 3, (c) => inc[c.name])).length, 3);
+  // mana veloce: Ancient Tomb occupa un posto solo dei 3
+  const fast = { 'Ancient Tomb': 60, 'Mana Vault': 55, 'Chrome Mox': 50, 'Mox Diamond': 45 };
+  const f1 = Object.keys(fast).map((name) => card({ name }));
+  assert.equal(gc(bracketPool([...f1, ...f1], 4, (c) => fast[c.name])).length, 3);
+  // turni extra: nel bracket 3 ne resta uno
+  assert.deepEqual(bracketPool(pool, 3, (c) => inc[c.name]).ok.filter((c) => /Warp|Temporal/.test(c.name)).map((c) => c.name), ['Time Warp']);
+  // nessun doppione tra le carte ammesse
+  const ok = bracketPool(pool, 5, (c) => inc[c.name]).ok.map((c) => c.name);
+  assert.equal(new Set(ok).size, ok.length);
+});
+
 test('su misura: il mazzo nuovo scarta le combo da 2 carte e rifà il piano', async () => {
   const cmd = card({ name: 'Boss', type_line: 'Legendary Creature — Elf', color_identity: ['G'] });
   const forest = card({ name: 'Forest', type_line: 'Basic Land — Forest', color_identity: [] });
