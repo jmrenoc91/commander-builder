@@ -1,0 +1,42 @@
+/* Bozzetto Completa su misura v2: si aggiunge allo stile vero dell'app (.cf del Nuovo mazzo su misura). */
+/* il mazzo esiste già: pulsante principale nei colori del mazzo */
+.cf.fill .cf-bar .go { background: linear-gradient(135deg, var(--c1), var(--c2)); color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.cf .bk-item .now { display: inline-block; margin-left: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #dfe3ea; padding: 2px 8px; border-radius: 99px; background: var(--pill-bg); box-shadow: var(--pill-sh); vertical-align: 2px; }
+.cf .spanel + .spanel { margin-top: 12px; }
+.cf .blim { display: grid; gap: 8px; margin: 8px 0 2px; }
+.cf .blim div { display: flex; gap: 9px; align-items: flex-start; font-size: 13px; color: #c7ccd6; line-height: 1.35; }
+.cf .blim svg { flex: none; width: 16px; height: 16px; margin-top: 1px; stroke: var(--ag1, #dfe3ea); stroke-width: 1.8; fill: none; }
+.cf .blim .bad i { flex: none; width: 16px; height: 16px; margin-top: 1px; display: grid; place-items: center; }
+.cf .blim .bad i::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #e8ebf0; box-shadow: 0 0 8px rgba(255,255,255,.5); }
+.cf .blim b { color: #fff; font-weight: 600; }
+.cf .goal .gbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--ag2, #aab1bd), var(--ag1, #eef1f5)); opacity: .55; }
+.cf .gover { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: rgba(255,255,255,.1); color: #e8ebf0; margin-left: 6px; }
+.cf .gleg { display: flex; gap: 14px; font-size: 11.5px; color: #8b929e; margin: 2px 0 4px; }
+.cf .gleg i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+.cf .gleg .l1 { width: 14px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ag2, #aab1bd), var(--ag1, #eef1f5)); opacity: .55; }
+.cf .gleg .l2 { width: 2px; height: 12px; background: #fff; }
+.cf .opt { display: flex; gap: 12px; align-items: center; padding: 12px 0 2px; border-top: 1px solid rgba(255,255,255,.06); margin-top: 6px; }
+.cf .opt div { flex: 1; font-size: 14px; font-weight: 600; }
+.cf .opt small { display: block; font-size: 12px; font-weight: 400; color: #8b929e; margin-top: 2px; line-height: 1.35; }
+.cf .sec .sx { margin-left: auto; font-size: 12px; color: #8b929e; }
+.cf .crow .sub b { color: #e8ebf0; font-weight: 600; }
+.cf .cmbs { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 12px; }
+.cf .cmb { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #c7ccd6; padding: 4px 9px 4px 4px; border-radius: 99px; background: rgba(255,255,255,.06); }
+.cf .cmb img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+.cf .why2 { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #8b929e; padding: 0 4px 6px; }
+.cf .igrid { margin-bottom: 6px; }
+.cf .fdiff { display: grid; gap: 8px; margin-top: 8px; }
+.cf .fd { display: grid; grid-template-columns: 100px 1fr 64px; align-items: center; gap: 10px; font-size: 13px; }
+.cf .fd .b { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); }
+.cf .fd .b i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--ag2, #aab1bd), var(--ag1, #eef1f5)); }
+.cf .fd .b u { position: absolute; top: 0; bottom: 0; border-radius: 0 3px 3px 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,.9) 0 3px, rgba(255,255,255,.35) 3px 6px); }
+.cf .fd .n { text-align: right; color: #c7ccd6; }
+.cf .fd .n b { color: #fff; }
+.cf .swp { display: grid; grid-template-columns: 1fr 22px 1fr; align-items: center; gap: 6px; padding: 10px 12px; border-top: 1px solid rgba(255,255,255,.06); }
+.cf .swp:first-child { border-top: 0; }
+.cf .swp .k { grid-column: 1 / -1; font-size: 11px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #8b929e; }
+.cf .swp .c { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cf .swp .c img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
+.cf .swp .c span { min-width: 0; font-size: 13px; line-height: 1.25; }
+.cf .swp .c span small { display: block; color: #8b929e; font-size: 11.5px; }
+.cf .swp svg { width: 18px; height: 18px; stroke: #c7ccd6; stroke-width: 1.8; fill: none; }
