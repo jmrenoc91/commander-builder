@@ -13,10 +13,11 @@ import { parseList, exportList } from './deckio.js';
 import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front } from './bracket.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
-  FILL_KEYS, fillCounts, averageTargets, planFill, TITLES, parsePage, parseAverageDeck,
+  FILL_KEYS, fillCounts, averageTargets, TITLES, parsePage, parseAverageDeck,
 } from './edhrec.js';
 import {
   BRACKET_SUBS, PERIODS, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, defaultTargets, tailoredName, buildTailored,
+  BRACKET_LIMITS, bracketOut, buildCompletion,
 } from './sumisura.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -183,6 +184,14 @@ function route() {
     return;
   }
   if (location.hash.startsWith('#/search')) { renderGlobalSearch(); return; }
+  const fm = location.hash.match(/^#\/fill\/(\w+)\/(\d)/);
+  if (fm) {
+    // Completa su misura: senza lo stato in memoria (pagina ricaricata) si torna al mazzo.
+    if (!cs || cs.id !== fm[1] || +fm[2] > cs.max || !store.getDeck(fm[1])) { location.replace(store.getDeck(fm[1]) ? `#/deck/${fm[1]}/list` : '#/'); return; }
+    cs.step = +fm[2];
+    renderFill();
+    return;
+  }
   const nw = location.hash.match(/^#\/new(?:\/(\d))?/);
   if (nw) {
     // Nuovo mazzo su misura: senza lo stato in memoria (pagina ricaricata) si torna alla home.
@@ -577,20 +586,20 @@ async function twLoadCmdPage() {
   if (tw.cmdPages.has(key)) return;
   const r = { loading: true };
   tw.cmdPages.set(key, r);
-  const sub = BRACKET_SUBS[tw.n];
-  try {
-    try {
-      Object.assign(r, parsePage(await twGet(`commanders/${tw.pick.slug}/${sub}`)), { fallback: false });
-      if (!r.numDecks) throw new Error('vuota');
-    } catch {
-      // EDHREC non ha mazzi di questo bracket col comandante: si usano tutti i suoi mazzi.
-      Object.assign(r, parsePage(await twGet(`commanders/${tw.pick.slug}`)), { fallback: true });
-    }
-  } catch (e) {
-    r.error = edhError(e);
-  }
+  try { Object.assign(r, await cmdBracketPage(tw.pick.slug, tw.n)); } catch (e) { r.error = edhError(e); }
   r.loading = false;
   if (tw?.step === 3) renderTailor();
+}
+// Pagina EDHREC del comandante nel bracket n (temi e numero di mazzi). Se EDHREC non ha mazzi di quel bracket col
+// comandante, si usano tutti i suoi mazzi (fallback). Comune a Nuovo mazzo su misura e Completa su misura.
+async function cmdBracketPage(slug, n) {
+  try {
+    const p = parsePage(await twGet(`commanders/${slug}/${BRACKET_SUBS[n]}`));
+    if (!p.numDecks) throw new Error('vuota');
+    return { ...p, fallback: false };
+  } catch {
+    return { ...parsePage(await twGet(`commanders/${slug}`)), fallback: true };
+  }
 }
 function twStep3() {
   const p = tw.cmdPages.get(twCmdKey());
@@ -632,36 +641,41 @@ async function twLoadData() {
   if (tw.datas.has(key)) return;
   const d = { loading: true };
   tw.datas.set(key, d);
-  const cp = tw.cmdPages.get(twCmdKey());
-  const slug = tw.pick.slug;
-  const tail = tw.theme.slug ? `/${tw.theme.slug}` : '';
-  // Pochi mazzi di questo bracket per lo stile: si usano tutti i mazzi dello stile (le regole del bracket valgono comunque).
-  d.inBracket = !cp.fallback && tw.theme.decks >= CONFIG.TAILOR_MIN_DECKS;
-  const where = (base) => (d.inBracket ? `${base}/${slug}/${BRACKET_SUBS[tw.n]}${tail}` : `${base}/${slug}${tail}`);
   try {
-    let json;
-    try { json = await twGet(where('commanders')); } catch (e) {
-      if (!d.inBracket) throw e;
-      d.inBracket = false;
-      json = await twGet(where('commanders'));
-    }
-    d.page = parsePage(json);
-    d.numDecks = d.page.numDecks || tw.theme.decks;
-    d.idx = pageIndex(d.page);
-    try { d.avg = parseAverageDeck(await twGet(where('average-decks'))); } catch { d.avg = []; }
-    const names = [...d.idx.values()].sort((a, b) => (b.inclusion ?? 0) - (a.inclusion ?? 0)).slice(0, CONFIG.FILL_POOL).map((c) => c.name);
-    // Senza mazzo medio: le terre base dei colori del comandante, per completare le terre a giro.
-    const ci = twIdentity(tw.pick.cards);
-    const basics = ci.length ? ci.map((c) => ({ W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' }[c])) : ['Wastes'];
-    d.pool = await edhFetchCards([...names, ...d.avg.map((a) => a.name), ...(d.avg.length ? [] : basics)]);
-    if (!d.avg.length) d.avg = basics.map((name) => ({ name, qty: 0 }));
-    d.avgTargets = d.avg.some((a) => a.qty) ? averageTargets(d.avg, (x) => edhCards.get(x), catsOf) : null;
+    Object.assign(d, await tailorData({ slug: tw.pick.slug, n: tw.n, theme: tw.theme, fallback: tw.cmdPages.get(twCmdKey()).fallback, ci: twIdentity(tw.pick.cards) }));
   } catch (e) {
     d.error = edhError(e);
   }
   d.loading = false;
   if (!d.error) d.targets = { ...(d.avgTargets || defaultTargets()) };
   if (tw?.step === 4) renderTailor();
+}
+// Carte candidate e mazzo medio per bracket n + stile (theme = { slug, decks }), dalle pagine EDHREC.
+// Pochi mazzi di questo bracket per lo stile (o fallback): si usano tutti i mazzi dello stile (le regole del bracket valgono comunque).
+// ci = identità di colore, per le terre base quando EDHREC non ha il mazzo medio.
+// → { inBracket, page, numDecks, idx, avg, pool, avgTargets (null senza mazzo medio) }
+async function tailorData({ slug, n, theme, fallback, ci }) {
+  const d = {};
+  const tail = theme.slug ? `/${theme.slug}` : '';
+  d.inBracket = !fallback && theme.decks >= CONFIG.TAILOR_MIN_DECKS;
+  const where = (base) => (d.inBracket ? `${base}/${slug}/${BRACKET_SUBS[n]}${tail}` : `${base}/${slug}${tail}`);
+  let json;
+  try { json = await twGet(where('commanders')); } catch (e) {
+    if (!d.inBracket) throw e;
+    d.inBracket = false;
+    json = await twGet(where('commanders'));
+  }
+  d.page = parsePage(json);
+  d.numDecks = d.page.numDecks || theme.decks;
+  d.idx = pageIndex(d.page);
+  try { d.avg = parseAverageDeck(await twGet(where('average-decks'))); } catch { d.avg = []; }
+  const names = [...d.idx.values()].sort((a, b) => (b.inclusion ?? 0) - (a.inclusion ?? 0)).slice(0, CONFIG.FILL_POOL).map((c) => c.name);
+  // Senza mazzo medio: le terre base dei colori del comandante, per completare le terre a giro.
+  const basics = ci.length ? ci.map((c) => ({ W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' }[c])) : ['Wastes'];
+  d.pool = await edhFetchCards([...names, ...d.avg.map((a) => a.name), ...(d.avg.length ? [] : basics)]);
+  if (!d.avg.length) d.avg = basics.map((name) => ({ name, qty: 0 }));
+  d.avgTargets = d.avg.some((a) => a.qty) ? averageTargets(d.avg, (x) => edhCards.get(x), catsOf) : null;
+  return d;
 }
 function twStep4() {
   const d = tw.datas.get(twDataKey());
@@ -909,6 +923,375 @@ async function twClick(e) {
   if (bk) {
     const list = tw.blkShown.map((b) => b.card);
     openCard(list[+bk.dataset.blk], { nav: { items: list, i: +bk.dataset.blk, get: (x) => x } });
+  }
+}
+
+// ---------- Completa su misura (v48, dal bozzetto in bozzetti/completa/) ----------
+// Pagina a tutto schermo in 4 passi come il Nuovo mazzo su misura: bracket → stile → obiettivi → anteprima.
+// Ogni passo è un indirizzo (#/fill/<id>/1 … 4): il tasto indietro torna al passo prima, la ✕ torna dove si era
+// (Idee, Controlli, Mazzo). Stato solo in memoria (cs): ricaricando si torna al mazzo. Il bracket non si salva nel mazzo.
+let cs = null;
+
+function startFill(deck) {
+  if (!deck.commanders.length) { toast('Scegli prima un comandante'); return; }
+  cs = { id: deck.id, step: 1, max: 1, n: 0, theme: null, pages: new Map(), datas: new Map(), room: false, build: null, building: '' };
+  loadCombos(deck).then(() => { if (cs?.step === 1) renderFill(); });
+  location.hash = `#/fill/${deck.id}/1`;
+}
+const csDeck = () => store.getDeck(cs.id);
+const csSlug = () => api.edhrecSlug(cmdNames(csDeck()));
+const csGo = (step) => { cs.max = step; location.hash = `#/fill/${cs.id}/${step}`; };
+const csClose = () => { const k = cs.step; cs = null; history.go(-k); };
+const csTop = (title) => {
+  const th = cs.step >= 3 && cs.theme?.slug ? ` · ${esc(cs.theme.name)}` : '';
+  return `<div class="cf-top"><button class="x" data-cs="close" aria-label="Chiudi">${ICON.close}</button>
+  <div class="t"><b>${title}</b><span>Passo ${cs.step} di 4 · ${esc(csDeck().name)}</span></div>${cs.step >= 2 ? `<span class="chip">Bracket ${cs.n}${th}</span>` : ''}</div>
+  <div class="cf-dots">${[1, 2, 3, 4].map((i) => `<i class="${i <= cs.step ? 'on' : ''}"></i>`).join('')}</div>`;
+};
+const csBar = (left, go, off = false) => `<div class="cf-bar">${left}<button class="go ${off ? 'off' : ''}" data-cs="next" ${off ? 'disabled' : ''}>${go}</button></div>`;
+const csBack = '<button class="bk" data-cs="back">Indietro</button>';
+const csShort = () => tailoredName(csDeck().commanders);
+// Combo del mazzo adesso (Spellbook o EDHREC), null se non ancora arrivate.
+const csCombos = (deck) => { const c = comboData(deck).combos; return Array.isArray(c) ? c : null; };
+// Percentuale EDHREC tra tutti i mazzi del comandante (pagina in cache), per le carte che lo stile non ha.
+const csAllIdx = (deck) => { const p = store.getEdhrec(api.edhrecSlug(cmdNames(deck))); return p ? pageIndex(p) : null; };
+
+// ----- passo 1: bracket -----
+function csMine(deck, n) {
+  const combos = csCombos(deck);
+  if (!combos && comboData(deck).loading) return 'Controllo le combo del mazzo…';
+  const all = csAllIdx(deck);
+  const { out, kept } = bracketOut(deck, n, combos, (c) => (all && lookup(all, c.name)?.inclusion) || 0);
+  const L = BRACKET_LIMITS[n];
+  const gc = [...deck.commanders, ...kept].filter(gameChanger).length;
+  const why = (o) => (o.with ? `${o.with.length} ${o.with.length === 1 ? 'combo' : 'combo'} da 2 carte` : o.why);
+  const parts = [];
+  if (!out.length) parts.push('nessuna carta da togliere');
+  else if (out.length === 1) parts.push(`esce <b>${esc(frontFace(out[0].card.name))}</b> (${esc(why(out[0]))})`);
+  else parts.push(`escono ${out.length} carte: ${out.slice(0, 2).map((o) => `<b>${esc(frontFace(o.card.name))}</b>`).join(', ')}${out.length === 3 ? " e un'altra" : out.length > 3 ? ` e altre ${out.length - 2}` : ''}`);
+  if (L.gc && L.gc !== Infinity) parts.push(`Game Changer ${gc} su ${L.gc}`);
+  return `Nel tuo mazzo: ${parts.join(' · ')}`;
+}
+function csStep1() {
+  const deck = csDeck();
+  const app = bracketNow(deck).app;
+  const isApp = (n) => n === app || (app <= 2 && n <= 2);
+  return `${csTop('Scegli il bracket')}
+  <div class="cf-body"><div class="spanel"><h4>In che bracket lo giochi?</h4>
+  <p class="hint">Aggiungo le carte più giocate nei mazzi ${esc(csShort())} di quel bracket e tolgo dal mazzo quelle che le sue regole non ammettono (vanno in Forse).</p>
+  <div class="bk-list">${[1, 2, 3, 4, 5].map((n) => `<button class="bk-item ${n === cs.n ? 'on' : ''}" data-br="${n}"><span class="n">${n}</span>
+    <b>${BRACKETS[n].name}${isApp(n) ? '<span class="now">Il tuo mazzo oggi</span>' : ''}</b><span>${esc(BRACKETS[n].it)}</span><em>${esc(BRACKETS[n].rules)}</em>
+    ${n === cs.n ? `<span class="mine">${csMine(deck, n)}</span>` : ''}</button>`).join('')}</div>
+  </div></div>${csBar('', cs.n ? 'Avanti' : 'Scegli un bracket', !cs.n)}`;
+}
+
+// ----- passo 2: stile -----
+const csPageKey = () => `${csSlug()}|${cs.n}`;
+async function csLoadPage() {
+  const key = csPageKey();
+  if (cs.pages.has(key)) return;
+  const r = { loading: true };
+  cs.pages.set(key, r);
+  try { Object.assign(r, await cmdBracketPage(csSlug(), cs.n)); } catch (e) { r.error = edhError(e); }
+  r.loading = false;
+  if (cs?.step === 2) renderFill();
+}
+function csStep2() {
+  const deck = csDeck();
+  const p = cs.pages.get(csPageKey());
+  if (!p) csLoadPage();
+  const min = CONFIG.TAILOR_MIN_DECKS;
+  let body;
+  if (!p || p.loading) body = '<p class="empty">Carico gli stili da EDHREC…</p>';
+  else if (p.error) body = `<p class="empty">${esc(p.error)}</p><p class="empty"><button class="btn ghost" data-cs="retry2">Riprova</button></p>`;
+  else {
+    const themes = (p.themes || []).slice(0, 12);
+    const max = Math.max(1, ...themes.map((t) => t.count));
+    cs.themesShown = themes;
+    body = `<div class="subh"><b>Stile del mazzo</b><small>${p.fallback ? 'tutti i mazzi' : `mazzi di bracket ${cs.n}`}</small></div>
+    <div class="tgrid">
+      <button class="thpill all ${cs.theme && !cs.theme.slug ? 'on' : ''}" data-th="-1"><b>Tutti gli stili</b><small>${twNum(p.numDecks || 0)} mazzi · le carte più giocate con ${esc(csShort())}</small></button>
+      ${themes.map((t, i) => `<button class="thpill ${cs.theme?.slug === t.slug ? 'on' : ''}" data-th="${i}"><b>${esc(t.name)}</b><small>${twNum(t.count)} mazzi</small><i><u style="width:${(t.count / max) * 100}%"></u></i></button>`).join('')}
+    </div>
+    ${p.fallback ? '' : `<p class="note">Con meno di ${min} mazzi di bracket ${cs.n} per uno stile, uso tutti i mazzi di quello stile e tolgo le carte che il bracket ${cs.n} non ammette.</p>`}`;
+  }
+  const txt = !p || p.loading || p.error ? ''
+    : p.fallback ? `EDHREC non ha mazzi di bracket ${cs.n} con questo comandante: uso tutti i suoi mazzi e tolgo le carte che il bracket ${cs.n} non ammette.`
+      : p.numDecks < min ? `Solo ${twNum(p.numDecks)} mazzi di bracket ${cs.n} su EDHREC: uso tutti i mazzi di questo comandante e tolgo le carte che il bracket ${cs.n} non ammette.`
+        : `Le carte nuove vengono dai mazzi ${esc(csShort())} di bracket ${cs.n} su EDHREC. Gli stili sono i temi che EDHREC ha per questo comandante.`;
+  const c0 = deck.commanders[0];
+  return `${csTop('Scegli lo stile')}
+  <div class="cf-body">
+  <div class="spanel"><div class="thero"><img src="${esc(c0.img)}" alt=""><div><b>${esc(deck.commanders.map((c) => frontFace(c.name)).join(' + '))}</b>
+    <span class="pips">${identityHtml(twIdentity(deck.commanders))}</span><span>${txt}</span></div></div></div>
+  ${body}
+  </div>${csBar(csBack, cs.theme ? 'Avanti' : 'Scegli uno stile', !cs.theme)}`;
+}
+
+// ----- passo 3: obiettivi -----
+const csDataKey = () => `${csPageKey()}|${cs.theme.slug}`;
+async function csLoadData() {
+  const key = csDataKey();
+  if (cs.datas.has(key)) return;
+  const d = { loading: true };
+  cs.datas.set(key, d);
+  const deck = csDeck();
+  try {
+    Object.assign(d, await tailorData({ slug: csSlug(), n: cs.n, theme: cs.theme, fallback: cs.pages.get(csPageKey()).fallback, ci: twIdentity(deck.commanders) }));
+    // Tutti i mazzi del comandante: per le carte del mazzo che lo stile non ha (scambi, "Non sono su EDHREC").
+    try { d.allIdx = pageIndex(await edhPage(deck)); } catch { d.allIdx = null; }
+  } catch (e) {
+    d.error = edhError(e);
+  }
+  d.loading = false;
+  if (!d.error) d.targets = { ...(d.avgTargets || defaultTargets()) };
+  if (cs?.step === 3) renderFill();
+}
+function csStep3() {
+  const d = cs.datas.get(csDataKey());
+  if (!d) csLoadData();
+  const ready = d && !d.loading && !d.error && d.targets;
+  let body;
+  if (!d || d.loading) body = '<div class="spanel"><p class="empty">Preparo le carte da EDHREC…</p></div>';
+  else if (d.error) body = `<div class="spanel"><p class="empty">${esc(d.error)}</p><p class="empty"><button class="btn ghost" data-cs="retry3">Riprova</button></p></div>`;
+  else {
+    const now = fillCounts(csDeck().cards, catsOf);
+    const th = cs.theme.slug ? ` ${cs.theme.name}` : '';
+    const avg = d.avgTargets;
+    const hint = avg
+      ? `Contando quelle che hai già. Si parte dalla media dei mazzi ${esc(csShort() + th)} ${d.inBracket ? `di bracket ${cs.n}` : 'di tutti i bracket'}: il resto lo riempio con le carte più in sinergia, poi con le più giocate.`
+      : 'Contando quelle che hai già. EDHREC non ha un mazzo medio per questa scelta: si parte dalle fasce consigliate.';
+    body = `<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
+      <div class="gleg"><span><i class="l1"></i>Ne hai</span><span><i class="l2"></i>Obiettivo</span></div>
+      ${FILL_KEYS.map((k) => {
+        const tg = d.targets[k];
+        const ref = avg ? avg[k] : tg;
+        const max = Math.max(now[k], ref, tg, 4) * 1.3;
+        const over = now[k] - tg;
+        return `<div class="goal"><span class="gl">${esc(FILL_LABEL[k])}${over > 0 ? `<span class="gover">+${over}</span>` : ''}<small>ne hai ${now[k]} · ${avg ? `media dei mazzi${esc(th)}: ${avg[k]}` : 'fascia consigliata'}</small></span>
+          <span class="stp ${avg && tg !== avg[k] ? 'chg' : ''}"><button data-goal="${k}" data-d="-1" aria-label="Meno">−</button><b>${tg}</b><button data-goal="${k}" data-d="1" aria-label="Più">+</button></span>
+          <span class="gbar"><i style="width:${Math.min(100, (now[k] / max) * 100)}%"></i><span class="tg" style="left:${Math.min(100, (tg / max) * 100)}%"></span></span></div>`;
+      }).join('')}
+      <div class="opt"><div>Fai spazio togliendo gli esuberi<small>Se una funzione supera l'obiettivo (+N), tolgo le carte meno giocate di quella funzione e le metto in Forse. Spento: le tue carte restano tutte, tranne quelle che il bracket non ammette.</small></div>
+        <button class="switch ${cs.room ? 'on' : ''}" data-cs="room" role="switch" aria-checked="${cs.room}" aria-label="Fai spazio togliendo gli esuberi"><i></i></button></div>
+      ${avg && FILL_KEYS.some((k) => d.targets[k] !== avg[k]) ? '<button class="btn link reset" data-cs="reset">Ripristina la media</button>' : ''}</div>`;
+  }
+  return `${csTop('Obiettivi')}<div class="cf-body">${body}</div>${csBar(csBack, 'Crea l\'anteprima', !ready)}`;
+}
+
+// ----- passo 4: anteprima -----
+let csSbDown = false; // Spellbook non ha risposto: per questa anteprima si usano le combo EDHREC
+const csBuildKey = () => `${csDataKey()}|${cs.room}|${JSON.stringify(cs.datas.get(csDataKey()).targets)}|${cardsSig(csDeck())}`;
+async function csBuild() {
+  const d = cs.datas.get(csDataKey());
+  const key = csBuildKey();
+  if (cs.building === key) return;
+  cs.building = key;
+  const deck = csDeck();
+  csSbDown = false;
+  let src = 'sb';
+  let edh = null;
+  const findCombos = async (x) => {
+    if (!csSbDown) {
+      try { return (await api.spellbookCombos(x)).list; } catch { csSbDown = true; }
+    }
+    src = 'edh';
+    edh ||= await api.edhrecCombos(cmdNames(deck));
+    return edh;
+  };
+  await loadCombos(deck);
+  const b = await buildCompletion({ deck, n: cs.n, targets: { ...d.targets }, pool: d.pool, idx: d.idx, allIdx: d.allIdx, avg: d.avg,
+    catsOf, combos: csCombos(deck), findCombos, makeRoom: cs.room });
+  if (!cs || cs.building !== key) return;
+  cs.building = '';
+  cs.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, allIdx: d.allIdx, before: fillCounts(deck.cards, catsOf) };
+  if (cs.step === 4) renderFill();
+}
+const csPct = (c) => {
+  const B = cs.build;
+  const t = lookup(B.idx, c.name)?.inclusion;
+  if (t != null) return { v: t, all: false };
+  const a = B.allIdx && lookup(B.allIdx, c.name)?.inclusion;
+  return a != null ? { v: a, all: true } : null;
+};
+function csRow(c, i, list, sub, right = '') {
+  return `<div class="rwrap"><button class="crow" data-cl="${list}" data-i="${i}">
+    ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}<i class="edge" style="background:${edgeColor(c)}"></i>
+    <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span><span class="sub">${sub}</span></span>
+    <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>${right}</span></button></div>`;
+}
+const csWhy = (o) => (o.with ? `In <b>${o.with.length} ${o.with.length === 1 ? 'combo' : 'combo'} da 2 carte</b>` : esc(o.why.replace(/^./, (x) => x.toUpperCase())));
+function csStep4() {
+  const B = cs.build?.key === csBuildKey() ? cs.build : null;
+  if (!B) {
+    csBuild();
+    return `${csTop('Anteprima')}<div class="cf-body"><div class="spanel"><p class="empty">Preparo le modifiche e controllo le combo su Commander Spellbook…</p></div></div>
+      ${csBar('<button class="bk" data-cs="back">Obiettivi</button>', 'Applica', true)}`;
+  }
+  const deck = csDeck();
+  const r = B.report;
+  const nAdd = B.plan.add.reduce((s, a) => s + a.qty, 0);
+  const nOut = B.out.reduce((s, o) => s + o.card.qty, 0) + B.plan.remove.reduce((s, x) => s + x.qty, 0);
+  const total = deckCount(B.deck);
+  const ok = cs.n <= 2 ? r.app <= 2 : r.app <= cs.n;
+  const gcs = r.gc.map((x) => frontFace(x.card.name));
+  const facts = [
+    !gcs.length ? 'nessun Game Changer' : gcs.length <= 6 ? `${gcs.length} Game Changer (${gcs.join(', ')})` : `${gcs.length} Game Changer (${gcs.slice(0, 5).join(', ')} e altri ${gcs.length - 5})`,
+    r.two.length ? `${r.two.length} combo da 2 carte` : 'nessuna combo da 2 carte',
+  ];
+  const moves = !nAdd && !nOut ? 'Niente da cambiare' : `${nOut ? `${nOut === 1 ? 'Esce 1 carta' : `Escono ${nOut} carte`}` : ''}${nOut && nAdd ? ', ' : ''}${nAdd ? `${nOut ? 'ne ' : ''}${nAdd === 1 ? 'entra 1' : `entrano ${nAdd}`}` : ''}`;
+  const check = B.src === 'sb' ? 'Combo controllate su Commander Spellbook'
+    : B.src === 'edh' ? 'Spellbook non risponde: combo controllate con EDHREC' : 'Combo non controllate: Spellbook ed EDHREC non rispondono';
+  const th = cs.theme.slug ? ` ${cs.theme.name}` : '';
+  const who = `${csShort()}${th}`;
+  // liste toccabili (scheda carta con swipe): uscite, esuberi, entrate, non su EDHREC, bloccate
+  const inc = (c) => lookup(B.idx, c.name)?.inclusion ?? 0;
+  const blk = B.blocked.filter((b) => b.with || inc(b.card) >= 5).sort((a, b) => inc(b.card) - inc(a.card)).slice(0, 10);
+  const whys = [...new Set(B.plan.add.map((a) => a.why))];
+  const addBy = whys.map((w) => B.plan.add.filter((a) => a.why === w));
+  cs.lists = { out: B.out.map((o) => o.card), rm: B.plan.remove.map((x) => x.card), no: B.noEdh, blk: blk.map((b) => b.card), ...Object.fromEntries(addBy.map((l, i) => [`a${i}`, l.map((a) => a.card)])) };
+  const pctTxt = (c) => { const p = csPct(c); return p ? `<span class="ipct">${p.v}%</span>` : ''; };
+  const fd = (k) => {
+    const b = B.before[k], a = B.plan.after[k];
+    const max = Math.max(b, a, cs.datas.get(csDataKey()).targets[k], 4) * 1.15;
+    const lo = Math.min(b, a);
+    return `<div class="fd"><span>${esc(FILL_LABEL[k])}</span><span class="b"><i style="width:${(lo / max) * 100}%"></i>${a > b ? `<u style="left:${(b / max) * 100}%;width:${((a - b) / max) * 100}%"></u>` : ''}</span>
+      <span class="n">${b === a ? b : `${b} → <b>${a}</b>`}</span></div>`;
+  };
+  const swpSide = (c, own) => {
+    const p = csPct(c);
+    const t = p ? `${p.v}% ${p.all ? 'di tutti i mazzi' : th ? `dei mazzi${esc(th)}` : 'dei mazzi'}` : 'non su EDHREC';
+    return `<span class="c">${c.art ? `<img src="${esc(c.art)}" alt="">` : ''}<span>${esc(frontFace(c.name))}<small>${own ? t : t}</small></span></span>`;
+  };
+  const others = [...new Set(blk.filter((b) => !b.with).map((b) => b.why))];
+  const combos = blk.filter((b) => b.with);
+  const noteParts = [
+    combos.length ? `${combos.map((b) => frontFace(b.card.name)).join(' e ')} ${combos.length > 1 ? 'farebbero' : 'farebbe'} combo da 2 carte (con ${[...new Set(combos.flatMap((b) => b.with))].join(', ')})` : '',
+    others.length ? `${combos.length ? 'le altre: ' : ''}${others.join(', ')}` : '',
+  ].filter(Boolean);
+  return `${csTop('Anteprima')}
+  <div class="cf-body">
+  <div class="spanel"><div class="res"><div class="big"><b>${r.app <= 2 && cs.n <= 2 ? cs.n : r.app}</b><span>${BRACKETS[r.app <= 2 && cs.n <= 2 ? cs.n : r.app].name}</span></div>
+    <div class="rtx"><b>${ok ? `Rispetta il bracket ${cs.n}` : `Per l'app è bracket ${r.appLabel}`}</b><span>${moves}: ${total === CONFIG.DECK_SIZE ? `restano ${total} carte` : `il mazzo arriva a ${total} carte`}. ${esc(facts.join(', ').replace(/^./, (x) => x.toUpperCase()))}.</span>
+    <span class="ck">${B.src ? ICON.check : ''}${check}</span></div></div></div>
+  ${B.plan.left ? `<p class="note">Restano ${B.plan.left} posti liberi: tra le carte EDHREC non ce ne sono altre adatte al bracket e agli obiettivi.</p>` : ''}
+
+  ${B.out.length ? `<div class="sec"><span class="st">Escono per il bracket</span><span class="sn">${B.out.length}</span><span class="sx">vanno in Forse</span></div>
+  <div class="panel">${B.out.map((o, i) => `${csRow(o.card, i, 'out', csWhy(o), pctTxt(o.card))}${o.with ? `<div class="cmbs">${o.with.map((w) => {
+    const p = w.map((x) => [...deck.cards, ...deck.commanders].find((c) => frontFace(c.name) === x));
+    return `<span class="cmb">${p[0]?.art ? `<img src="${esc(p[0].art)}" alt="">` : ''}con ${esc(w.join(' + '))}</span>`;
+  }).join('')}</div>` : ''}`).join('')}</div>` : ''}
+
+  ${B.plan.remove.length ? `<div class="sec"><span class="st">Escono per fare spazio</span><span class="sn">${B.plan.remove.length}</span><span class="sx">vanno in Forse</span></div>
+  <div class="panel">${B.plan.remove.map((x, i) => csRow(x.card, i, 'rm', `Sopra l'obiettivo: ${esc(x.keys.map((k) => FILL_LABEL[k]).join(', '))}`, pctTxt(x.card))).join('')}</div>` : ''}
+
+  ${nAdd ? `<div class="sec"><span class="st">Entrano</span><span class="sn">${nAdd}</span></div>
+  ${addBy.map((l, gi) => `<div class="why2">${esc(FILL_WHY[whys[gi]] || whys[gi])}</div>
+  <div class="igrid">${l.map((a, i) => {
+    const m = lookup(B.idx, a.card.name);
+    return `<div class="icard"><button class="iimg" data-cl="a${gi}" data-i="${i}"><img src="${esc(a.card.img)}" alt="" loading="lazy">${a.qty > 1 ? `<span class="avq">×${a.qty}</span>` : ''}</button>
+    <div class="iinfo"><span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${m?.synergy ? `<span class="${m.synergy > 0 ? 'pos' : 'neg'}">${m.synergy > 0 ? '+' : '−'}${Math.abs(m.synergy)}</span>` : ''}</span></div></div>`;
+  }).join('')}</div>`).join('')}` : ''}
+
+  <div class="spanel" style="margin-top:16px"><h4>Funzioni dopo</h4><div class="fdiff">${FILL_KEYS.map(fd).join('')}</div></div>
+
+  ${B.plan.swaps.length ? `<div class="sec"><span class="st">Possibili scambi</span><span class="sn">${B.plan.swaps.length}</span><span class="sx">solo suggerimenti</span></div>
+  <div class="panel">${B.plan.swaps.map((s) => `<div class="swp"><span class="k">${esc(FILL_LABEL[s.key])}</span>${swpSide(s.out, true)}${ICON.fwd}${swpSide(s.in)}</div>`).join('')}</div>` : ''}
+
+  ${B.noEdh.length ? `<div class="sec"><span class="st">Non sono su EDHREC</span><span class="sn">${B.noEdh.length}</span><span class="sx">solo suggerimenti</span></div>
+  <div class="panel">${B.noEdh.map((c, i) => csRow(c, i, 'no', `Nessun mazzo ${esc(csShort())} la gioca`)).join('')}</div>
+  <p class="note">Nessun mazzo ${esc(csShort())} su EDHREC le gioca: valuta se toglierle. Non le tolgo io, restano nel mazzo.</p>` : ''}
+
+  ${blk.length ? `<div class="sec"><span class="st">Non entrano per il bracket</span><span class="sn">${blk.length}</span></div>
+  <div class="blk">${blk.map((b, i) => `<button class="bk1" data-cl="blk" data-i="${i}"><img src="${esc(b.card.img)}" alt="" loading="lazy"><span>${inc(b.card)}% · ${b.with ? 'combo da 2 carte' : /mana veloce/.test(b.why) ? 'mana veloce' : /^Game Changer/.test(b.why) ? 'Game Changer' : esc(b.why)}</span></button>`).join('')}</div>
+  <p class="note">Le giocano molti mazzi ${esc(who)}, ma nel bracket ${cs.n} non sono ammesse${noteParts.length ? `: ${esc(noteParts.join('; '))}` : ''}.</p>` : ''}
+  </div>${csBar('<button class="bk" data-cs="back">Obiettivi</button>', nAdd || nOut ? `Applica (+${nAdd} −${nOut})` : 'Niente da cambiare', !nAdd && !nOut)}`;
+}
+
+// Applica: le carte che escono vanno in Forse, quelle nuove entrano (con Annulla). Poi si torna dove si era.
+function csApply() {
+  const B = cs.build;
+  const deck = csDeck();
+  const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
+  const outs = [...B.out.map((o) => o.card), ...B.plan.remove.map((x) => x.card)];
+  outs.forEach((card) => {
+    const i = deck.cards.findIndex((c) => c.name === card.name);
+    if (i < 0) return;
+    const [c] = deck.cards.splice(i, 1);
+    if (!deck.maybe.some((m) => m.name === c.name)) deck.maybe.push(c);
+  });
+  B.plan.add.forEach(({ card, qty }) => {
+    const ex = deck.cards.find((c) => c.name === card.name);
+    if (ex) ex.qty += qty; else deck.cards.push({ ...card, qty, foil: false });
+    deck.maybe = deck.maybe.filter((m) => m.name !== card.name);
+  });
+  store.touch(deck);
+  const nAdd = B.plan.add.reduce((s, a) => s + a.qty, 0);
+  const nOut = outs.reduce((s, c) => s + c.qty, 0);
+  const msg = nAdd && nOut ? `Entrano ${nAdd}, escono ${nOut} (in Forse)` : nAdd ? `Aggiunte ${nAdd} carte` : `${nOut} carte in Forse`;
+  csClose();
+  setTimeout(() => toast(msg, { label: 'Annulla', fn: () => {
+    const old = JSON.parse(snap);
+    deck.cards = old.cards;
+    deck.maybe = old.maybe;
+    store.touch(deck);
+    if (location.hash.includes(deck.id)) refreshDeck(deck);
+  } }), 300);
+}
+
+function renderFill() {
+  const prev = $('.cf');
+  const keep = prev && prev.dataset.step === `f${cs.step}`;
+  const y = keep ? prev.scrollTop : 0;
+  const html = [null, csStep1, csStep2, csStep3, csStep4][cs.step]();
+  const art = csDeck().commanders[0]?.art;
+  app.innerHTML = `<div class="cf" data-step="f${cs.step}">${art ? `<div class="cf-amb" style="background-image:${cssUrl(art)}"></div>` : ''}${html}</div>`;
+  const cf = $('.cf');
+  cf.scrollTop = y;
+  const top = $('.cf-top', cf);
+  const solid = () => top.classList.toggle('solid', cf.scrollTop > 8);
+  solid();
+  cf.addEventListener('scroll', solid, { passive: true });
+  cf.onclick = csClick;
+}
+
+function csClick(e) {
+  const a = e.target.closest('[data-cs]')?.dataset.cs;
+  if (a === 'close') { csClose(); return; }
+  if (a === 'back') { history.back(); return; }
+  if (a === 'next') { if (cs.step < 4) csGo(cs.step + 1); else csApply(); return; }
+  if (a === 'retry2') { cs.pages.delete(csPageKey()); renderFill(); return; }
+  if (a === 'retry3') { cs.datas.delete(csDataKey()); renderFill(); return; }
+  if (a === 'room') { cs.room = !cs.room; renderFill(); return; }
+  if (a === 'reset') { const d = cs.datas.get(csDataKey()); d.targets = { ...d.avgTargets }; renderFill(); return; }
+  const br = e.target.closest('[data-br]');
+  if (br) {
+    const n = +br.dataset.br;
+    if (n !== cs.n) { cs.n = n; cs.theme = null; }
+    renderFill();
+    return;
+  }
+  const th = e.target.closest('[data-th]');
+  if (th) {
+    const i = +th.dataset.th;
+    const p = cs.pages.get(csPageKey());
+    cs.theme = i < 0 ? { slug: '', name: '', decks: p.numDecks || 0 } : { slug: cs.themesShown[i].slug, name: cs.themesShown[i].name, decks: cs.themesShown[i].count };
+    renderFill();
+    return;
+  }
+  const step = e.target.closest('[data-goal]');
+  if (step) {
+    const k = step.dataset.goal;
+    const T = cs.datas.get(csDataKey()).targets;
+    T[k] = Math.max(0, Math.min(CONFIG.DECK_SIZE - 1, T[k] + +step.dataset.d));
+    renderFill();
+    return;
+  }
+  const c = e.target.closest('[data-cl]');
+  if (c) {
+    const list = cs.lists[c.dataset.cl];
+    const i = +c.dataset.i;
+    openCard(list[i], list.length > 1 ? { nav: { items: list, i, get: (x) => x } } : {});
   }
 }
 
@@ -1287,6 +1670,7 @@ function deckMenu(deck) {
       <button data-a="share">Condividi lista</button>
       <button data-a="export">Esporta lista</button>
       <button data-a="prices">Aggiorna prezzi</button>
+      <button data-a="fill">Completa su misura</button>
       <button data-a="delete" class="danger-text">Elimina mazzo</button>
     </div>`);
   body.onclick = async (e) => {
@@ -1297,6 +1681,7 @@ function deckMenu(deck) {
     if (a === 'share') shareDeck(deck);
     if (a === 'export') exportSheet(deck);
     if (a === 'prices') { closeSheet(); refreshPrices(deck, true); }
+    if (a === 'fill') { closeSheet(); setTimeout(() => startFill(deck), 50); }
     if (a === 'delete') {
       closeSheet();
       const ok = await dialog({ title: 'Eliminare il mazzo?', body: esc(deck.name), ok: 'Elimina', danger: true });
@@ -3016,8 +3401,6 @@ function statsColorsHtml(deck) {
 const ideasState = new Map();
 // Vista da aprire alla prossima visita della scheda Idee (es. dal link in Stats).
 let nextIdeasView = null;
-// Arrivati da Controlli con "Completa su misura": Idee › Mazzo medio e la finestra si apre da sola.
-let nextIdeasFill = false;
 // Carte Scryfall già scaricate per i nomi che arrivano da EDHREC (nome completo e fronte).
 const edhCards = new Map();
 
@@ -3131,12 +3514,10 @@ function renderIdeas(el, deck) {
     st = {
       view: 'cards', sub: '', pages: {}, active: 0, sort: 'inclusion', hideOwned: true,
       cards: {}, loading: false, error: null, pool: null, avg: null, similar: null,
-      fillPool: null, fillTargets: null, fillMakeRoom: false,
     };
     ideasState.set(deck.id, st);
   }
   if (nextIdeasView) { st.view = nextIdeasView; nextIdeasView = null; }
-  if (nextIdeasFill) { st.view = 'avg'; st.autoFill = true; nextIdeasFill = false; }
   // Il mazzo può essere ridisegnato mentre EDHREC risponde (es. aggiornamento prezzi):
   // si disegna sempre nella scheda attuale, non in quella che c'era all'inizio del caricamento.
   st.el = el;
@@ -3499,7 +3880,6 @@ function renderIdeas(el, deck) {
     // i suoi dati potrebbero mancare ancora: li carico subito invece di restare su "Carico…".
     if (!st.error && isHere() && missingData()) { ensure(); return; }
     draw();
-    if (st.autoFill && st.avg && isHere()) { st.autoFill = false; openFill(); }
   };
 
   // true se alla vista attuale mancano ancora i dati da EDHREC/Scryfall.
@@ -3513,27 +3893,6 @@ function renderIdeas(el, deck) {
 
   const findCard = (name) => edhCards.get(name)
     || deck.cards.find((c) => c.name === name) || deck.maybe.find((c) => c.name === name);
-
-  // "Completa su misura": scarica le candidate (pagina EDHREC + mazzo medio) e apre la finestra.
-  const openFill = async () => {
-    if (!st.avg || !main()) return;
-    if (!st.fillPool) {
-      toast('Preparo le carte candidate…');
-      const names = [...pageIndex(main()).values()]
-        .sort((a, b) => (b.inclusion ?? 0) - (a.inclusion ?? 0))
-        .slice(0, CONFIG.FILL_POOL)
-        .map((c) => c.name);
-      try {
-        st.fillPool = await edhFetchCards([...names, ...st.avg.list.map((m) => m.name)]);
-      } catch (e) {
-        toast(edhError(e));
-        return;
-      }
-    }
-    const avgTargets = averageTargets(st.avg.list, (n) => edhCards.get(n), catsOf);
-    st.fillTargets ||= { ...avgTargets };
-    fillWizard(deck, st, { avgTargets, idx: pageIndex(main()), onDone: draw });
-  };
 
   el.onclick = async (e) => {
     if (Date.now() < swallowUntil) return;
@@ -3555,7 +3914,7 @@ function renderIdeas(el, deck) {
       ensure();
       return;
     }
-    if (e.target.closest('[data-a="fill"]')) { openFill(); return; }
+    if (e.target.closest('[data-a="fill"]')) { startFill(deck); return; }
     const addBtn = e.target.closest('[data-add]');
     if (addBtn) { addIdea(addBtn.dataset.add, addBtn.closest('.icard')); return; }
     // Azioni dello swipe sulle righe del mazzo (tagli, scelte fuori dalla lista media).
@@ -3689,136 +4048,9 @@ function renderIdeas(el, deck) {
   ensure();
 }
 
-// ---------- completa su misura ----------
+// Nomi delle voci di Completa su misura e del Nuovo mazzo su misura.
 const FILL_LABEL = { land: 'Terre', ...CAT_LABEL };
 const FILL_WHY = { basic: 'Terre base', land: 'Terre', ...CAT_LABEL, syn: 'Sinergia col comandante', pop: 'Le più giocate' };
-
-// Finestra in due passi: obiettivi per voce, poi anteprima e conferma.
-// st.fillTargets e st.fillMakeRoom restano finché la scheda Idee è aperta.
-function fillWizard(deck, st, { avgTargets, idx, onDone }) {
-  const targets = st.fillTargets;
-  const meta = (c) => lookup(idx, c.name) || {};
-  const pct = (c) => (meta(c).inclusion != null ? `${meta(c).inclusion}%` : '');
-  const b = (v) => `<b class="hi">${v}</b>`;
-  let plan = null;
-
-  const row = (c, right, prefix = '') => `<div class="fill-row"><span class="ellipsis">${prefix}${esc(displayName(c))}</span><span class="muted small">${right}</span></div>`;
-
-  const goals = () => {
-    const now = fillCounts(deck.cards, catsOf);
-    const total = deckCount(deck);
-    return `<form method="dialog"><div class="fill-body">
-      <h3>Completa su misura</h3>
-      <p>Hai ${b(total)} carte, restano ${b(Math.max(0, CONFIG.DECK_SIZE - total))} posti. Scegli quante carte vuoi per ogni funzione, contando quelle che hai già. I numeri di partenza sono quelli del mazzo medio EDHREC.</p>
-      <div class="fill-goal-head"><span>Funzione</span><span>Ora</span><span>Obiettivo</span></div>
-      <div class="fill-goals">${FILL_KEYS.map((k) => {
-        const over = now[k] - targets[k];
-        return `<div class="fill-goal">
-          <span class="lbl">${esc(FILL_LABEL[k])}${over > 0
-            ? `<small class="warn-text">${over} in più dell'obiettivo</small>`
-            : `<small>media EDHREC ${avgTargets[k]}</small>`}</span>
-          <span class="ora ${over > 0 ? 'warn-text' : ''}">${now[k]}</span>
-          <span class="step ${targets[k] !== avgTargets[k] ? 'changed' : ''}">
-            <button type="button" data-step="${k}" data-d="-1" aria-label="Meno">−</button><b>${targets[k]}</b><button type="button" data-step="${k}" data-d="1" aria-label="Più">+</button>
-          </span>
-        </div>`;
-      }).join('')}</div>
-      <label class="fill-opt"><input type="checkbox" data-a="room" ${st.fillMakeRoom ? 'checked' : ''}>
-        <span>Fai spazio togliendo gli esuberi<small>Se una funzione supera l'obiettivo, propongo di togliere le carte meno giocate di quella funzione. Le carte tolte vanno in "Forse".</small></span></label>
-      <p class="small">I posti che avanzano li riempio con le carte più in sinergia col comandante, poi con le più giocate.</p>
-      </div><div class="fill-foot row end">
-        <button type="button" class="btn link" data-a="reset">Ripristina media</button>
-        <button type="button" class="btn ghost" data-a="close">Annulla</button>
-        <button type="button" class="btn primary" data-a="preview">Anteprima →</button>
-      </div></form>`;
-  };
-
-  const preview = () => {
-    const nAdd = plan.add.reduce((n, a) => n + a.qty, 0);
-    const nRem = plan.remove.reduce((n, r) => n + r.qty, 0);
-    const final = deckCount(deck) + nAdd - nRem;
-    const groups = Object.keys(FILL_WHY).map((w) => [w, plan.add.filter((a) => a.why === w)]).filter(([, l]) => l.length);
-    const right = (a) => (a.why === 'basic' ? 'base' : a.why === 'syn' ? `+${meta(a.card).synergy}` : pct(a.card));
-    const ok = nAdd || nRem;
-    return `<form method="dialog"><div class="fill-body">
-      <h3>Anteprima</h3>
-      <p>${ok ? `${nAdd ? `Aggiungo ${b(nAdd)} carte` : ''}${nAdd && nRem ? ' e ' : ''}${nRem ? `${nAdd ? 'ne tolgo' : 'Tolgo'} ${b(nRem)}` : ''}: il mazzo arriva a ${b(final)}. Una carta può contare per più funzioni.`
-        : 'Non c\'è niente da aggiungere: il mazzo è pieno o le funzioni sono già all\'obiettivo.'}</p>
-      <div class="fill-table">
-        <div class="fill-trow h"><span>Funzione</span><span>Ora</span><span>Agg.</span><span>Dopo</span><span>Obiet.</span></div>
-        ${FILL_KEYS.map((k) => {
-          const d = plan.after[k] - plan.before[k];
-          return `<div class="fill-trow"><span>${esc(FILL_LABEL[k])}</span><span>${plan.before[k]}</span>
-            <span class="${d > 0 ? 'ok-text' : d < 0 ? 'danger-text' : 'muted'}">${d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '—'}</span>
-            <span class="${plan.after[k] < targets[k] ? 'warn-text' : ''}">${plan.after[k]}</span><span class="muted">${targets[k]}</span></div>`;
-        }).join('')}
-      </div>
-      ${plan.left ? `<p class="small warn-text">Restano ${plan.left} posti liberi: tra le carte EDHREC non ce ne sono altre adatte agli obiettivi.</p>` : ''}
-      ${plan.remove.length ? `<details class="fill-sec" open><summary>Escono · ${nRem}</summary><div>
-        ${plan.remove.map((r) => row(r.card, `${esc(r.keys.map((k) => FILL_LABEL[k]).join(', '))} · ${pct(r.card) || '—'}`)).join('')}
-        <p class="muted small">Vanno nella lista "Forse".</p></div></details>` : ''}
-      ${plan.swaps.length ? `<details class="fill-sec" open><summary>Possibili scambi · ${plan.swaps.length}</summary><div>
-        ${plan.swaps.map((s) => `<div class="fill-swap"><div class="muted small">${esc(FILL_LABEL[s.key])}</div>
-          ${row(s.out, pct(s.out) || '—')}${row(s.in, pct(s.in), '<span class="ok-text">→</span> ')}</div>`).join('')}
-        <p class="muted small">Solo suggerimenti: non cambio niente da solo.</p></div></details>` : ''}
-      ${groups.length ? `<details class="fill-sec" open><summary>Entrano · ${nAdd}</summary><div>
-        ${groups.map(([w, l]) => `<div class="fill-type">${esc(FILL_WHY[w])} <span class="muted">+${l.reduce((n, a) => n + a.qty, 0)}</span></div>
-          ${l.map((a) => row(a.card, right(a), a.qty > 1 ? `<span class="muted">${a.qty}×</span> ` : '')).join('')}`).join('')}
-      </div></details>` : ''}
-      </div><div class="fill-foot row end">
-        <button type="button" class="btn ghost" data-a="back">← Obiettivi</button>
-        ${ok ? `<button type="button" class="btn primary" data-a="apply">${nRem ? `Applica (+${nAdd} −${nRem})` : `Aggiungi ${nAdd} carte`}</button>` : ''}
-      </div></form>`;
-  };
-
-  const show = (html) => { dlg.innerHTML = html; const body = $('.fill-body', dlg); if (body) body.scrollTop = 0; };
-
-  const apply = () => {
-    plan.remove.forEach((r) => {
-      const i = deck.cards.findIndex((c) => c.name === r.card.name);
-      if (i < 0) return;
-      const [c] = deck.cards.splice(i, 1);
-      if (!deck.maybe.some((m) => m.name === c.name)) deck.maybe.push(c);
-    });
-    plan.add.forEach(({ card, qty }) => {
-      const ex = deck.cards.find((c) => c.name === card.name);
-      if (ex) ex.qty += qty; else deck.cards.push({ ...card, qty, foil: false });
-      deck.maybe = deck.maybe.filter((m) => m.name !== card.name);
-    });
-    store.touch(deck);
-    updateDeckHeader(deck);
-    const nAdd = plan.add.reduce((n, a) => n + a.qty, 0);
-    const nRem = plan.remove.reduce((n, r) => n + r.qty, 0);
-    toast(nRem ? `Aggiunte ${nAdd} carte, tolte ${nRem}` : `Aggiunte ${nAdd} carte`);
-    dlg.close();
-    onDone();
-  };
-
-  dlg.className = 'fill';
-  dlg.onclose = () => { dlg.className = ''; dlg.onclick = null; dlg.onchange = null; };
-  dlg.onchange = (e) => { if (e.target.closest('[data-a="room"]')) st.fillMakeRoom = e.target.checked; };
-  dlg.onclick = (e) => {
-    const step = e.target.closest('[data-step]');
-    if (step) {
-      const k = step.dataset.step;
-      targets[k] = Math.max(0, Math.min(CONFIG.DECK_SIZE, targets[k] + +step.dataset.d));
-      const scroll = $('.fill-body', dlg).scrollTop;
-      dlg.innerHTML = goals();
-      $('.fill-body', dlg).scrollTop = scroll;
-      return;
-    }
-    const a = e.target.closest('[data-a]')?.dataset.a;
-    if (a === 'close') dlg.close();
-    else if (a === 'reset') { Object.assign(targets, avgTargets); show(goals()); }
-    else if (a === 'back') show(goals());
-    else if (a === 'preview') {
-      plan = planFill({ deck, targets, pool: st.fillPool, idx, avg: st.avg.list, catsOf, makeRoom: st.fillMakeRoom });
-      show(preview());
-    } else if (a === 'apply') apply();
-  };
-  show(goals());
-  dlg.showModal();
-}
 
 // ---------- mano di prova ----------
 function playtest(deck) {
@@ -4161,7 +4393,7 @@ function renderChecks(el, deck) {
       return;
     }
     const fix = e.target.closest('[data-fix]')?.dataset.fix;
-    if (fix === 'fill') { nextIdeasFill = true; location.hash = `#/deck/${deck.id}/ideas`; return; }
+    if (fix === 'fill') { startFill(deck); return; }
     if (fix === 'offMaybe') {
       // Tutte le carte fuori identità in Forse, con Annulla.
       const names = [...el.querySelectorAll('[data-rule="identity"] .crow')].map((x) => x.dataset.name);
