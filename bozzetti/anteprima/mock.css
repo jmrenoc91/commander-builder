@@ -1,0 +1,28 @@
+.cf .rwrap.mkopen { background: rgba(255,255,255,.04); border-radius: 14px; }
+.mkacts { display: flex; gap: 6px; padding: 4px 10px 12px; }
+.mkacts button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-radius: 12px; font-size: 11.5px; color: #e8ebf0;
+  background: linear-gradient(135deg, rgba(243,245,249,.12), rgba(163,171,185,.05)); box-shadow: inset 0 0 0 1px rgba(232,235,240,.16); }
+.mkacts button.on { color: #14161b; background: linear-gradient(135deg, #f3f5f9, #a3abb9); box-shadow: none; }
+.mkacts button.d { color: #ff9b8f; }
+.mkacts svg, .acts svg, .mkredo svg, .mklk svg, .mkput svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.a-swp { background: #3a414f; } .a-lck { background: #5d6472; }
+.mkswap { padding: 2px 0 12px; }
+.mkst { padding: 4px 14px 0; display: flex; flex-direction: column; gap: 2px; }
+.mkst b { font-family: Cinzel, Georgia, serif; font-size: 15px; }
+.mkst span { font-size: 12px; color: var(--muted); }
+.mkswap .gstrip .icard { width: 42%; }
+.mkhint { margin: 8px 14px 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.mkhint svg { width: 14px; height: 14px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.mklk { display: inline-flex; margin-left: 6px; color: #e8ebf0; opacity: .85; }
+.mklk svg { width: 14px; height: 14px; }
+.cf .rwrap.mklock .edge { background: linear-gradient(#f3f5f9, #a3abb9) !important; width: 4px; }
+.cf .rwrap.mkout .crow { opacity: .42; }
+.cf .rwrap.mkout .nm .nt, .cf .rwrap.mkout .nm { text-decoration: line-through; text-decoration-color: rgba(255,155,143,.8); }
+.cf .rwrap.mkout .whyp { color: #ff9b8f; box-shadow: inset 0 0 0 1px rgba(255,155,143,.35); background: rgba(255,120,100,.08); }
+.mkredo { position: fixed; left: 12px; right: 12px; bottom: 84px; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; border-radius: 18px;
+  background: rgba(30,33,42,.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0,0,0,.5), inset 0 0 0 1px rgba(232,235,240,.16); z-index: 5; }
+.mkredo div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.mkredo b { font-size: 14px; } .mkredo span { font-size: 12px; color: var(--muted); }
+.mkredo button { display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 14px; font-weight: 600; font-size: 13.5px; color: #14161b; background: linear-gradient(135deg, #f3f5f9, #a3abb9); }
+
+.mkswap .addb { color: #14161b; background: linear-gradient(135deg, #f3f5f9, #a3abb9); box-shadow: 0 4px 12px rgba(220,228,240,.2); }
