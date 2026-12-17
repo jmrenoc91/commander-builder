@@ -1,0 +1,4 @@
+.kdown { padding: 10px 0 4px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.kdnote { margin: -2px 0 6px 38px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.kdown .kfixes { margin-bottom: 10px; }
+.kfix span + svg { margin-left: -2px; }
