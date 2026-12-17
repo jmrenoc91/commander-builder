@@ -1281,3 +1281,42 @@ test('base di mana sui colori: fetch land e terre base divise sui simboli (v56)'
   assert.equal(r.deck.cards.reduce((s, c) => s + c.qty, 0), deck.cards.reduce((s, c) => s + c.qty, 0));
   assert.ok(r.plan.add.filter((a) => a.card.name === 'Forest').every((a) => a.why === 'basic'));
 });
+
+test('combo per chiudere: combo che vincono e proposte ammesse dal bracket (v57)', async () => {
+  const { winResult, isWinCombo, closingCombos, comboKey } = await import('../js/sumisura.js');
+  assert.ok(winResult('Win the game'));
+  assert.ok(winResult('Target opponent loses the game'));
+  assert.ok(winResult('Infinite lifeloss'));
+  assert.ok(winResult('Near-infinite damage'));
+  assert.ok(winResult('Infinite mill'));
+  assert.ok(!winResult('Infinite self-mill'));
+  assert.ok(!winResult('Near-infinite damage to creatures'));
+  assert.ok(!winResult('Prevent all damage that would be dealt to you'));
+  assert.ok(!winResult('Infinite colored mana'));
+  assert.ok(!isWinCombo({ results: ['Infinite death triggers', 'Infinite creature ETB'] }));
+  assert.equal(comboKey({ cards: ['B', 'A'] }), 'A|B');
+
+  const cmd = card({ name: 'Sauron, the Dark Lord', type_line: 'Legendary Creature' });
+  const cards = {
+    'Thassa\'s Oracle': card({ name: 'Thassa\'s Oracle' }), 'Demonic Consultation': card({ name: 'Demonic Consultation' }),
+    'Sheoldred, the Apocalypse': card({ name: 'Sheoldred, the Apocalypse' }), 'Peer into the Abyss': card({ name: 'Peer into the Abyss' }),
+    'Blood Moon': card({ name: 'Blood Moon' }), 'Zur': card({ name: 'Zur' }), 'Mana Crypt': card({ name: 'Mana Crypt', legal: 'banned' }),
+  };
+  const pct = { 'Thassa\'s Oracle': 12, 'Demonic Consultation': 7, 'Sheoldred, the Apocalypse': 39, 'Peer into the Abyss': 9, 'Blood Moon': 30, 'Zur': 50, 'Mana Crypt': 60 };
+  const combos = [
+    { cards: ['Demonic Consultation', 'Thassa\'s Oracle'], results: ['Win the game'], count: 155680 },
+    { cards: ['Sheoldred, the Apocalypse', 'Peer into the Abyss'], results: ['Target opponent loses the game'], count: 55089 },
+    { cards: ['Blood Moon', 'Zur'], results: ['Infinite damage'], count: 10 },
+    { cards: ['Mana Crypt', 'Zur'], results: ['Win the game'], count: 10 },
+    { cards: ['Zur', 'Sauron, the Dark Lord'], results: ['Infinite colored mana'], count: 10 },
+    { cards: ['Unknown Card', 'Zur'], results: ['Win the game'], count: 10 },
+  ];
+  const opts = { commanders: [cmd], cardOf: (n) => cards[n] || null, inc: (c) => pct[c.name] ?? 0 };
+  const b4 = closingCombos(combos, { ...opts, n: 4 });
+  // Blood Moon è distruzione di terre (non nel 4), Mana Crypt bandita, Unknown non trovata, mana infinito non vince
+  assert.deepEqual(b4.map((c) => [c.cards[0], c.inc, c.gc]), [['Sheoldred, the Apocalypse', 9, 0], ['Demonic Consultation', 7, 2]]);
+  const b5 = closingCombos(combos, { ...opts, n: 5 });
+  assert.equal(b5[0].cards[0], 'Blood Moon', 'nel 5 la distruzione di terre è ammessa');
+  assert.equal(closingCombos(combos, { ...opts, n: 4, max: 1 }).length, 1);
+  assert.equal(closingCombos(combos, { ...opts, n: 4, minPct: 8 }).length, 1);
+});

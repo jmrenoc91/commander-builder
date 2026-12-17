@@ -193,6 +193,31 @@ export function colorBasics(deck, plan, pool) {
   };
 }
 
+// ---------- Combo per chiudere (v57, bracket 4–5, bozzetto in bozzetti/combo-chiusura/) ----------
+// Una combo "chiude" se vince la partita: vittoria, avversari che perdono, danni o perdita di vita infiniti, macina gli
+// avversari. Non contano danni a creature o planeswalker, né quello che riguarda solo te.
+const WIN_RE = /loses? the game|^Win the game|damage|lifeloss|^Infinite mill$|^Each opponent/i;
+export const winResult = (r) => WIN_RE.test(r) && !/creatures?$|planeswalkers?$|to you$/i.test(r);
+export const isWinCombo = (c) => (c.results || []).some(winResult);
+export const comboKey = (c) => [...c.cards].sort().join('|');
+
+// Combo da proporre: quelle che vincono, con tutti i pezzi (comandanti esclusi) trovati, non banditi e ammessi dal
+// bracket n (Game Changer, mana veloce, distruzione di terre); ordinate dal pezzo meno giocato col comandante (inc).
+// cardOf(nome) → carta o null. → [{ cards, results, count, pieces: [carta], inc, gc }]
+export function closingCombos(combos, { commanders, cardOf, inc, n, max = CONFIG.TAILOR_CLOSE_COMBOS, minPct = CONFIG.TAILOR_CLOSE_MIN_PCT }) {
+  const L = BRACKET_LIMITS[n];
+  const cmd = new Set(commanders.map((c) => front(c.name)));
+  return combos.filter(isWinCombo).map((c) => {
+    const names = c.cards.filter((x) => !cmd.has(x));
+    const pieces = names.map(cardOf);
+    if (!names.length || pieces.some((p) => !p || p.legal === 'banned')) return null;
+    const gc = pieces.filter((p) => gameChanger(p));
+    if (gc.length > L.gc || gc.filter((p) => gameChanger(p) === 'fast').length > L.fast) return null;
+    if (!L.mld && pieces.some(isMassLandDenial)) return null;
+    return { ...c, pieces, inc: Math.min(...pieces.map(inc)), gc: gc.length };
+  }).filter((c) => c && c.inc >= minPct).sort((a, b) => b.inc - a.inc || b.count - a.count).slice(0, max);
+}
+
 // ---------- Budget (v55, Nuovo mazzo su misura) ----------
 // Parole del testo che non dicono cosa fa la carta (per la somiglianza tra due carte).
 const STOP = new Set(('that this with your from each when whenever into onto have then until card cards creature creatures target '

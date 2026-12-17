@@ -17,7 +17,7 @@ import {
 } from './edhrec.js';
 import {
   BRACKET_SUBS, PERIODS, colorLabel, colorQuery, rankingPath, parseRanking, rankingCards, defaultTargets, tailoredName, buildTailored,
-  BRACKET_LIMITS, bracketOut, buildCompletion,
+  BRACKET_LIMITS, bracketOut, buildCompletion, closingCombos, isWinCombo, comboKey,
 } from './sumisura.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -446,7 +446,7 @@ function twGet(path) {
 function startTailor() {
   tw = { step: 1, max: 1, n: 0, period: '', colors: [], q: '', ranks: new Map(), search: null, shown: [], pick: null,
     cmdPages: new Map(), theme: null, datas: new Map(), build: null, building: '', name: '', open: new Set(['Creature']),
-    edits: new Map(), swapOpen: '', redo: false, budget: { total: 0, per: 0 } };
+    edits: new Map(), swapOpen: '', redo: false, budget: { total: 0, per: 0 }, close: new Map() };
   location.hash = '#/new/1';
 }
 const twGo = (step) => { tw.max = step; location.hash = `#/new/${step}`; };
@@ -696,7 +696,7 @@ function twStep4() {
     const hint = avg
       ? `Si parte dalla media dei mazzi ${esc(who)} ${d.inBracket ? `di bracket ${tw.n}` : 'di tutti i bracket'}. Puoi cambiarle: il resto lo riempio con le carte più in sinergia, poi con le più giocate.`
       : 'EDHREC non ha un mazzo medio per questa scelta: si parte dalle fasce consigliate. Il resto lo riempio con le carte più in sinergia, poi con le più giocate.';
-    body = `${twBudgetHtml(d)}<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
+    body = `${twBudgetHtml(d)}${tw.n >= 4 ? twCloseHtml(d) : ''}<div class="spanel"><h4>Quante carte per funzione</h4><p class="hint">${hint}</p>
       ${FILL_KEYS.map((k) => {
         const tg = d.targets[k];
         const ref = avg ? avg[k] : tg;
@@ -713,7 +713,7 @@ function twStep4() {
 // ----- passo 5: anteprima -----
 const TW_TYPES = ['Creature', 'Instant', 'Sorcery', 'Artifact', 'Enchantment', 'Planeswalker', 'Battle', 'Land', 'Other'];
 let twSbDown = false; // Spellbook non ha risposto: per questa creazione si usano le combo EDHREC
-const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}|${twEd().v}|${tw.budget.total}|${tw.budget.per}`;
+const twBuildKey = () => `${twDataKey()}|${JSON.stringify(tw.datas.get(twDataKey()).targets)}|${twEd().v}|${tw.budget.total}|${tw.budget.per}|${tw.close.get(twDataKey()) || ''}`;
 // ----- budget (v55, bozzetto in bozzetti/budget/) -----
 const twBudgetOn = () => !!(tw.budget.total || tw.budget.per);
 const eur0 = (v) => euro(Math.round(v)).replace(',00', '');
@@ -738,7 +738,7 @@ async function twEstimate(d) {
   await twCheap(d);
   const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: d.cheapPool, idx: d.idx, avg: d.avg, catsOf });
   if (!tw || d.estKey !== key) return;
-  d.est = { key, value: b.deck.cards.reduce((s, c) => s + cardPrice(c) * c.qty, 0) };
+  d.est = { key, value: b.deck.cards.reduce((s, c) => s + cardPrice(c) * c.qty, 0), have: new Set([...tw.pick.cards, ...b.deck.cards].map((c) => front(c.name))) };
   if (tw.step === 4 && tw.datas.get(twDataKey()) === d) renderTailor();
 }
 function twBudgetHtml(d) {
@@ -755,6 +755,60 @@ function twBudgetHtml(d) {
     <div class="bgpills">${pill('bp', 0, 'Nessuno', !B.per)}${CONFIG.BUDGET_PER_CARD.map((v) => pill('bp', v, `${v} €`, B.per === v)).join('')}</div>
     <p class="hint small">Se una carta costa troppo la sostituisco con una più economica che fa cose simili (stessa funzione, testo e costo vicini). Prezzi Cardmarket da Scryfall, della stampa più economica${d.cheapFail ? ' (ora Scryfall non risponde: uso la stampa più comune)' : ''}.</p></div>`;
 }
+// ----- combo per chiudere (v57, bracket 4–5, bozzetto in bozzetti/combo-chiusura/) -----
+// Combo EDHREC del comandante che vincono, con i pezzi ammessi dal bracket (closingCombos); d.close = proposte,
+// d.closeWins = tutte quelle che vincono (per dire se il mazzo ne ha già). Scelta in tw.close (chiave = bracket +
+// comandante + stile → comboKey), parte da "Nessuna" (scelta di Rabbit).
+function twCloseData(d) {
+  d.closeP ||= (async () => {
+    try {
+      const combos = await api.edhrecCombos(tw.pick.cards.map((c) => c.name));
+      const wins = combos.filter(isWinCombo);
+      const byName = new Map();
+      d.pool.forEach((c) => { if (!byName.has(front(c.name))) byName.set(front(c.name), c); });
+      const need = [...new Set(wins.flatMap((c) => c.cards))].filter((n) => !byName.has(n) && !tw.pick.cards.some((x) => front(x.name) === n));
+      if (need.length) (await api.collection(need.map((name) => ({ name })))).found.forEach((c) => byName.set(front(c.name), c));
+      d.closeWins = wins;
+      d.close = closingCombos(wins, { commanders: tw.pick.cards, cardOf: (n) => byName.get(n) || null, inc: (c) => lookup(d.idx, c.name)?.inclusion ?? 0, n: tw.n });
+    } catch { d.close = []; d.closeWins = []; d.closeFail = true; }
+    if (tw?.step === 4 && tw.datas.get(twDataKey()) === d) renderTailor();
+  })();
+  return d.closeP;
+}
+const twCloseSel = (d = tw.datas.get(twDataKey())) => (d?.close || []).find((c) => comboKey(c) === tw.close.get(twDataKey())) || null;
+const twCloseDots = (c) => `<span class="pcs">${c.cards.map((n) => `<img src="${esc((c.pieces.find((x) => front(x.name) === n) || tw.pick.cards.find((x) => front(x.name) === n))?.art || '')}" alt="" loading="lazy">`).join('')}</span>`;
+const twCloseName = (c) => c.cards.map((n) => { const p = c.pieces.find((x) => front(x.name) === n); return p ? gcName(p, esc(n)) : esc(n); }).join(' + ');
+function twCloseHtml(d) {
+  if (!d.close) twCloseData(d);
+  const who = `${twShort()}${tw.theme.slug ? ` ${tw.theme.name}` : ''}`;
+  const have = d.est?.key === JSON.stringify(d.targets) ? d.est.have : null;
+  const already = have && d.closeWins ? d.closeWins.filter((c) => c.cards.every((n) => have.has(n))) : null;
+  const sel = tw.close.get(twDataKey()) || '';
+  const opt = (k, body) => `<button class="ccopt ${k === sel ? 'on' : ''}" data-cc="${esc(k)}"><span class="rad"></span>${body}</button>`;
+  const body = !d.close ? '<p class="hint">Cerco le combo su EDHREC…</p>'
+    : d.closeFail ? '<p class="hint">EDHREC ora non risponde: niente combo da proporre.</p>'
+      : `${already == null ? '' : already.length
+        ? `<p class="ccal">${ICON.check}<span>Con le carte più giocate il mazzo ne ha già ${already.length === 1 ? 'una' : already.length}: <b>${esc(already[0].cards.join(' + '))}</b>${already.length > 1 ? ` e ${already.length === 2 ? 'un\'altra' : `altre ${already.length - 1}`}` : ''}.</span></p>`
+        : '<p class="ccal no">Con le carte più giocate il mazzo non ha combo che vincono la partita.</p>'}
+      ${opt('', '<span class="cct"><b>Nessuna</b><span>Decidono le carte più giocate</span></span>')}
+      ${d.close.map((c) => opt(comboKey(c), `${twCloseDots(c)}<span class="cct"><b>${twCloseName(c)}</b><span>${esc(comboText(c.results))}</span><small>${have && c.cards.every((n) => have.has(n)) ? '<i class="ccin">C\'è già</i>' : ''}${comboSize(c)} carte · nel ${c.inc}% dei mazzi${c.gc ? ` · ${c.gc} Game Changer` : ''}</small></span>`)).join('')}
+      ${d.close.length ? '<p class="hint small">La percentuale è quella del pezzo meno giocato. I pezzi della combo restano nel mazzo anche rifacendolo, e contano nei Game Changer del bracket.</p>'
+        : '<p class="hint small">Tra le combo EDHREC del comandante nessuna che vince la partita ha tutti i pezzi ammessi dal bracket.</p>'}`;
+  return `<div class="spanel ccp"><h4>Combo per chiudere</h4>
+    <p class="hint">Nel bracket ${tw.n} le combo sono ammesse. Posso mettere nel mazzo i pezzi di una combo che vince la partita, tra le più giocate nei mazzi ${esc(who)}.</p>${body}</div>`;
+}
+// Riquadro dell'anteprima: carte intere dei pezzi e cosa fa.
+function twCloseRes(c) {
+  const img = (n) => (c.pieces.find((x) => front(x.name) === n) || tw.pick.cards.find((x) => front(x.name) === n))?.img || '';
+  const isCmd = (n) => tw.pick.cards.some((x) => front(x.name) === n);
+  tw.closeShown = c.cards.map((n) => c.pieces.find((x) => front(x.name) === n) || tw.pick.cards.find((x) => front(x.name) === n)).filter(Boolean);
+  return `<div class="spanel ccres"><div class="sp-h"><span class="st">Combo per chiudere</span><span class="r">${comboSize(c)} carte</span></div>
+    <div class="cccards">${c.cards.map((n, i) => `<button class="ccc" data-ccard="${i}"><img src="${esc(img(n))}" alt="${esc(n)}" loading="lazy"><span>${isCmd(n) ? 'Comandante' : 'Nel mazzo'}</span></button>`).join('')}</div>
+    <div class="cbh">Cosa fa</div><ul class="cbres">${comboResults(c.results).slice(0, 3).map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    <p class="snote">La giocano molti mazzi ${esc(twShort())} di bracket ${tw.n} (il pezzo meno giocato è nel ${c.inc}%). Nella lista i pezzi hanno «Combo per chiudere» e il lucchetto: restano anche se rifai il mazzo. Come si fa passo per passo lo trovi nella sezione Combo del mazzo creato.</p></div>`;
+}
+const twClosePiece = (c) => tw.build?.close?.pieces.some((p) => p.name === c.name);
+
 // v54, anteprima su cui lavorare (bozzetto in bozzetti/anteprima/): modifiche dell'utente per bracket + comandante + stile.
 // locked: nome → { card, why, p, swap? } (bloccate e scambiate: restano rifacendo il mazzo);
 // excl: nome → { card, p } (escluse: con p ancora nel mazzo, barrate, finché non si rifà; poi in "Escluse da te");
@@ -811,8 +865,13 @@ async function twBuild() {
   };
   const e = twEd();
   if (twBudgetOn()) await twCheap(d);
-  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool: twPool(d), idx: d.idx, avg: d.avg, catsOf, findCombos,
-    locked: [...e.locked.values()].map((x) => x.card), excluded: [...e.excl.keys()], budget: twBudgetOn() ? { ...tw.budget } : null });
+  // v57: i pezzi della combo per chiudere entrano bloccati (con la stampa più economica se c'è un budget)
+  const close = tw.n >= 4 ? twCloseSel(d) : null;
+  const pool = twPool(d);
+  const pieces = close ? close.pieces.filter((p) => !e.locked.has(p.name)).map((p) => pool.find((x) => x.name === p.name) || p) : [];
+  const pn = new Set(pieces.map((p) => p.name));
+  const b = await buildTailored({ commanders: tw.pick.cards, n: tw.n, targets: { ...d.targets }, pool, idx: d.idx, avg: d.avg, catsOf, findCombos,
+    locked: [...[...e.locked.values()].map((x) => x.card), ...pieces], excluded: [...e.excl.keys()].filter((n) => !pn.has(n)), budget: twBudgetOn() ? { ...tw.budget } : null });
   if (!tw || tw.building !== key) return;
   tw.building = '';
   tw.redo = false;
@@ -820,7 +879,7 @@ async function twBuild() {
   e.locked.forEach((x) => { x.p = false; });
   e.excl.forEach((x) => { x.p = false; });
   e.back.clear();
-  tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket };
+  tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket, close };
   if (tw.step === 5) renderTailor();
 }
 // Nome nelle righe con la sigla GC dorata se la carta è un Game Changer (v51: anteprime del su misura e Controlli).
@@ -829,6 +888,10 @@ const cardBadges = (c) => `${c.legal === 'banned' ? '<span class="banb">Bandita<
 const gcName = (c, html) => { const b = cardBadges(c); return b ? `<span class="nt">${html}</span>${b}` : html; };
 // Perché la carta è nel mazzo creato (v51, bozzetto in bozzetti/perche/): motivo di planFill + sinergia EDHREC.
 function twWhy(c) {
+  if (twClosePiece(c)) {
+    const others = tw.build.close.cards.filter((n) => n !== front(c.name)).map((n) => n.split(',')[0]);
+    return `Combo per chiudere · con ${others.join(', ')}`;
+  }
   const L = twEd().locked.get(c.name);
   if (L?.why) return L.why;
   const bs = tw.build.budget?.swaps.find((x) => x.in.name === c.name);
@@ -859,10 +922,12 @@ function twRow(c, i, sec) {
   const m = lookup(tw.build.idx, c.name);
   const e = twEd();
   const out = e.excl.get(c.name)?.p;
-  const lock = e.locked.has(c.name);
+  const piece = twClosePiece(c);
+  const lock = piece || e.locked.has(c.name);
   const why = out ? 'Esclusa · tocca per rimetterla' : twWhy(c);
   // le terre base non si bloccano né si scambiano: le loro quantità seguono il mazzo medio
-  const acts = isBasic(c) ? [] : out ? ['back'] : ['swap', lock ? 'unlock' : 'lock', 'excl'];
+  // v57: i pezzi della combo per chiudere nemmeno (si cambiano dagli Obiettivi)
+  const acts = isBasic(c) || piece ? [] : out ? ['back'] : ['swap', lock ? 'unlock' : 'lock', 'excl'];
   return `<div class="rwrap ${lock ? 'tlock' : ''} ${out ? 'tout' : ''}">${acts.length ? twActs(c, acts) : ''}<button class="crow tall" data-sec="${sec}" data-i="${i}">
     ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}<i class="edge" style="background:${edgeColor(c)}"></i>
     <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}${lock ? `<span class="tlk">${ICON.lock}</span>` : ''}</span><span class="sub">${esc(subtypeOf(c))}</span>${why ? `<span class="whyp">${esc(why)}</span>` : ''}</span>
@@ -950,6 +1015,7 @@ function twStep5() {
   <div class="spanel"><div class="res"><div class="big"><b>${tw.n}</b><span>${BRACKETS[tw.n].name}</span></div>
     <div class="rtx"><b>${ok ? `Rispetta il bracket ${tw.n}` : `Per l'app è bracket ${r.appLabel}`}</b><span>${esc(facts.join(', '))}.</span>
     <span class="ck">${B.src ? ICON.check : ''}${check}</span></div></div></div>
+  ${B.close ? twCloseRes(B.close) : ''}
   ${B.budget ? twBudgetRes(B) : ''}
   ${B.mana ? twManaHtml(B.mana) : ''}
   ${B.plan.left ? `<p class="note">Restano ${B.plan.left} posti liberi: tra le carte EDHREC non ce ne sono altre adatte al bracket e agli obiettivi.</p>` : ''}
@@ -1112,6 +1178,10 @@ async function twClick(e) {
   }
   const bp = e.target.closest('[data-bp]');
   if (bp) { tw.budget.per = +bp.dataset.bp; renderTailor(); return; }
+  const cc = e.target.closest('[data-cc]');
+  if (cc) { if (cc.dataset.cc) tw.close.set(twDataKey(), cc.dataset.cc); else tw.close.delete(twDataKey()); renderTailor(); return; }
+  const ccard = e.target.closest('[data-ccard]');
+  if (ccard) { openCard(tw.closeShown[+ccard.dataset.ccard], { nav: { items: tw.closeShown, i: +ccard.dataset.ccard, get: (x) => x } }); return; }
   const dear = e.target.closest('[data-dear]');
   if (dear) { openCard(tw.dearShown[+dear.dataset.dear], { nav: { items: tw.dearShown, i: +dear.dataset.dear, get: (x) => x } }); return; }
   const tsw = e.target.closest('[data-tsw]');
