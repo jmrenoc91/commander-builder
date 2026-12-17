@@ -6,7 +6,7 @@ import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
 import { validate, stats, pairAllowed, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
-import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboSize, comboText, manaInfo, simulate, bracketReport, GAME_CHANGERS } from '../js/bracket.js';
+import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboSize, comboText, manaInfo, simulate, bracketReport, speedCmp, GAME_CHANGERS } from '../js/bracket.js';
 import { featureIt, comboResultsIt } from '../js/comboit.js';
 
 const card = (o) => ({
@@ -1319,4 +1319,20 @@ test('combo per chiudere: combo che vincono e proposte ammesse dal bracket (v57)
   assert.equal(b5[0].cards[0], 'Blood Moon', 'nel 5 la distruzione di terre è ammessa');
   assert.equal(closingCombos(combos, { ...opts, n: 4, max: 1 }).length, 1);
   assert.equal(closingCombos(combos, { ...opts, n: 4, minPct: 8 }).length, 1);
+});
+
+test('velocità confrontata coi mazzi del bracket (v58: comune a Controlli e su misura)', () => {
+  // medie B3 15%, B4 31%, B5 42%: "in linea" nel 4 da 23% a 36,5%, nel 5 da 36,5% a 47,5%
+  assert.match(speedCmp(9, 4), /più lento .* bracket 4/);
+  assert.match(speedCmp(31, 4), /in linea .* bracket 4/);
+  assert.match(speedCmp(36, 4), /in linea/);
+  assert.match(speedCmp(40, 4), /più veloce/);
+  assert.match(speedCmp(30, 5), /più lento .* bracket 5/);
+  assert.match(speedCmp(47, 5), /in linea/);
+  assert.match(speedCmp(60, 5), /più veloce/);
+  // la velocità entra nel bracket dell'app: 25% entro il turno 6 → almeno 4
+  const deck = { commanders: [], cards: [] };
+  const fast = { cmdTurn: 4, comboBy: [0, 0, 0, 0, 0, 0, 0.3] };
+  assert.equal(bracketReport(deck, [], fast).app, 4);
+  assert.equal(bracketReport(deck, [], { ...fast, comboBy: [0, 0, 0, 0, 0, 0, 0.1] }).app, 1);
 });

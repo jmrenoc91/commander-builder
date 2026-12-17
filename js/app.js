@@ -10,7 +10,7 @@ import {
   SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport, BASIC_OF,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
-import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front } from './bracket.js';
+import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front, speedCmp } from './bracket.js';
 import {
   pageIndex, lookup, sortIdeas, cutCandidates, gapSuggestions, typeComparison, averageDiff,
   FILL_KEYS, fillCounts, averageTargets, pageTargets, mergeTargets, TITLES, parsePage, parseAverageDeck,
@@ -879,7 +879,13 @@ async function twBuild() {
   e.locked.forEach((x) => { x.p = false; });
   e.excl.forEach((x) => { x.p = false; });
   e.back.clear();
-  tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket, close };
+  // v58: velocità stimata come in Controlli (stessa simulazione); con le combo controllate entra nel bracket dell'app.
+  await new Promise((r) => setTimeout(r, 30));
+  if (!tw || tw.building) return;
+  const known = Array.isArray(b.combos);
+  const speed = simulate({ deck: { ...b.deck, commanders: tw.pick.cards }, combos: known ? deckCombos(b.deck, b.combos) : [], games: CONFIG.BRACKET_GAMES });
+  if (known) b.report = bracketReport(b.deck, b.combos, speed);
+  tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket, close, speed, speedKnown: known };
   if (tw.step === 5) renderTailor();
 }
 // Nome nelle righe con la sigla GC dorata se la carta è un Game Changer (v51: anteprime del su misura e Controlli).
@@ -965,6 +971,39 @@ const twBlocked = () => {
   const inc = (c) => lookup(tw.build.idx, c.name)?.inclusion ?? 0;
   return tw.build.blocked.filter((b) => b.with || inc(b.card) >= 5).sort((a, b) => inc(b.card) - inc(a.card)).slice(0, 10).map((b) => ({ ...b, inc: inc(b.card) }));
 };
+// Velocità stimata nell'anteprima (v58, bozzetto in bozzetti/velocita-sumisura/): riga nel riquadro del bracket e
+// riquadro col grafico T1–T10, sempre nei bracket 4–5 (media del bracket), nei bracket 1–3 solo se il mazzo ha combo (soglia).
+function twSpeed(B) {
+  const sp = B.speed;
+  if (!sp) return null;
+  const [T, P] = CONFIG.BRACKET_FAST;
+  const A = CONFIG.BRACKET_SPEED_AVG;
+  const pct = (x) => Math.round(x * 100);
+  const n = B.speedKnown ? deckCombos(B.deck, B.combos).length : 0;
+  const t = pct(sp.comboBy[T] || 0);
+  const hiB = tw.n >= 4;
+  const nb = Math.min(tw.n, 5);
+  const verdict = hiB ? speedCmp(t, nb) : '';
+  const fact = !B.speedKnown ? 'velocità senza combo (non controllate)'
+    : !n ? `velocità: nessuna combo nel mazzo${hiB ? '' : ', non alza il bracket'}`
+      : hiB ? `velocità: ${verdict}`
+        : t >= pct(P) ? `velocità: combo entro il turno ${T} nel ${t}%, da bracket 4` : `velocità: combo entro il turno ${T} nel ${t}%, sotto il ${pct(P)}%`;
+  if (!hiB && !n) return { fact, html: '' };
+  const cmdT = sp.cmdTurn ? `Comandante in campo in media al <b>turno ${Math.round(sp.cmdTurn)}</b>.` : '';
+  const tail = 'Stessa stima di Controlli: partite in solitario, senza interazione degli avversari.';
+  const head = `<div class="sp-h"><span class="st">Velocità stimata</span><span class="r">${CONFIG.BRACKET_GAMES} partite</span></div>`;
+  if (!n) return { fact, html: `<div class="spanel vsp">${head}<div class="bnote">${B.speedKnown ? 'Nessuna combo nota con queste carte: la velocità si stima solo dalle combo.' : 'Combo non controllate: Spellbook ed EDHREC non rispondono.'}<br>${cmdT} ${tail}</div></div>` };
+  const by = sp.comboBy.slice(1);
+  const line = hiB ? A[nb] : P;
+  const max = Math.max(...by, line * 1.6, P * 2);
+  const html = `<div class="spanel vsp">${head}
+    <div class="bchart">${by.map((x, i) => `<i class="${i === T - 1 ? 'hl' : ''}" style="--h:${(x / max) * 100}%"></i>`).join('')}
+      <span class="thr" style="--t:${(line / max) * 100}%"><span>${hiB ? `media B${nb} · ${pct(line)}%` : `${pct(P)}%`}</span></span></div>
+    <div class="bturns">${by.map((_, i) => `<span class="${i === T - 1 ? 'hl' : ''}">T${i + 1}</span>`).join('')}</div>
+    <div class="bnote">Combo pronta entro il turno ${T} nel <b>${t}%</b> delle partite${hiB ? `: <b>${verdict}</b> (media ${pct(A[nb])}%).` : t >= pct(P) ? `: dal ${pct(P)}% in su, <b>da bracket 4</b>.` : `: sotto il ${pct(P)}%, non alza il bracket.`}<br>
+    ${cmdT} ${tail}</div></div>`;
+  return { fact, html };
+}
 function twStep5() {
   const B = tw.build?.key === twBuildKey() || (tw.redo && tw.build) ? tw.build : null;
   if (!B) {
@@ -985,6 +1024,8 @@ function twStep5() {
     r.mld.length ? `${r.mld.length} ${r.mld.length === 1 ? 'carta' : 'carte'} di distruzione di terre` : 'niente distruzione di terre',
     r.extra.length ? `${r.extra.length} ${r.extra.length === 1 ? 'carta' : 'carte'} con turni extra` : 'niente turni extra',
   ];
+  const spd = twSpeed(B);
+  if (spd) facts.push(spd.fact);
   const check = B.src === 'sb' ? 'Combo controllate su Commander Spellbook'
     : B.src === 'edh' ? 'Spellbook non risponde: combo controllate con EDHREC' : 'Combo non controllate: Spellbook ed EDHREC non rispondono';
   const blk = twBlocked();
@@ -1016,6 +1057,7 @@ function twStep5() {
     <div class="rtx"><b>${ok ? `Rispetta il bracket ${tw.n}` : `Per l'app è bracket ${r.appLabel}`}</b><span>${esc(facts.join(', '))}.</span>
     <span class="ck">${B.src ? ICON.check : ''}${check}</span></div></div></div>
   ${B.close ? twCloseRes(B.close) : ''}
+  ${spd?.html || ''}
   ${B.budget ? twBudgetRes(B) : ''}
   ${B.mana ? twManaHtml(B.mana) : ''}
   ${B.plan.left ? `<p class="note">Restano ${B.plan.left} posti liberi: tra le carte EDHREC non ce ne sono altre adatte al bracket e agli obiettivi.</p>` : ''}
@@ -4652,9 +4694,7 @@ function bracketHtml(deck, r, d) {
     // "In linea" fino a metà strada dalla media del bracket vicino (sopra il 5: stessa distanza che sotto).
     const nb = Math.min(rulesB, 5);
     const line = vs4 ? A[nb] : P;
-    const lo = (A[nb - 1] + A[nb]) / 2;
-    const hi = A[nb + 1] ? (A[nb] + A[nb + 1]) / 2 : A[nb] + (A[nb] - lo);
-    const cmp = t < pct(lo) ? `più lento della media dei mazzi bracket ${nb}` : t <= pct(hi) ? `in linea coi mazzi bracket ${nb}` : `più veloce della media dei mazzi bracket ${nb}`;
+    const cmp = speedCmp(t, nb);
     const verdictSpeed = vs4
       ? `: <b>${cmp}</b> (media ${pct(A[nb])}%).`
       : t >= pct(P) ? `: dal ${pct(P)}% in su, <b>da bracket 4</b>.` : `: sotto il ${pct(P)}%, non alza il bracket.`;

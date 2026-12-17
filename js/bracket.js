@@ -306,6 +306,16 @@ export function simulate({ deck, combos, games = 2000, maxT = 10, seed = 1 }) {
 // ---------- resoconto per Controlli ----------
 // combos: combo EDHREC del comandante (null = non ancora scaricate o non disponibili); speed: risultato di simulate (o null).
 // → { gc: [{card, cat}], fast, mld, extra, two, more, speed, mins: { gc, extra, mld, two, speed }, app, appLabel }
+// Velocità (percentuale entro il turno di BRACKET_FAST) confrontata coi mazzi del bracket nb (4 o 5):
+// "in linea" fino a metà strada dalla media del bracket vicino (sopra il 5: stessa distanza che sotto). Controlli e su misura (v58).
+export function speedCmp(t, nb) {
+  const A = CONFIG.BRACKET_SPEED_AVG;
+  const pct = (x) => Math.round(x * 100);
+  const lo = (A[nb - 1] + A[nb]) / 2;
+  const hi = A[nb + 1] ? (A[nb] + A[nb + 1]) / 2 : A[nb] + (A[nb] - lo);
+  return t < pct(lo) ? `più lento della media dei mazzi bracket ${nb}` : t <= pct(hi) ? `in linea coi mazzi bracket ${nb}` : `più veloce della media dei mazzi bracket ${nb}`;
+}
+
 export function bracketReport(deck, combos, speed) {
   const all = [...deck.commanders, ...deck.cards];
   const gc = all.filter(gameChanger).map((card) => ({ card, cat: gameChanger(card) }));
