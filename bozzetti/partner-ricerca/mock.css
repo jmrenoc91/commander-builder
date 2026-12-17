@@ -1,0 +1,10 @@
+.ppan { margin: -2px 0 12px; }
+.ppopt { padding: 8px 11px; }
+.ppopt .ppa { flex: none; width: 52px; height: 38px; border-radius: 9px; overflow: hidden; display: flex; }
+.ppopt .ppa img { flex: 1; min-width: 0; height: 100%; object-fit: cover; }
+.ppopt .ppm { flex: 1; min-width: 0; }
+.ppopt .ppm b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ppopt .sb { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a9b0bb; margin-top: 3px; }
+.ppopt .sb .pips .sym { width: 15px; height: 15px; margin: 0 3px 0 0; }
+.ppmore { display: block; width: 100%; margin-top: 10px; padding: 9px; border-radius: 12px; font-size: 13px; color: #dfe3ea; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+.ppnote { margin: 10px 2px 0; font-size: 12px; line-height: 1.45; color: #8d94a1; }
