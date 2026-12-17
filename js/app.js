@@ -737,11 +737,27 @@ async function twBuild() {
   tw.build = { ...b, key, src: b.checked ? src : null, idx: d.idx, numDecks: d.numDecks, inBracket: d.inBracket };
   if (tw.step === 5) renderTailor();
 }
+// Nome nelle righe con la sigla GC dorata se la carta è un Game Changer (v51: anteprime del su misura e Controlli).
+const gcName = (c, html) => (gameChanger(c) ? `<span class="nt">${html}</span><span class="gcb">GC</span>` : html);
+// Perché la carta è nel mazzo creato (v51, bozzetto in bozzetti/perche/): motivo di planFill + sinergia EDHREC.
+function twWhy(c) {
+  const m = lookup(tw.build.idx, c.name) || {};
+  const a = tw.build.plan.add.find((x) => x.card.name === c.name) || {};
+  const syn = m.synergy != null && m.synergy >= CONFIG.FILL_SYNERGY_MIN ? `sinergia +${m.synergy}` : '';
+  const inAvg = (tw.datas.get(twDataKey())?.avg || []).some((x) => x.name === c.name);
+  if (a.why === 'basic') return 'Terra base · come il mazzo medio';
+  if (a.why === 'land') return `Terra${syn ? ` · ${syn}` : inAvg ? ' · nel mazzo medio' : ''}`;
+  if (a.why === 'syn') return `Alta ${syn}`;
+  if (a.why === 'pop') return inAvg ? 'Nel mazzo medio' : 'Tra le più giocate';
+  if (FILL_LABEL[a.why]) return `${FILL_LABEL[a.why]}${syn ? ` · ${syn}` : ''}`;
+  return '';
+}
 function twRow(c, i, sec) {
   const m = lookup(tw.build.idx, c.name);
-  return `<div class="rwrap"><button class="crow" data-sec="${sec}" data-i="${i}">
+  const why = twWhy(c);
+  return `<div class="rwrap"><button class="crow tall" data-sec="${sec}" data-i="${i}">
     ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}<i class="edge" style="background:${edgeColor(c)}"></i>
-    <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span><span class="sub">${esc(subtypeOf(c))}</span></span>
+    <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}</span><span class="sub">${esc(subtypeOf(c))}</span>${why ? `<span class="whyp">${esc(why)}</span>` : ''}</span>
     <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>${m?.inclusion != null ? `<span class="ipct">${m.inclusion}%</span>` : ''}</span></button></div>`;
 }
 const twGroups = () => TW_TYPES.map((k) => ({ k, list: tw.build.deck.cards.filter((c) => mainType(c) === k).sort((a, b) => a.cmc - b.cmc || a.name.localeCompare(b.name)) }))
@@ -1121,7 +1137,7 @@ const csPct = (c) => {
 function csRow(c, i, list, sub, right = '') {
   return `<div class="rwrap"><button class="crow" data-cl="${list}" data-i="${i}">
     ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}<i class="edge" style="background:${edgeColor(c)}"></i>
-    <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span><span class="sub">${sub}</span></span>
+    <span class="mid"><span class="nm">${c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}</span><span class="sub">${sub}</span></span>
     <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>${right}</span></button></div>`;
 }
 const csWhy = (o) => (o.with ? `In <b>${o.with.length} ${o.with.length === 1 ? 'combo' : 'combo'} da 2 carte</b>` : esc(o.why.replace(/^./, (x) => x.toUpperCase())));
@@ -1194,7 +1210,7 @@ function csStep4() {
   <div class="igrid">${l.map((a, i) => {
     const m = lookup(B.idx, a.card.name);
     return `<div class="icard"><button class="iimg" data-cl="a${gi}" data-i="${i}"><img src="${esc(a.card.img)}" alt="" loading="lazy">${a.qty > 1 ? `<span class="avq">×${a.qty}</span>` : ''}</button>
-    <div class="iinfo"><span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${m?.synergy ? `<span class="${m.synergy > 0 ? 'pos' : 'neg'}">${m.synergy > 0 ? '+' : '−'}${Math.abs(m.synergy)}</span>` : ''}</span></div></div>`;
+    <div class="iinfo"><span class="inum">${m?.inclusion != null ? `<b>${m.inclusion}%</b>` : ''}${m?.synergy ? `<span class="${m.synergy > 0 ? 'pos' : 'neg'}">${m.synergy > 0 ? '+' : '−'}${Math.abs(m.synergy)}</span>` : ''}</span>${gameChanger(a.card) ? '<span class="gcb">GC</span>' : ''}</div></div>`;
   }).join('')}</div>`).join('')}` : ''}
 
   <div class="spanel" style="margin-top:16px"><h4>Funzioni dopo</h4><div class="fdiff">${FILL_KEYS.map(fd).join('')}</div></div>
@@ -4132,7 +4148,7 @@ function checkRow(c, kind, sub = null) {
     ${c.art ? `<img class="rart" loading="lazy" src="${esc(c.art)}" alt="">` : ''}
     <i class="edge" style="background:${edgeColor(c)}"></i>
     <span class="mid">
-      <span class="nm">${kind === 'card' && c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${esc(frontFace(displayName(c)))}</span>
+      <span class="nm">${kind === 'card' && c.qty > 1 ? `<span class="q">${c.qty}×</span>` : ''}${gcName(c, esc(frontFace(displayName(c))))}</span>
       <span class="sub">${esc(sub || (c.legal !== 'legal' ? `${{ banned: 'Bandita', not_legal: 'Non legale', restricted: 'Ristretta' }[c.legal] || c.legal} · ${subtypeOf(c)}` : subtypeOf(c)))}</span>
     </span>
     <span class="rt"><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span><span class="pr">${c.foil ? '<span class="foil">F</span>' : ''}${euro(cardPrice(c) || null)}</span></span>
@@ -4268,7 +4284,7 @@ function bracketHtml(deck, r, d) {
     { k: 'two', html: head('two', 'Combo da 2 carte', comboWait || (r.two.length ? (r.two.length === 1 ? 'una combo' : `${r.two.length} combo`) : 'nessuna'), r.two.length > 0)
       + (r.two.length ? sec('two', r.two) : '') },
     { k: 'gc', html: head('gc', 'Game Changer', `${r.gc.length ? `${r.gc.length}${r.fast ? `, di cui ${r.fast} di mana veloce` : ''}` : 'nessuno'}`)
-      + rows('gc', [...r.gc].sort((a, b) => GC_CATS[a.cat].localeCompare(GC_CATS[b.cat])).map((x) => x.card), (c) => `${GC_CATS[gameChanger(c)]} · Game Changer`) },
+      + rows('gc', [...r.gc].sort((a, b) => GC_CATS[a.cat].localeCompare(GC_CATS[b.cat])).map((x) => x.card), (c) => GC_CATS[gameChanger(c)]) },
     { k: 'extra', html: head('extra', 'Turni extra', r.extra.length > 1 ? `${r.extra.length} carte` : r.extra.length ? 'una carta' : 'nessuna carta') + rows('extra', r.extra) },
   ];
   const ord = { err: 0, info: 1, ok: 2 };

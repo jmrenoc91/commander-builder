@@ -1370,3 +1370,13 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 .cf .swp svg { width: 18px; height: 18px; stroke: #c7ccd6; stroke-width: 1.8; fill: none; }
 .cf .bk-item .mine { grid-column: 2; margin-top: 6px; padding-top: 7px; border-top: 1px solid rgba(255,255,255,.1); font-size: 12px; color: #dfe3ea; line-height: 1.4; }
 .cf .bk-item .mine b { font-size: 12px; font-weight: 600; }
+
+/* v51: sigla GC dorata dei Game Changer (anteprime del su misura, Controlli) e motivo della carta nell'anteprima del Nuovo mazzo su misura */
+.nm:has(.gcb) { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.nm .nt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gcb { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; line-height: 1; padding: 3px 6px; border-radius: 5px;
+  color: #1a1206; background: linear-gradient(135deg, #ffd27a, #e09a2e); box-shadow: 0 0 10px rgba(240,170,60,.45); text-shadow: none; }
+.iinfo .gcb { margin-left: auto; }
+.crow.tall { height: auto; min-height: 66px; padding-top: 7px; padding-bottom: 7px; }
+.crow .whyp { align-self: flex-start; margin-top: 4px; font-size: 11.5px; line-height: 1; padding: 4px 8px; border-radius: 999px; color: #e8ebf0; white-space: nowrap;
+  background: linear-gradient(135deg, rgba(243,245,249,.16), rgba(163,171,185,.08)); box-shadow: inset 0 0 0 1px rgba(232,235,240,.22); }
