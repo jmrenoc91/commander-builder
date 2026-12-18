@@ -140,15 +140,12 @@ let carouselGo = () => false;
 const SIDE_GAP = 24;
 const sheetW = () => $('.sheet-body', sheetEl).clientWidth;
 // Posa di una carta spostata di x px in una scheda larga w: ruota verso il centro, si rimpicciolisce e sfuma.
-// Swipe di prova (v69, menu ⋯ della home): 'full' = come la v68, 'noblur' = alone e dissolvenza dello sfondo
-// spenti mentre la carta si muove, 'flat' = come 'noblur' e la carta scorre piatta, senza 3D.
-const SWIPE_MODES = { full: 'Pieno', noblur: 'Senza sfocature in movimento', flat: 'Senza 3D' };
-const swipeMode = () => (SWIPE_MODES[store.getSetting('swipeMode')] ? store.getSetting('swipeMode') : 'full');
-// Mentre la carta si muove la scheda ha la classe sw-moving (nei modi di prova toglie l'alone sfocato).
+// Mentre la carta si muove la scheda ha la classe sw-moving, che nasconde l'alone sfocato (v70): sfocare
+// di nuovo a ogni fotogramma carte che si muovono bloccava lo swipe sul telefono (prova della v69).
 let swStillT = 0;
 function swMoving() {
   clearTimeout(swStillT);
-  if (swipeMode() !== 'full') sheetEl.classList.add('sw-moving');
+  sheetEl.classList.add('sw-moving');
 }
 function swStill(after = 0) {
   clearTimeout(swStillT);
@@ -157,9 +154,6 @@ function swStill(after = 0) {
 function swipePose(x, w) {
   const q = Math.max(-1, Math.min(1, x / w));
   const [deg, shrink, fade] = CONFIG.SWIPE_3D;
-  if (swipeMode() === 'flat') {
-    return { transform: `translateX(${x}px) scale(${1 - shrink * Math.abs(q)})`, opacity: String(1 - fade * Math.abs(q)) };
-  }
   return {
     transform: `perspective(1100px) translateX(${x}px) rotateY(${-q * deg}deg) scale(${1 - shrink * Math.abs(q)})`,
     opacity: String(1 - fade * Math.abs(q)),
@@ -658,7 +652,6 @@ function homeMenu() {
       <button data-a="save">Salva backup (file .json)</button>
       <button data-a="restore">Ripristina da backup</button>
       <button data-a="meter">Misura la fluidità dello swipe: ${meter.on ? 'accesa' : 'spenta'}</button>
-      <button data-a="swmode">Swipe di prova: ${SWIPE_MODES[swipeMode()]}</button>
     </div>
     <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
   const file = $('#restore-file', body);
@@ -676,14 +669,6 @@ function homeMenu() {
       toast(`Backup di ${store.getDecks().length} mazzi salvato`);
     }
     if (a === 'restore') file.click();
-    if (a === 'swmode') {
-      // Swipe di prova (v69): a ogni tocco il modo dopo (Pieno → Senza sfocature in movimento → Senza 3D).
-      const keys = Object.keys(SWIPE_MODES);
-      const next = keys[(keys.indexOf(swipeMode()) + 1) % keys.length];
-      store.setSetting('swipeMode', next);
-      e.target.closest('[data-a]').textContent = `Swipe di prova: ${SWIPE_MODES[next]}`;
-      toast(`Swipe: ${SWIPE_MODES[next]}. Apri una carta e prova`);
-    }
     if (a === 'meter') {
       // Misuratore (v68): dopo ogni swipe nella scheda carta, in alto, fotogrammi e fotogrammi persi.
       meter.on = !meter.on;
@@ -2784,7 +2769,7 @@ function openToken(deck, items, i, slide = 0, hand = null) {
       </div>
       </div>`, keep);
     sheetEl.classList.add('cardmode');
-    setSheetTint(deck, t, !keep && !!slide);
+    setSheetTint(deck, t);
     const go = async (d, out, hand) => {
       await (out || (hand ? null : slideOut(d)));
       if (!sheetOpen) return;
@@ -3619,7 +3604,7 @@ function openCard(card, ctx = {}) {
       body = openSheet(`${v.head()}<div class="sc-track"><div class="sc-slide sc-cur">${v.slide}</div></div>${v.bar}`, keep);
     }
     sheetEl.classList.add('cardmode');
-    setSheetTint(deck, sh, !keep && !!ctx.slide);
+    setSheetTint(deck, sh);
     if (!reuse) loadSetIcons(body);
 
     body.onclick = onAction;
@@ -4108,32 +4093,18 @@ const RARITY = { common: 'Comune', uncommon: 'Non comune', rare: 'Rara', mythic:
 
 // Colori della scheda carta: quelli del mazzo, o quelli della carta se aperta fuori da un mazzo.
 // fade: dopo uno swipe l'arte sfocata nuova arriva in dissolvenza sopra la vecchia, che poi si toglie (v67).
-function setSheetTint(deck, card, fade = false) {
+// Lo sfondo sfocato cambia subito, senza dissolvenza (v70): la dissolvenza tra due sfondi sfocati a tutto
+// schermo bloccava lo swipe sul telefono.
+function setSheetTint(deck, card) {
   const panel = $('.sheet-panel', sheetEl);
   const [c1, c2] = deckTint(deck ? deckIdentity(deck) : card.color_identity || []);
   panel.style.setProperty('--c1', c1);
   panel.style.setProperty('--c2', c2);
-  const ambs = [...sheetEl.querySelectorAll('.sheet-amb')];
-  const amb = ambs[ambs.length - 1];
+  const amb = $('.sheet-amb', sheetEl);
   const art = card.art || '';
   if (amb.dataset.art === art) return;
-  const bg = art ? `url('${art}')` : '';
-  if (!fade || swipeMode() !== 'full') {
-    ambs.slice(0, -1).forEach((a) => a.remove());
-    amb.dataset.art = art;
-    amb.style.backgroundImage = bg;
-    return;
-  }
-  const ms = CONFIG.CARD_SLIDE_MS[1] + 100;
-  const n = amb.cloneNode();
-  n.dataset.art = art;
-  n.style.backgroundImage = bg;
-  n.style.opacity = '0';
-  amb.after(n);
-  n.offsetWidth;
-  n.style.transition = `opacity ${ms}ms ease-out`;
-  n.style.opacity = '';
-  setTimeout(() => { ambs.forEach((a) => a.remove()); }, ms + 20);
+  amb.dataset.art = art;
+  amb.style.backgroundImage = art ? `url('${art}')` : '';
 }
 
 // Simbolo del set (Scryfall): molti set promo non hanno un file col loro codice, si prova senza la "p" iniziale;
