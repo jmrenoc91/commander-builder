@@ -574,7 +574,7 @@ svg .f { fill: currentColor; stroke: none; }
   filter: blur(60px) saturate(1.5) brightness(.42); opacity: .95; }
 .cardmode .sheet-amb::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0%, rgba(14,16,21,.35) 45%, rgba(14,16,21,.85) 100%); }
 .cardmode .sheet-grip { position: relative; z-index: 4; background: rgba(255,255,255,.25); width: 40px; height: 4px; }
-.cardmode .sheet-body { position: relative; z-index: 1; flex: 1; min-height: 0; }
+.cardmode .sheet-body { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-x: hidden; }
 .cardmode .sheet-body:has(.sc-bar) { padding-bottom: 0; }
 
 .sc-head { position: sticky; top: 0; z-index: 3; margin: 0 -16px; padding: 4px 12px 6px; transition: background .25s, border-color .25s; border-bottom: 1px solid transparent; }
@@ -598,6 +598,11 @@ svg .f { fill: currentColor; stroke: none; }
 .sc-foiltag { position: absolute; top: 20px; left: calc(50% + min(136px, 35vw) - 70px); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
   padding: 3px 8px; border-radius: 10px; color: #1a1206; background: linear-gradient(115deg, #ffd36a, #ff9ad5, #8ad7ff); box-shadow: 0 2px 8px rgba(0,0,0,.4); pointer-events: none; }
 
+/* swipe agganciato (v67): copia della carta vicina di lato (.sc-ghost), copia della carta che esce (.sc-leave) */
+.sc-slide { transform-origin: 50% 30%; }
+.sc-ghost { position: absolute; left: 16px; z-index: 0; pointer-events: none; transform-origin: 50% 30%; }
+.sc-ghost > :not(.sc-stage):not(.sc-title) { visibility: hidden; }
+.sc-leave { position: absolute; z-index: 1; pointer-events: none; transform-origin: 50% 30%; }
 .sc-under { display: flex; justify-content: center; gap: 8px; margin: 12px 0 16px; }
 .sc-pill { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px 0 12px; border-radius: 20px; font-size: 14px; font-weight: 500;
   background: var(--glass); border: 1px solid var(--gline); }
