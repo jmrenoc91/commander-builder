@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '65',
+  APP_VERSION: '66',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -21,6 +21,9 @@ export const CONFIG = {
   // più orizzontale che verticale (più alto = meno cambi di carta per sbaglio mentre si scorre)
   SWIPE_MIN_PX: 60,
   SWIPE_RATIO: 1.5,
+  // Dopo uno swipe la carta nuova aspetta al massimo questo tempo che la sua immagine sia pronta,
+  // così non compare il riquadro vuoto (con la rete lenta si cambia carta comunque)
+  CARD_IMG_WAIT_MS: 250,
   // Durata dei messaggi a comparsa (toast)
   TOAST_MS: 2200,
 

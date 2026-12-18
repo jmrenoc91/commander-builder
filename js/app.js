@@ -3045,6 +3045,32 @@ function renderGlobalSearch() {
 // Ogni apertura ha un numero: i caricamenti finiti dopo uno swipe o dopo la chiusura non ridisegnano più.
 let cardSeq = 0;
 
+// Immagini caricate in anticipo (v66): le carte vicine nella scheda, così lo swipe non mostra il riquadro vuoto.
+// Si tengono gli oggetti Image (non solo le promesse) perché il browser non butti l'immagine già decodificata.
+const imgReady = new Map();
+function preloadImg(url) {
+  if (!url) return Promise.resolve();
+  let e = imgReady.get(url);
+  if (!e) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = url;
+    e = { im, p: im.decode().catch(() => {}) };
+    imgReady.set(url, e);
+    if (imgReady.size > 40) imgReady.delete(imgReady.keys().next().value);
+  }
+  return e.p;
+}
+
+// Immagine che la scheda mostrerà per una carta (faccia davanti): la stampa italiana nitida se la lingua è IT
+// e la traduzione è già salvata, altrimenti quella inglese. Stessa regola di render() in openCard.
+function sheetImgOf(c) {
+  if (!c) return '';
+  const it = store.getSetting('lang') === 'it' ? store.getItalian(c.oracle_id) : null;
+  const hi = it?.itv === api.ITALIAN_V && (it.itHi || []).find((p) => p[0] === c.set && p[1] === c.cn);
+  return hi ? hi[2] : c.img;
+}
+
 function openCard(card, ctx = {}) {
   const { deck, nav } = ctx;
   const seq = ++cardSeq;
@@ -3059,12 +3085,18 @@ function openCard(card, ctx = {}) {
   const owned = () => !!(inDeck() || inMaybe() || isCmd());
   const lang = () => store.getSetting('lang');
 
-  const loadItalian = async () => {
+  // Traduzione già salvata e valida: la usa subito e restituisce true (niente richiesta, niente secondo disegno).
+  const cachedItalian = () => {
     const cached = store.getItalian(card.oracle_id);
     // Le voci salvate da versioni precedenti (senza immagine nitida o tipo italiano recuperato) si riscaricano.
     // Quelle senza testo italiano si riprovano ogni IT_RETRY_DAYS: Scryfall può aggiungerlo più avanti.
     const retry = cached?.textEn && Date.now() - (cached.t || 0) > CONFIG.IT_RETRY_DAYS * 864e5;
-    if (cached !== undefined && (cached === null || cached.itv === api.ITALIAN_V) && !retry) { s.it = cached; return; }
+    if (cached !== undefined && (cached === null || cached.itv === api.ITALIAN_V) && !retry) { s.it = cached; return true; }
+    return false;
+  };
+  const loadItalian = async () => {
+    if (cachedItalian()) return;
+    const cached = store.getItalian(card.oracle_id);
     s.itLoading = true; render();
     try {
       const it = await api.italian(card.oracle_id);
@@ -3102,7 +3134,22 @@ function openCard(card, ctx = {}) {
       j = target(dir);
     }
     if (j < 0) { render(); return; }
-    openCard(nav.get(nav.items[j]), { ...ctx, nav: { ...nav, i: j }, slide: dir });
+    // Si aspetta (poco) che l'immagine della carta nuova sia pronta: di solito lo è già, caricata in anticipo.
+    const next = nav.get(nav.items[j]);
+    moving = true;
+    await Promise.race([preloadImg(sheetImgOf(next)), new Promise((r) => setTimeout(r, CONFIG.CARD_IMG_WAIT_MS))]);
+    moving = false;
+    if (seq !== cardSeq || !sheetOpen) return;
+    openCard(next, { ...ctx, nav: { ...nav, i: j }, slide: dir });
+  };
+  // Carica in anticipo immagine e arte (sfondo sfocato) della carta prima e di quella dopo.
+  const preloadNear = () => {
+    if (!nav) return;
+    for (const d of [1, -1]) {
+      const j = target(d);
+      const c = j >= 0 && nav.get(nav.items[j]);
+      if (c) { preloadImg(sheetImgOf(c)); preloadImg(c.art); }
+    }
   };
   // Dopo aver tolto la carta: se è sparita dalla lista (mazzo, tagli) si passa alla successiva,
   // o alla precedente se era l'ultima; se c'è ancora (Cerca, Idee) resta aperta; altrimenti si chiude.
@@ -3455,9 +3502,12 @@ function openCard(card, ctx = {}) {
     }
   };
 
+  // In italiano con la traduzione già salvata si disegna una volta sola (prima della v66 sempre due).
+  const itReady = lang() === 'it' && cachedItalian();
   render();
   if (ctx.page === 'prints' && owned()) openPrints();
-  if (lang() === 'it') loadItalian().then(render);
+  if (lang() === 'it' && !itReady) loadItalian().then(render);
+  preloadNear();
 }
 
 function pickDeck(card) {
