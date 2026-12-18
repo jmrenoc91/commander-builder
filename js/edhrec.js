@@ -1,7 +1,7 @@
 // Logica pura sui dati EDHREC: lettura delle pagine, temi, consigli sul mazzo.
 // Niente rete qui dentro (la fa api.js), così si prova con Node.
 import { CONFIG } from './config.js';
-import { deckCount, functionCounts, isBasic, mainType } from './rules.js';
+import { deckCount, functionCounts, isBasic, mainType, maxCopies } from './rules.js';
 
 // Indirizzo EDHREC: "Atraxa, Praetors' Voice" -> "atraxa-praetors-voice". Due comandanti: in ordine alfabetico.
 export function edhrecSlug(names) {
@@ -203,7 +203,8 @@ export function mergeTargets(avgT, est) {
 // Piano per completare il mazzo con gli obiettivi scelti. Non modifica il mazzo.
 //  targets: { land: 36, rocks: 7, ... } (totali nel mazzo, comprese le carte che ci sono già)
 //  pool: carte Scryfall candidate (pagina EDHREC + mazzo medio), idx: pageIndex della pagina
-//  avg: mazzo medio [{ name, qty }], serve per le terre base e le loro quantità e per le terre non base da mettere per prime
+//  avg: mazzo medio [{ name, qty }], serve per le terre base e le loro quantità, per le terre non base da mettere per prime
+//       e per le copie delle carte che ne ammettono più di una (v63)
 //  makeRoom: toglie prima le carte meno giocate delle voci sopra l'obiettivo
 // Ordine: (esuberi) -> terre (base del mazzo medio, non base del mazzo medio, sinergiche, più giocate) -> funzioni sotto l'obiettivo (le più giocate) ->
 // posti liberi (prima le sinergiche, poi le più giocate, saltando le voci già all'obiettivo).
@@ -245,7 +246,16 @@ export function planFill({
   const cands = [...new Set(byName.values())]
     .filter((c) => !used.has(c.name) && !isBasic(c) && (c.legal ? c.legal === 'legal' : true));
   const add = [];
-  const addCard = (c, why, qty = 1) => {
+  // v63: le carte che ammettono più copie (Nazgûl, Relentless Rats…) entrano con le copie del mazzo medio,
+  // senza superare il massimo della carta né i posti liberi; se il mazzo medio non le ha, una copia.
+  const avgQty = new Map(avg.map((a) => [a.name, a.qty]));
+  const copies = (c) => {
+    const max = maxCopies(c);
+    if (isBasic(c) || max <= 1) return 1;
+    const q = avgQty.get(c.name) || avgQty.get(c.name.split(' // ')[0]) || 1;
+    return Math.max(1, Math.min(q, max, room));
+  };
+  const addCard = (c, why, qty = copies(c)) => {
     const ex = add.find((a) => a.card.name === c.name);
     if (ex) ex.qty += qty; else add.push({ card: c, qty, why });
     if (!isBasic(c)) used.add(c.name);

@@ -309,6 +309,14 @@ export function fitBudget({ cards, pool, idx, catsOf, total = 0, per = 0, keep =
   };
   const swap = (c, r) => {
     const i = cards.indexOf(c);
+    // v63: una carta con più copie (Nazgûl) cede una copia alla volta, così il mazzo resta di 99 carte
+    if ((c.qty || 1) > 1) {
+      cards[i] = { ...c, qty: c.qty - 1 };
+      cards.push({ ...r, qty: 1, foil: false });
+      inDeck.add(r.name);
+      origin.set(r.name, c);
+      return;
+    }
     cards[i] = { ...r, qty: 1, foil: false };
     inDeck.delete(c.name);
     gone.add(c.name);

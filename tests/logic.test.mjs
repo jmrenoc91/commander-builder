@@ -479,6 +479,21 @@ test('Su misura: le terre non base molto giocate del mazzo medio entrano prima d
   assert.deepEqual(plan.add.map((a) => a.card.name), ['Forest', 'Command Tower', 'Sin A', 'Sin B']);
 });
 
+test('Su misura: le carte con più copie entrano con le copie del mazzo medio (v63)', () => {
+  const deck = { commanders: [card({ name: 'Boss', type_line: 'Legendary Creature' })], cards: [], maybe: [] };
+  const naz = card({ name: 'Nazgûl', type_line: 'Creature — Wraith Knight', oracle_text: 'Deathtouch\nA deck can have up to nine cards named Nazgûl.' });
+  const rats = card({ name: 'Relentless Rats', type_line: 'Creature — Rat', oracle_text: 'A deck can have any number of cards named Relentless Rats.' });
+  const pool = [naz, rats, F.bear('Orso'), F.bear('Lupo'), F.bear('Gatto')];
+  const idx = meta([['Nazgûl', 64, 58], ['Relentless Rats', 30, 40], ['Orso', 50], ['Lupo', 40], ['Gatto', 30]]);
+  // Nazgûl 12 nel mazzo medio ma al massimo 9; Relentless Rats non c'è: una copia
+  const avg = [{ name: 'Nazgûl', qty: 12 }];
+  const plan = planFill({ deck, targets: {}, pool, idx, avg, catsOf: functionsOf, size: 12 });
+  assert.deepEqual(plan.add.map((a) => [a.card.name, a.qty]), [['Nazgûl', 9], ['Relentless Rats', 1], ['Orso', 1]]);
+  // mai oltre i posti liberi
+  const small = planFill({ deck, targets: {}, pool, idx, avg, catsOf: functionsOf, size: 5 });
+  assert.deepEqual(small.add.map((a) => [a.card.name, a.qty]), [['Nazgûl', 4]]);
+});
+
 test('Completa su misura: posti liberi saltano le voci già all\'obiettivo, base a giro se mancano terre', () => {
   const deck = { commanders: [], cards: [card({ ...F.basic('Forest'), qty: 2 }), F.rock('Sol Ring')], maybe: [] };
   const pool = [F.basic('Forest'), F.basic('Island'), F.rock('Mind Stone'), F.bear('Orso')];
@@ -1191,6 +1206,11 @@ test('budget (v55): la carta troppo cara lascia il posto a una simile più econo
   // carte bloccate e terre base non si toccano; budget impossibile: over > 0
   const c = fitBudget({ cards, pool, idx, catsOf, total: 3, keep: new Set(['Roccia Cara']) });
   assert.ok(c.cards.some((x) => x.name === 'Roccia Cara') && c.over > 0);
+  // v63: una carta con più copie cede una copia alla volta, così il numero di carte resta lo stesso
+  const multi = fitBudget({ cards: [{ ...caraRim, qty: 3 }, { ...forest, qty: 10 }], pool, idx, catsOf, total: 40 });
+  assert.equal(multi.cards.reduce((n, x) => n + x.qty, 0), 13);
+  assert.equal(multi.cards.find((x) => x.name === 'Cara Rimozione').qty, 1);
+  assert.ok(multi.total <= 40);
   // nel Nuovo mazzo su misura
   const cmd = card({ name: 'Boss', type_line: 'Legendary Creature — Elf', color_identity: ['G'] });
   const targets = { land: 10, rocks: 1, ramp: 0, draw: 0, removal: 1, wipe: 0, tutor: 0, counter: 0 };
