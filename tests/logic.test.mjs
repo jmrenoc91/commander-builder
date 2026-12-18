@@ -469,6 +469,16 @@ test('Completa su misura: mazzo senza terre, base dal mazzo medio e poi le altre
   assert.equal(deck.cards.length, 1, 'il mazzo non viene toccato');
 });
 
+test('Su misura: le terre non base molto giocate del mazzo medio entrano prima delle sinergiche (v62)', () => {
+  const deck = { commanders: [card({ name: 'Boss', type_line: 'Legendary Creature' })], cards: [], maybe: [] };
+  const pool = [F.basic('Forest'), F.land('Command Tower'), F.land('Media'), F.land('Sin A'), F.land('Sin B'), F.land('Sin C')];
+  const idx = meta([['Command Tower', 97, 5], ['Media', 40, 2], ['Sin A', 30, 40], ['Sin B', 25, 30], ['Sin C', 20, 20]]);
+  // Media è nel mazzo medio ma sotto FILL_LAND_AVG_MIN: resta in coda come prima
+  const avg = [{ name: 'Forest', qty: 1 }, { name: 'Command Tower', qty: 1 }, { name: 'Media', qty: 1 }];
+  const plan = planFill({ deck, targets: { land: 4 }, pool, idx, avg, catsOf: functionsOf, size: 5, fresh: true });
+  assert.deepEqual(plan.add.map((a) => a.card.name), ['Forest', 'Command Tower', 'Sin A', 'Sin B']);
+});
+
 test('Completa su misura: posti liberi saltano le voci già all\'obiettivo, base a giro se mancano terre', () => {
   const deck = { commanders: [], cards: [card({ ...F.basic('Forest'), qty: 2 }), F.rock('Sol Ring')], maybe: [] };
   const pool = [F.basic('Forest'), F.basic('Island'), F.rock('Mind Stone'), F.bear('Orso')];

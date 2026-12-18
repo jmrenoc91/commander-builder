@@ -203,9 +203,9 @@ export function mergeTargets(avgT, est) {
 // Piano per completare il mazzo con gli obiettivi scelti. Non modifica il mazzo.
 //  targets: { land: 36, rocks: 7, ... } (totali nel mazzo, comprese le carte che ci sono già)
 //  pool: carte Scryfall candidate (pagina EDHREC + mazzo medio), idx: pageIndex della pagina
-//  avg: mazzo medio [{ name, qty }], serve per le terre base e le loro quantità
+//  avg: mazzo medio [{ name, qty }], serve per le terre base e le loro quantità e per le terre non base da mettere per prime
 //  makeRoom: toglie prima le carte meno giocate delle voci sopra l'obiettivo
-// Ordine: (esuberi) -> terre -> funzioni sotto l'obiettivo (le più giocate) ->
+// Ordine: (esuberi) -> terre (base del mazzo medio, non base del mazzo medio, sinergiche, più giocate) -> funzioni sotto l'obiettivo (le più giocate) ->
 // posti liberi (prima le sinergiche, poi le più giocate, saltando le voci già all'obiettivo).
 // Restituisce { before, after, add: [{ card, qty, why }], remove: [{ card, qty, keys }], swaps, left }.
 export function planFill({
@@ -264,6 +264,13 @@ export function planFill({
       if (q > 0) addCard(b.card, 'basic', q);
     });
   }
+  // poi le non base del mazzo medio giocate da almeno FILL_LAND_AVG_MIN% dei mazzi, dalla più giocata:
+  // le terre che giocano quasi tutti (Command Tower) hanno poca sinergia e altrimenti restavano fuori dietro le sinergiche
+  const candSet = new Set(cands);
+  avg.map((a) => byName.get(a.name))
+    .filter((c) => c && candSet.has(c) && isLand(c) && inc(c) >= CONFIG.FILL_LAND_AVG_MIN).sort(byPop).forEach((c) => {
+    if (now.land < lim('land') && room > 0 && free(c)) addCard(c, 'land');
+  });
   cands.filter(isLand).sort(bySyn).forEach((c) => {
     if (now.land < lim('land') && room > 0 && free(c)) addCard(c, 'land');
   });
