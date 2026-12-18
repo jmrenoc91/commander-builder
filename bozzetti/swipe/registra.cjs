@@ -3,6 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const decks = JSON.parse(fs.readFileSync('/home/user/commander-builder/bozzetti/home/decks.json'));
+const BASE = 'http://localhost:' + (process.env.PORT || 8080);
 const dir = process.argv[2];
 (async () => {
   const b = await chromium.launch();
@@ -10,7 +11,7 @@ const dir = process.argv[2];
   const ctx = await b.newContext({ viewport: { width: 412, height: 900 }, hasTouch: true, isMobile: true,
     recordVideo: { dir, size: { width: 412, height: 900 } } });
   const pg = await ctx.newPage();
-  await pg.goto('http://localhost:8080/index.html');
+  await pg.goto(BASE + '/index.html');
   await pg.evaluate((d) => localStorage.setItem('cb.decks', JSON.stringify(d)), decks);
   await pg.reload();
   await pg.waitForTimeout(1500);
@@ -28,17 +29,21 @@ const dir = process.argv[2];
   const cdp = await ctx.newCDPSession(pg);
   const t = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 420 }] });
   fs.writeFileSync(`${dir}/t0.txt`, String((Date.now() - t0) / 1000 - 0.5));
-  const swipe = async (from, to) => {
+  const swipe = async (from, to, n = 10, step = 18, hold = 0) => {
     await t('touchStart', from);
-    const n = 10;
-    for (let k = 1; k <= n; k++) { await t('touchMove', from + ((to - from) * k) / n); await pg.waitForTimeout(18); }
+    for (let k = 1; k <= n; k++) { await t('touchMove', from + ((to - from) * k) / n); await pg.waitForTimeout(step); }
+    if (hold) await pg.waitForTimeout(hold);
     await t('touchEnd', to);
-    await pg.waitForTimeout(1300);
+    await pg.waitForTimeout(1100);
   };
-  await swipe(340, 120);
-  await swipe(340, 120);
-  await swipe(340, 120);
-  await swipe(80, 300);
+  await swipe(340, 120);              // swipe normale
+  await swipe(340, 120);              // swipe normale
+  await swipe(340, 200, 16, 45, 700); // trascinamento lento, fermo a metà, poi lascia (cambia carta)
+  // colpo rapido e corto (50 px in circa 20 ms)
+  t('touchStart', 300); t('touchMove', 285); t('touchMove', 270); await t('touchMove', 255);
+  await t('touchEnd', 250);
+  await pg.waitForTimeout(1100);
+  await swipe(80, 300);               // indietro
   await ctx.close();
   await b.close();
 })();
