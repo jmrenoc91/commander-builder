@@ -26,8 +26,13 @@ export const CONFIG = {
   CARD_IMG_WAIT_MS: 250,
   // Swipe tra le carte: durata in ms dell'uscita della carta vecchia e dell'entrata della nuova
   CARD_SLIDE_MS: [140, 220],
-  // Swipe agganciato (v67): durata in ms dell'arrivo dopo che si alza il dito (minima, massima: più veloce il dito, più breve)
-  CARD_SWIPE_MS: [140, 300],
+  // Swipe agganciato (v67): durata in ms dell'arrivo dopo che si alza il dito (minima, massima: più veloce il dito, più breve;
+  // dalla v68 l'arrivo parte alla velocità del dito e frena piano)
+  CARD_SWIPE_MS: [180, 420],
+  // Carosello della scheda carta (v68): dopo quanti ms di riposo si preparano la carta prima e quella dopo
+  CAROUSEL_IDLE_MS: 120,
+  // Frecce ‹ › della scheda carta: velocità di partenza dell'arrivo, come un dito (px/ms)
+  ARROW_SPEED: 3,
   // Colpo rapido: velocità minima del dito (px/ms) e spostamento minimo (px) per cambiare carta anche con un gesto corto
   FLICK: [0.5, 25],
   // Effetto 3D dello swipe a carta tutta di lato: gradi di rotazione, quanto si rimpicciolisce, quanto sfuma

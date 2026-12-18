@@ -600,6 +600,15 @@ svg .f { fill: currentColor; stroke: none; }
 
 /* swipe agganciato (v67): copia della carta vicina di lato (.sc-ghost), copia della carta che esce (.sc-leave) */
 .sc-slide { transform-origin: 50% 30%; }
+/* carosello (v68): carta prima e dopo già pronte ai lati, l'altezza la decide quella al centro */
+.sc-track { position: relative; overflow-y: clip; }
+.sc-side { position: absolute; top: 0; left: 0; right: 0; pointer-events: none; }
+/* misuratore della fluidità (v68, menu ⋯ della home) */
+.fps-meter { position: fixed; z-index: 9999; left: 50%; top: calc(6px + var(--safe-top)); transform: translateX(-50%); width: max-content; max-width: 94vw;
+  padding: 6px 12px; border-radius: 12px; background: rgba(10,12,16,.88); border: 1px solid rgba(255,255,255,.15); color: #e8ebf0;
+  font: 500 11.5px/1.45 Inter, system-ui, sans-serif; text-align: center; pointer-events: none; display: none; }
+.fps-meter.show { display: block; }
+.fps-meter span { color: #9aa3b2; }
 .sc-ghost { position: absolute; left: 16px; z-index: 0; pointer-events: none; transform-origin: 50% 30%; }
 .sc-ghost > :not(.sc-stage):not(.sc-title) { visibility: hidden; }
 .sc-leave { position: absolute; z-index: 1; pointer-events: none; transform-origin: 50% 30%; }

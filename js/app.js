@@ -103,7 +103,7 @@ window.addEventListener('popstate', () => {
 
 // Parte della scheda che scorre con lo swipe (v67): solo il contenuto in mezzo (.sc-slide), le barre in alto
 // e in basso restano ferme. Senza .sc-slide scorre tutta la scheda.
-const slideEl = () => $('.sheet-body .sc-slide', sheetEl) || $('.sheet-body', sheetEl);
+const slideEl = () => $('.sheet-body .sc-cur', sheetEl) || $('.sheet-body .sc-slide', sheetEl) || $('.sheet-body', sheetEl);
 // Uscita della carta vecchia: continua verso il lato del dito (dir +1 = carta dopo, esce a sinistra) e sfuma.
 function slideOut(dir) {
   const el = slideEl();
@@ -128,13 +128,17 @@ function slideIn(dir) {
 
 // Swipe orizzontale nella scheda: sheetSwipe.go(+1) carta dopo, go(-1) carta prima.
 // Lo scorrimento verticale resta al browser; il contenuto segue il dito finché il gesto è orizzontale.
-// Dalla v67 (bozzetto in bozzetti/swipe/): la carta segue il dito 1:1 e quella vicina è già agganciata di lato
-// (sheetSwipe.peek(dir) → { img, name, cost }: copia del contenuto con immagine e nome della vicina, .sc-ghost);
-// le due si inclinano e si rimpiccioliscono un po' (effetto 3D, swipePose); un colpo rapido (FLICK_*) cambia carta
-// anche con un movimento corto. Quando si lascia il dito la carta vera si disegna subito dove c'era la copia e
-// finisce lei il movimento, mentre una copia della vecchia (.sc-leave, fuori dalla scheda) esce di lato
-// (go(dir, null, hand): hand.before() prima del disegno, hand.after() dopo).
+// v67 (bozzetto in bozzetti/swipe/): la carta segue il dito 1:1 con la vicina agganciata di lato, effetto 3D
+// (swipePose), colpo rapido (FLICK). Senza carta di lato pronta: copia leggera con immagine e nome della vicina
+// (.sc-ghost, sheetSwipe.peek), poi la carta vera si disegna dove era la copia (go(dir, null, hand)).
+// v68 (bozzetto in bozzetti/carosello/): carosello vero nella scheda carta. Le carte prima e dopo sono già
+// costruite ai lati (.sc-side, fillSides in openCard): lo swipe le sposta soltanto e alla fine la vicina diventa
+// quella al centro senza ricostruirla (go(dir, null, null, reuse)); l'arrivo continua la velocità del dito e
+// frena piano (swipeEase); uno swipe nuovo durante l'arrivo chiude subito il precedente e parte da lì.
 let sheetSwipe = null;
+let carouselGo = () => false;
+const SIDE_GAP = 24;
+const sheetW = () => $('.sheet-body', sheetEl).clientWidth;
 // Posa di una carta spostata di x px in una scheda larga w: ruota verso il centro, si rimpicciolisce e sfuma.
 function swipePose(x, w) {
   const q = Math.max(-1, Math.min(1, x / w));
@@ -144,29 +148,73 @@ function swipePose(x, w) {
     opacity: String(1 - fade * Math.abs(q)),
   };
 }
+function applyPose(el, x, ms = 0, ease = 'ease-out') {
+  const p = swipePose(x, sheetW());
+  el.style.transition = ms ? `transform ${ms}ms ${ease}, opacity ${ms}ms ${ease}` : 'none';
+  el.style.transform = p.transform;
+  el.style.opacity = p.opacity;
+}
+// Carta di lato del carosello, ferma fuori dallo schermo (d = +1 a destra, -1 a sinistra).
+function sidePose(el, d) { applyPose(el, d * (sheetW() + SIDE_GAP)); }
+// Arrivo che parte alla velocità del dito (v0 in px/ms) e frena piano fino a fermarsi (v68): durata e curva.
+function swipeEase(dist, v0) {
+  const [msMin, msMax] = CONFIG.CARD_SWIPE_MS;
+  const ms = Math.round(Math.max(msMin, Math.min(msMax, v0 > 0 ? (2 * dist) / v0 : msMax)));
+  const slope = dist > 0 ? (v0 * ms) / dist : 0;
+  const y1 = Math.min(1, 0.3 * slope);
+  return { ms, ease: `cubic-bezier(.3,${y1.toFixed(3)},.35,1)` };
+}
+
+// Misuratore della fluidità (v68, menu ⋯ della home): conta i fotogrammi di ogni swipe e quelli persi.
+const meter = { on: !!store.getSetting('swipeMeter'), run: false, f: [], total: { n: 0, lost: 0, swipes: 0 }, el: null, stopT: 0 };
+function meterStart() {
+  if (!meter.on) return;
+  clearTimeout(meter.stopT);
+  if (meter.run) return;
+  meter.run = true;
+  meter.f = [];
+  const loop = (t) => { if (!meter.run) return; meter.f.push(t); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+function meterStop(after = 0) {
+  if (!meter.run) return;
+  clearTimeout(meter.stopT);
+  meter.stopT = setTimeout(() => {
+    meter.run = false;
+    const d = meter.f.slice(1).map((t, i) => t - meter.f[i]);
+    if (d.length < 3) return;
+    const ref = [...d].sort((x, y) => x - y)[Math.floor(d.length * 0.3)]; // durata normale di un fotogramma
+    const lost = d.reduce((n, x) => n + Math.max(0, Math.round(x / ref) - 1), 0);
+    const worst = Math.max(...d);
+    const tt = meter.total;
+    tt.n += d.length + lost; tt.lost += lost; tt.swipes++;
+    if (!meter.el) { meter.el = document.createElement('div'); meter.el.className = 'fps-meter'; document.body.append(meter.el); }
+    meter.el.innerHTML = `<b>Ultimo swipe</b> ${d.length + lost} fotogrammi · <b>${lost} persi</b> · peggiore ${Math.round(worst)} ms · ${Math.round(1000 / ref)} Hz<br>
+      <span>Dall'apertura: ${tt.swipes} swipe · ${tt.lost} persi su ${tt.n} (${((100 * tt.lost) / tt.n).toFixed(1)}%)</span>`;
+    meter.el.classList.add('show');
+  }, after);
+}
+
 {
   const body = $('.sheet-body', sheetEl);
   let t0 = null;
   let horiz = null;
-  let ghost = null; // carta vicina agganciata di lato
+  let ghost = null; // copia leggera della carta vicina, se non c'è quella del carosello
   let gDir = 0;
   let track = []; // ultime posizioni del dito, per la velocità
+  let anim = null; // arrivo in corso: { finish() } lo chiude subito
   const W = () => body.clientWidth;
-  const GAP = 24;
-  const pose = (el, x, ms = 0, ease = 'cubic-bezier(.2,.8,.2,1)') => {
-    const p = swipePose(x, W());
-    el.style.transition = ms ? `transform ${ms}ms ${ease}, opacity ${ms}ms ${ease}` : 'none';
-    el.style.transform = p.transform;
-    el.style.opacity = p.opacity;
-  };
+  const cur = () => slideEl();
+  const side = (d) => $(`.sheet-body .sc-side[data-side="${d}"]`, sheetEl);
   const dropGhost = () => { ghost?.remove(); ghost = null; gDir = 0; };
   // Copia del contenuto con immagine e nome della carta vicina: si vedono solo carta e nome.
   const makeGhost = (dir) => {
     dropGhost();
     const info = sheetSwipe.peek?.(dir);
-    const slide = $('.sc-slide', body);
-    if (!info || !slide) return;
+    const slide = cur();
+    if (!info || !slide || slide === body) return;
     const g = slide.cloneNode(true);
+    g.classList.remove('sc-cur');
     g.classList.add('sc-ghost');
     g.removeAttribute('style');
     g.querySelectorAll('.sc-glow, .sc-foiltag').forEach((x) => x.remove());
@@ -183,22 +231,44 @@ function swipePose(x, w) {
     ghost = g;
     gDir = dir;
   };
+  // I movimenti del dito si seguono sull'elemento toccato (v68): se la scheda si ridisegna sotto il dito
+  // (swipe partito mentre la carta di prima arrivava), quell'elemento li riceve ancora, la scheda no.
+  let tgt = null;
+  const unhook = () => {
+    if (!tgt) return;
+    tgt.removeEventListener('touchmove', move);
+    tgt.removeEventListener('touchend', end);
+    tgt.removeEventListener('touchcancel', end);
+    tgt = null;
+  };
   body.addEventListener('touchstart', (e) => {
-    t0 = sheetSwipe && e.touches.length === 1 && !e.target.closest('input, textarea, select')
-      ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+    unhook();
+    const ok = e.touches.length === 1 && !e.target.closest('input, textarea, select');
+    // Uno swipe nuovo mentre la carta di prima sta ancora arrivando: quella si ferma subito al suo posto.
+    if (anim && ok) anim.finish();
+    t0 = sheetSwipe && ok ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
     horiz = null;
     track = t0 ? [{ x: t0.x, t: e.timeStamp }] : [];
+    if (t0) {
+      tgt = e.target;
+      tgt.addEventListener('touchmove', move, { passive: true });
+      tgt.addEventListener('touchend', end);
+      tgt.addEventListener('touchcancel', end);
+    }
   }, { passive: true });
-  body.addEventListener('touchmove', (e) => {
+  function move(e) {
     if (!t0) return;
     const dx = e.touches[0].clientX - t0.x;
     const dy = e.touches[0].clientY - t0.y;
-    if (horiz === null && Math.hypot(dx, dy) > 10) horiz = Math.abs(dx) > Math.abs(dy) * CONFIG.SWIPE_RATIO;
+    if (horiz === null && Math.hypot(dx, dy) > 10) {
+      horiz = Math.abs(dx) > Math.abs(dy) * CONFIG.SWIPE_RATIO;
+      if (horiz) meterStart();
+    }
     if (!horiz) return;
     track.push({ x: e.touches[0].clientX, t: e.timeStamp });
     if (track.length > 6) track.shift();
     const dir = dx < 0 ? 1 : -1;
-    const el = slideEl();
+    const el = cur();
     // Ai bordi della lista il contenuto si sposta poco, per far capire che non c'è altro.
     if (!sheetSwipe.can(dir)) {
       dropGhost();
@@ -207,75 +277,112 @@ function swipePose(x, w) {
       el.style.opacity = '';
       return;
     }
+    applyPose(el, dx);
+    let sd = side(dir);
+    if (!sd && gDir !== dir && $('.sheet-body .sc-track', sheetEl)) { sheetSwipe.fill?.(); sd = side(dir); }
+    if (sd) { dropGhost(); applyPose(sd, dx + dir * (W() + SIDE_GAP)); return; }
     if (gDir !== dir) makeGhost(dir);
-    pose(el, dx);
-    if (ghost) pose(ghost, dx + dir * (W() + GAP));
-  }, { passive: true });
-  const end = (e) => {
+    if (ghost) applyPose(ghost, dx + dir * (W() + SIDE_GAP));
+  }
+  // Carosello: le due carte finiscono il movimento insieme, poi la vicina diventa quella al centro.
+  const slide = (dir, dx, v0) => {
+    const el = cur();
+    const sd = side(dir);
+    const full = W() + SIDE_GAP;
+    const { ms, ease } = swipeEase(full - Math.abs(dx), v0);
+    applyPose(el, -dir * full, ms, ease);
+    applyPose(sd, 0, ms, ease);
+    if (body.scrollTop > 0) body.scrollTo({ top: 0, behavior: 'smooth' });
+    const sw = sheetSwipe;
+    let done = false;
+    let timer = 0;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      anim = null;
+      side(-dir)?.remove(); // la carta dall'altro lato non serve più: dopo lo swipe ne serve una nuova
+      sw.go(dir, null, null, { cur: sd, old: el });
+      meterStop(150);
+    };
+    timer = setTimeout(finish, ms + 20);
+    anim = { finish };
+  };
+  // Frecce ‹ ›: stesso movimento del carosello, se la carta di lato è pronta.
+  carouselGo = (dir) => {
+    if (anim) anim.finish();
+    if (!sheetSwipe?.can(dir) || !side(dir)) return false;
+    meterStart();
+    slide(dir, 0, CONFIG.ARROW_SPEED);
+    return true;
+  };
+  function end(e) {
+    unhook();
     if (!t0) return;
     const x1 = e.changedTouches[0]?.clientX ?? t0.x;
     const dx = x1 - t0.x;
     const dir = dx < 0 ? 1 : -1;
     // Velocità del dito negli ultimi movimenti (px/ms): un colpo rapido vale anche se corto.
     const first = track[0];
-    const last = { x: x1, t: e.timeStamp };
-    const v = first && last.t > first.t ? (last.x - first.x) / (last.t - first.t) : 0;
+    const v = first && e.timeStamp > first.t ? (x1 - first.x) / (e.timeStamp - first.t) : 0;
     const [flickV, flickPx] = CONFIG.FLICK;
     const flick = Math.abs(v) >= flickV && Math.abs(dx) >= flickPx && Math.sign(v) === Math.sign(dx);
     const go = horiz && e.type === 'touchend' && (Math.abs(dx) >= CONFIG.SWIPE_MIN_PX || flick) && sheetSwipe?.can(dir);
     t0 = null;
     if (!horiz) return;
-    const el = slideEl();
-    const [msMin, msMax] = CONFIG.CARD_SWIPE_MS;
-    if (go && ghost) {
-      // Le due carte finiscono il movimento insieme: più veloce il dito, più breve l'animazione.
-      const left = W() + GAP - Math.abs(dx);
-      const ms = Math.round(Math.max(msMin, Math.min(msMax, left / Math.max(Math.abs(v), 1.2))));
-      const fromX = dx + dir * (W() + GAP);
+    const el = cur();
+    const full = W() + SIDE_GAP;
+    const sd = side(dir);
+    if (go && sd) {
+      slide(dir, dx, Math.max(0, -dir * v));
+    } else if (go && ghost) {
+      // Copia leggera: la carta vera si disegna subito dove era la copia e finisce lei il movimento.
+      const { ms, ease } = swipeEase(full - Math.abs(dx), Math.max(0, -dir * v));
+      const fromX = dx + dir * full;
       const g = ghost;
       ghost = null; gDir = 0;
-      // Se la carta vera non arriva (lista cambiata), la copia si toglie da sola.
       setTimeout(() => g.remove(), 1500);
       const hand = {
-        // La carta vecchia esce come copia fuori dalla scheda, che il nuovo disegno non tocca.
         before() {
-          const slide = $('.sc-slide', body);
-          if (!slide) return;
+          const slide = cur();
+          if (!slide || slide === body) return;
           const rb = body.getBoundingClientRect();
           const rp = body.parentElement.getBoundingClientRect();
           const c = slide.cloneNode(true);
+          c.classList.remove('sc-cur');
           c.classList.add('sc-leave');
           c.style.top = `${rb.top - rp.top + slide.offsetTop - body.scrollTop}px`;
           c.style.left = `${rb.left - rp.left + slide.offsetLeft}px`;
           c.style.width = `${slide.offsetWidth}px`;
           body.before(c);
-          pose(c, dx);
+          applyPose(c, dx);
           c.offsetWidth;
-          pose(c, -dir * (W() + GAP), ms);
+          applyPose(c, -dir * full, ms, ease);
           setTimeout(() => c.remove(), ms + 50);
         },
-        // La carta nuova parte da dove era la copia agganciata e arriva al centro.
         after() {
-          const n = slideEl();
-          pose(n, fromX);
+          const n = cur();
+          applyPose(n, fromX);
           n.offsetWidth;
-          pose(n, 0, ms);
+          applyPose(n, 0, ms, ease);
           setTimeout(() => { if (n.isConnected) { n.style.transition = ''; n.style.transform = ''; n.style.opacity = ''; } }, ms + 30);
+          meterStop(ms + 150);
         },
       };
       sheetSwipe.go(dir, null, hand);
     } else if (go) {
       sheetSwipe.go(dir, slideOut(dir));
+      meterStop(CONFIG.CARD_SLIDE_MS[0] + CONFIG.CARD_SLIDE_MS[1] + 150);
     } else {
-      // Non basta: tutto torna al suo posto.
-      el.style.transition = `transform ${msMin}ms ease-out, opacity ${msMin}ms ease-out`;
-      el.style.transform = '';
-      el.style.opacity = '';
-      if (ghost) { const g = ghost; pose(g, gDir * (W() + GAP), msMin); setTimeout(() => g.remove(), msMin + 20); ghost = null; gDir = 0; }
+      // Non basta: tutto torna al suo posto, con la stessa curva morbida.
+      const { ms, ease } = swipeEase(Math.abs(dx), Math.max(0, Math.sign(dx) * -v));
+      applyPose(el, 0, ms, ease);
+      if (sd) applyPose(sd, dir * full, ms, ease);
+      if (ghost) { const g = ghost; applyPose(g, gDir * full, ms, ease); setTimeout(() => g.remove(), ms + 20); ghost = null; gDir = 0; }
+      setTimeout(() => { if (el.isConnected && !t0) { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; } }, ms + 30);
+      meterStop(ms + 100);
     }
-  };
-  body.addEventListener('touchend', end);
-  body.addEventListener('touchcancel', end);
+  }
 }
 sheetEl.addEventListener('click', (e) => { if (e.target === sheetEl || e.target.closest('[data-close]')) closeSheet(); });
 // Scheda carta: scorrendo, la barra in alto diventa scura e il contenuto non ci passa sotto.
@@ -528,6 +635,7 @@ function homeMenu() {
     <div class="menu">
       <button data-a="save">Salva backup (file .json)</button>
       <button data-a="restore">Ripristina da backup</button>
+      <button data-a="meter">Misura la fluidità dello swipe: ${meter.on ? 'accesa' : 'spenta'}</button>
     </div>
     <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
   const file = $('#restore-file', body);
@@ -545,6 +653,15 @@ function homeMenu() {
       toast(`Backup di ${store.getDecks().length} mazzi salvato`);
     }
     if (a === 'restore') file.click();
+    if (a === 'meter') {
+      // Misuratore (v68): dopo ogni swipe nella scheda carta, in alto, fotogrammi e fotogrammi persi.
+      meter.on = !meter.on;
+      store.setSetting('swipeMeter', meter.on);
+      meter.total = { n: 0, lost: 0, swipes: 0 };
+      meter.el?.classList.remove('show');
+      e.target.closest('[data-a]').textContent = `Misura la fluidità dello swipe: ${meter.on ? 'accesa' : 'spenta'}`;
+      toast(meter.on ? 'Apri una carta e fai qualche swipe: i numeri compaiono in alto' : 'Misuratore spento');
+    }
   };
   file.onchange = async () => {
     const f = file.files[0];
@@ -3215,9 +3332,11 @@ function sheetImgOf(c) {
   return hi ? hi[2] : c.img;
 }
 
+// ctx.dry (v68): restituisce solo l'HTML del contenuto della carta (.sc-slide), senza aprire niente:
+// serve al carosello per preparare la carta prima e quella dopo.
 function openCard(card, ctx = {}) {
   const { deck, nav } = ctx;
-  const seq = ++cardSeq;
+  const seq = ctx.dry ? -1 : ++cardSeq;
   // pq: filtro delle stampe; pmode: 'all' (tutte) o 'art' (un riquadro per artwork); pArt: artwork aperto.
   // page: 'card' (scheda) o 'prints' (pagina delle stampe); top: al prossimo disegno si torna in cima.
   const s = { shown: card, face: 0, prints: null, it: undefined, itLoading: false, pq: '', pmode: 'all', pArt: null, page: 'card', top: false };
@@ -3264,18 +3383,27 @@ function openCard(card, ctx = {}) {
   };
   const canGo = (dir) => target(dir) >= 0 || (dir > 0 && !!nav?.more?.can());
   let moving = false;
-  // out: animazione di uscita già partita (swipe); con le frecce parte qui.
+  let pending = 0;
   // Carta vicina per la copia agganciata dello swipe: immagine e nome come li mostrerà la scheda.
   const peek = (dir) => {
+    if (!nav) return null;
     const j = target(dir);
     const c = j >= 0 && nav.get(nav.items[j]);
     if (!c) return null;
     const it = lang() === 'it' ? store.getItalian(c.oracle_id) : null;
     return { img: sheetImgOf(c), name: (it?.itv === api.ITALIAN_V && it.printed_name) || c.name, cost: manaHtml(c.mana_cost) };
   };
+  // out: animazione di uscita già partita (swipe); con le frecce parte qui.
   // hand: swipe agganciato (vedi sheetSwipe), la carta nuova arriva da dove era la copia.
-  const goTo = async (dir, out, hand) => {
-    if (moving) return;
+  // reuse: carosello, la carta vicina è già al centro (vedi render).
+  const goTo = async (dir, out, hand, reuse) => {
+    // Uno swipe mentre si sta ancora cambiando carta non si perde: parte appena la carta nuova è pronta.
+    if (moving) { pending = dir; return; }
+    if (reuse) {
+      const j = target(dir);
+      // La carta di lato deve essere proprio quella che segue (la lista può essere cambiata nel frattempo).
+      if (j >= 0 && reuse.cur.dataset.name === nav.get(nav.items[j]).name) { openCard(nav.get(nav.items[j]), { ...ctx, nav: { ...nav, i: j }, slide: dir, hand: null, reuse }); return; }
+    }
     let j = target(dir);
     if (j < 0 && dir > 0 && nav?.more?.can()) {
       moving = true;
@@ -3297,7 +3425,9 @@ function openCard(card, ctx = {}) {
     moving = false;
     if (seq !== cardSeq || !sheetOpen) return;
     hand?.before();
-    openCard(next, { ...ctx, nav: { ...nav, i: j }, slide: dir, hand });
+    const again = pending;
+    pending = 0;
+    openCard(next, { ...ctx, nav: { ...nav, i: j }, slide: dir, hand, pending: again });
   };
   // Carica in anticipo immagine e arte (sfondo sfocato) della carta prima e di quella dopo.
   const preloadNear = () => {
@@ -3325,12 +3455,8 @@ function openCard(card, ctx = {}) {
   };
 
   let firstRender = true;
-  const render = () => {
-    if (seq !== cardSeq || (!firstRender && !sheetOpen)) return;
-    const keep = !firstRender && !s.top;
-    firstRender = false;
-    s.top = false;
-    if (s.page === 'prints') { renderPrints(keep); return; }
+  // Le tre parti della scheda: barra in alto, contenuto che scorre, barra in fondo.
+  const view = () => {
     const sh = s.shown;
     const useIt = lang() === 'it' && s.it;
     const name = useIt ? s.it.printed_name || sh.name : sh.name;
@@ -3387,7 +3513,7 @@ function openCard(card, ctx = {}) {
         <span>${label}</span><b>${euro(v)}</b>${sel ? '<em>nel mazzo</em>' : ''}</${entry ? 'button' : 'div'}>`;
     };
 
-    const body = openSheet(`
+    const head = () => `
       <div class="sheet-head sc-head">
         <div class="seg">
           <button data-a="en" class="${lang() !== 'it' ? 'active' : ''}">EN</button>
@@ -3399,8 +3525,8 @@ function openCard(card, ctx = {}) {
           <button class="icon-btn" data-a="next" ${canGo(1) ? '' : 'disabled'} aria-label="Carta successiva">${ICON.fwd}</button>
         </div>` : ''}
         <button class="icon-btn sc-x" data-close aria-label="Chiudi">${ICON.close}</button>
-      </div>
-      <div class="sc-slide">
+      </div>`;
+    const slide = `
       <div class="sc-stage">
         ${sh.art ? `<div class="sc-glow" style="background-image:url('${esc(sh.art)}')"></div>` : ''}
         <div class="card3d sc-card ${entry?.foil ? 'is-foil' : ''}">
@@ -3428,19 +3554,78 @@ function openCard(card, ctx = {}) {
       ${entry ? '<p class="sc-hint">Tocca Normale o Foil per scegliere quale hai</p>' : ''}
       ${text ? `<div class="sc-box sc-text">${textHtml(text).replace(/\(([^()]*)\)/g, '<i>($1)</i>')}${textNote}</div>` : ''}
       ${edhBox(deck, sh)}
-      ${catsHtml()}
-      </div>
-      ${bar ? `<div class="sc-bar">${bar}</div>` : ''}`, keep);
+      ${catsHtml()}`;
+    return { sh, head, slide, bar: bar ? `<div class="sc-bar">${bar}</div>` : '' };
+  };
+
+  const render = () => {
+    if (seq !== cardSeq || (!firstRender && !sheetOpen)) return;
+    const keep = !firstRender && !s.top;
+    firstRender = false;
+    s.top = false;
+    if (s.page === 'prints') { renderPrints(keep); return; }
+    const v = view();
+    const sh = v.sh;
+    // Carosello (v68): con ctx.reuse la carta arriva già pronta (era quella di lato) e quella di prima resta
+    // dall'altro lato; il contenuto non si ricostruisce, si rifanno solo le due barre.
+    const reuse = !keep && ctx.reuse && $('.sheet-body .sc-track', sheetEl)?.contains(ctx.reuse.cur) ? ctx.reuse : null;
+    ctx.reuse = null;
+    let body;
+    if (reuse) {
+      // Le carte sono già nel carosello: cambiano solo i ruoli, e si rifanno le due barre (niente openSheet,
+      // che ricalcolerebbe tutto l'aspetto della scheda).
+      body = $('.sheet-body', sheetEl);
+      reuse.cur.classList.replace('sc-side', 'sc-cur');
+      delete reuse.cur.dataset.side;
+      reuse.cur.removeAttribute('style');
+      reuse.old.classList.replace('sc-cur', 'sc-side');
+      reuse.old.dataset.side = String(-ctx.slide);
+      sidePose(reuse.old, -ctx.slide);
+      $('.sc-head', body).outerHTML = v.head();
+      $('.sc-bar', body)?.remove();
+      if (v.bar) body.insertAdjacentHTML('beforeend', v.bar);
+    } else {
+      body = openSheet(`${v.head()}<div class="sc-track"><div class="sc-slide sc-cur">${v.slide}</div></div>${v.bar}`, keep);
+    }
     sheetEl.classList.add('cardmode');
     setSheetTint(deck, sh, !keep && !!ctx.slide);
-    loadSetIcons(body);
+    if (!reuse) loadSetIcons(body);
 
     body.onclick = onAction;
     body.onchange = onAction;
     body.oninput = null;
-    if (nav) sheetSwipe = { can: canGo, go: goTo, peek };
-    // Dopo uno swipe la carta nuova entra dal lato giusto (o è già al suo posto, se era agganciata).
-    if (!keep && ctx.slide) { if (ctx.hand) ctx.hand.after(); else slideIn(ctx.slide); }
+    if (nav) sheetSwipe = { can: canGo, go: goTo, peek, fill: () => fillSides(true) };
+    // Dopo uno swipe la carta nuova entra dal lato giusto (o è già al suo posto, se era agganciata o nel carosello).
+    if (!keep && ctx.slide && !reuse) { if (ctx.hand) ctx.hand.after(); else slideIn(ctx.slide); }
+    if (nav) fillSides();
+    if (!keep && ctx.pending) { const d = ctx.pending; ctx.pending = 0; setTimeout(() => { if (seq === cardSeq && sheetOpen && !carouselGo(d)) goTo(d); }); }
+  };
+
+  // Carosello (v68): a riposo si preparano la carta prima e quella dopo, complete, ai lati della scheda.
+  let sideTimer = 0;
+  // now: subito (uno swipe è partito prima che le carte di lato fossero pronte).
+  const fillSides = (now = false) => {
+    clearTimeout(sideTimer);
+    const fill = () => {
+      if (seq !== cardSeq || !sheetOpen || s.page !== 'card') return;
+      const track = $('.sheet-body .sc-track', sheetEl);
+      if (!track) return;
+      for (const d of [1, -1]) {
+        if ($(`.sc-side[data-side="${d}"]`, track)) continue;
+        const j = target(d);
+        const c = j >= 0 && nav.get(nav.items[j]);
+        if (!c) continue;
+        const pane = document.createElement('div');
+        pane.className = 'sc-slide sc-side';
+        pane.dataset.side = String(d);
+        pane.dataset.name = c.name;
+        pane.innerHTML = openCard(c, { ...ctx, nav: { ...nav, i: j }, dry: true, reuse: null, slide: 0 });
+        sidePose(pane, d);
+        track.append(pane);
+        loadSetIcons(pane);
+      }
+    };
+    if (now) fill(); else sideTimer = setTimeout(fill, CONFIG.CAROUSEL_IDLE_MS);
   };
 
   // Pagina delle stampe (da "Cambia stampa"): sostituisce la scheda finché non si sceglie o si torna indietro.
@@ -3590,8 +3775,8 @@ function openCard(card, ctx = {}) {
     if (e.type !== 'click') return;
 
     switch (a) {
-      case 'prev': goTo(-1); break;
-      case 'next': goTo(1); break;
+      case 'prev': if (!carouselGo(-1)) goTo(-1); break;
+      case 'next': if (!carouselGo(1)) goTo(1); break;
       case 'en': store.setSetting('lang', 'en'); render(); break;
       case 'it': store.setSetting('lang', 'it'); if (s.it === undefined) await loadItalian(); render(); break;
       case 'flip': s.face = s.face ? 0 : 1; render(); break;
@@ -3655,6 +3840,7 @@ function openCard(card, ctx = {}) {
     }
   };
 
+  if (ctx.dry) { if (lang() === 'it') cachedItalian(); return view().slide; }
   // In italiano con la traduzione già salvata si disegna una volta sola (prima della v66 sempre due).
   const itReady = lang() === 'it' && cachedItalian();
   render();
