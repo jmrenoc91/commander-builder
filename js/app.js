@@ -307,14 +307,14 @@ function renderHome() {
         <div class="h-empty glass">
           <div class="fan">${EMPTY_FAN.map((u, i) => `<img src="${u}" style="--r:${(i - 1) * 12}deg" alt="">`).join('')}</div>
           <h2>Il tuo primo mazzo</h2>
-          <p>Crea un mazzo vuoto partendo dal comandante, fallo su misura scegliendo il bracket, oppure importa una lista da Moxfield, Archidekt o ManaBox.</p>
+          <p>Crea un mazzo nuovo partendo dal comandante, fatti guidare scegliendo il bracket, oppure importa una lista da Moxfield, Archidekt o ManaBox.</p>
         </div>`}
       <a class="h-search glass" href="#/search">${ICON.search}Cerca una carta</a>
       ${rest.length ? `
         <div class="h-sh"><span class="st">Altri mazzi</span><span class="sn">${rest.length}</span><span class="grow"></span>
           <button class="sort" id="home-sort">${HOME_SORTS.find(([k]) => k === sort)[1]}${ICON.chev}</button></div>
         <div class="h-list">${rest.map(homeTile).join('')}</div>` : ''}
-      <div class="h-bar glass three"><button class="sec" id="new">${ICON.plus}Vuoto</button><button class="main silver" id="tailor">${ICON.wand}Su misura</button><button class="sec" id="import">${ICON.download}Importa</button></div>
+      <div class="h-bar glass three"><button class="sec" id="new">${ICON.plus}Nuovo</button><button class="main silver" id="tailor">${ICON.wand}Guidato</button><button class="sec" id="import">${ICON.download}Importa</button></div>
     </div>`;
 
   heroTilt.reset();
@@ -465,7 +465,7 @@ const twIdentity = (cards) => 'WUBRG'.split('').filter((c) => cards.some((x) => 
 // ----- passo 1: bracket -----
 function twStep1() {
   const c = tw.counts;
-  return `${twTop('Nuovo mazzo su misura', 'Passo 1 di 5 · Bracket')}
+  return `${twTop('Nuovo mazzo guidato', 'Passo 1 di 5 · Bracket')}
   <div class="cf-body"><div class="spanel"><h4>Che mazzo vuoi?</h4>
   <p class="hint">Scegli il bracket: ti mostro i comandanti più giocati in quel bracket, poi creo il mazzo con le carte più giocate nei mazzi di quel bracket, rispettando le sue regole.</p>
   <div class="bk-list">${[1, 2, 3, 4, 5].map((n) => `<button class="bk-item ${n === tw.n ? 'on' : ''}" data-br="${n}"><span class="n">${n}</span>
