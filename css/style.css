@@ -600,6 +600,8 @@ svg .f { fill: currentColor; stroke: none; }
 
 /* swipe agganciato (v67): copia della carta vicina di lato (.sc-ghost), copia della carta che esce (.sc-leave) */
 .sc-slide { transform-origin: 50% 30%; }
+/* swipe di prova (v69): mentre la carta si muove niente alone sfocato */
+.sw-moving .sc-glow { visibility: hidden; }
 /* carosello (v68): carta prima e dopo già pronte ai lati, l'altezza la decide quella al centro */
 .sc-track { position: relative; overflow-y: clip; }
 .sc-side { position: absolute; top: 0; left: 0; right: 0; pointer-events: none; }

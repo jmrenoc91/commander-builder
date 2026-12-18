@@ -140,9 +140,26 @@ let carouselGo = () => false;
 const SIDE_GAP = 24;
 const sheetW = () => $('.sheet-body', sheetEl).clientWidth;
 // Posa di una carta spostata di x px in una scheda larga w: ruota verso il centro, si rimpicciolisce e sfuma.
+// Swipe di prova (v69, menu ⋯ della home): 'full' = come la v68, 'noblur' = alone e dissolvenza dello sfondo
+// spenti mentre la carta si muove, 'flat' = come 'noblur' e la carta scorre piatta, senza 3D.
+const SWIPE_MODES = { full: 'Pieno', noblur: 'Senza sfocature in movimento', flat: 'Senza 3D' };
+const swipeMode = () => (SWIPE_MODES[store.getSetting('swipeMode')] ? store.getSetting('swipeMode') : 'full');
+// Mentre la carta si muove la scheda ha la classe sw-moving (nei modi di prova toglie l'alone sfocato).
+let swStillT = 0;
+function swMoving() {
+  clearTimeout(swStillT);
+  if (swipeMode() !== 'full') sheetEl.classList.add('sw-moving');
+}
+function swStill(after = 0) {
+  clearTimeout(swStillT);
+  swStillT = setTimeout(() => sheetEl.classList.remove('sw-moving'), after);
+}
 function swipePose(x, w) {
   const q = Math.max(-1, Math.min(1, x / w));
   const [deg, shrink, fade] = CONFIG.SWIPE_3D;
+  if (swipeMode() === 'flat') {
+    return { transform: `translateX(${x}px) scale(${1 - shrink * Math.abs(q)})`, opacity: String(1 - fade * Math.abs(q)) };
+  }
   return {
     transform: `perspective(1100px) translateX(${x}px) rotateY(${-q * deg}deg) scale(${1 - shrink * Math.abs(q)})`,
     opacity: String(1 - fade * Math.abs(q)),
@@ -262,7 +279,7 @@ function meterStop(after = 0) {
     const dy = e.touches[0].clientY - t0.y;
     if (horiz === null && Math.hypot(dx, dy) > 10) {
       horiz = Math.abs(dx) > Math.abs(dy) * CONFIG.SWIPE_RATIO;
-      if (horiz) meterStart();
+      if (horiz) { meterStart(); swMoving(); }
     }
     if (!horiz) return;
     track.push({ x: e.touches[0].clientX, t: e.timeStamp });
@@ -303,6 +320,7 @@ function meterStop(after = 0) {
       anim = null;
       side(-dir)?.remove(); // la carta dall'altro lato non serve più: dopo lo swipe ne serve una nuova
       sw.go(dir, null, null, { cur: sd, old: el });
+      swStill(60);
       meterStop(150);
     };
     timer = setTimeout(finish, ms + 20);
@@ -313,6 +331,7 @@ function meterStop(after = 0) {
     if (anim) anim.finish();
     if (!sheetSwipe?.can(dir) || !side(dir)) return false;
     meterStart();
+    swMoving();
     slide(dir, 0, CONFIG.ARROW_SPEED);
     return true;
   };
@@ -366,12 +385,14 @@ function meterStop(after = 0) {
           n.offsetWidth;
           applyPose(n, 0, ms, ease);
           setTimeout(() => { if (n.isConnected) { n.style.transition = ''; n.style.transform = ''; n.style.opacity = ''; } }, ms + 30);
+          swStill(ms + 60);
           meterStop(ms + 150);
         },
       };
       sheetSwipe.go(dir, null, hand);
     } else if (go) {
       sheetSwipe.go(dir, slideOut(dir));
+      swStill(CONFIG.CARD_SLIDE_MS[0] + CONFIG.CARD_SLIDE_MS[1] + 60);
       meterStop(CONFIG.CARD_SLIDE_MS[0] + CONFIG.CARD_SLIDE_MS[1] + 150);
     } else {
       // Non basta: tutto torna al suo posto, con la stessa curva morbida.
@@ -380,6 +401,7 @@ function meterStop(after = 0) {
       if (sd) applyPose(sd, dir * full, ms, ease);
       if (ghost) { const g = ghost; applyPose(g, gDir * full, ms, ease); setTimeout(() => g.remove(), ms + 20); ghost = null; gDir = 0; }
       setTimeout(() => { if (el.isConnected && !t0) { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; } }, ms + 30);
+      swStill(ms + 60);
       meterStop(ms + 100);
     }
   }
@@ -636,6 +658,7 @@ function homeMenu() {
       <button data-a="save">Salva backup (file .json)</button>
       <button data-a="restore">Ripristina da backup</button>
       <button data-a="meter">Misura la fluidità dello swipe: ${meter.on ? 'accesa' : 'spenta'}</button>
+      <button data-a="swmode">Swipe di prova: ${SWIPE_MODES[swipeMode()]}</button>
     </div>
     <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
   const file = $('#restore-file', body);
@@ -653,6 +676,14 @@ function homeMenu() {
       toast(`Backup di ${store.getDecks().length} mazzi salvato`);
     }
     if (a === 'restore') file.click();
+    if (a === 'swmode') {
+      // Swipe di prova (v69): a ogni tocco il modo dopo (Pieno → Senza sfocature in movimento → Senza 3D).
+      const keys = Object.keys(SWIPE_MODES);
+      const next = keys[(keys.indexOf(swipeMode()) + 1) % keys.length];
+      store.setSetting('swipeMode', next);
+      e.target.closest('[data-a]').textContent = `Swipe di prova: ${SWIPE_MODES[next]}`;
+      toast(`Swipe: ${SWIPE_MODES[next]}. Apri una carta e prova`);
+    }
     if (a === 'meter') {
       // Misuratore (v68): dopo ogni swipe nella scheda carta, in alto, fotogrammi e fotogrammi persi.
       meter.on = !meter.on;
@@ -4087,7 +4118,7 @@ function setSheetTint(deck, card, fade = false) {
   const art = card.art || '';
   if (amb.dataset.art === art) return;
   const bg = art ? `url('${art}')` : '';
-  if (!fade) {
+  if (!fade || swipeMode() !== 'full') {
     ambs.slice(0, -1).forEach((a) => a.remove());
     amb.dataset.art = art;
     amb.style.backgroundImage = bg;
