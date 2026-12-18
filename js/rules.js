@@ -750,3 +750,17 @@ export function pushRecent(list, q, max) {
 export function decksWith(decks, name) {
   return decks.filter((d) => d.cards.some((c) => c.name === name) || d.commanders.some((c) => c.name === name));
 }
+
+// Link Cardmarket pulito (v64): Scryfall aggiunge referrer=scryfall e utm_…, e con quei parametri
+// Cloudflare di Cardmarket blocca la pagina ("Sorry, you have been blocked"). Resta solo idProduct,
+// pagina in italiano. Un link in un altro formato resta com'è.
+export function cardmarketLink(url) {
+  if (!url) return null;
+  let u;
+  try { u = new URL(url); } catch { return url; }
+  if (!/(^|\.)cardmarket\.com$/.test(u.hostname)) return url;
+  const id = u.searchParams.get('idProduct');
+  if (!id) return url;
+  const path = u.pathname.replace(/^\/[a-z]{2}\//, '/it/');
+  return `${u.origin}${path}?idProduct=${encodeURIComponent(id)}`;
+}

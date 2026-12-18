@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, partnerKind, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport } from '../js/rules.js';
+import { validate, stats, pairAllowed, partnerKind, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport, cardmarketLink } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboSize, comboText, manaInfo, simulate, bracketReport, speedCmp, GAME_CHANGERS } from '../js/bracket.js';
 import { featureIt, comboResultsIt } from '../js/comboit.js';
@@ -1396,4 +1396,12 @@ test('mana veloce scelto nel su misura (v60)', () => {
   assert.deepEqual(gcMakeRoom(gcs.slice(0, 3), 2, 4, I), []);
   assert.deepEqual(gcMakeRoom(gcs.slice(0, 4), 2, 4, I, 1).map((c) => c.name), ['Fierce Guardianship']);
   assert.deepEqual(gcMakeRoom(gcs, 3, 5, I), []);
+});
+
+test('link Cardmarket senza i parametri di Scryfall (v64)', () => {
+  assert.equal(cardmarketLink('https://www.cardmarket.com/en/Magic/Products?idProduct=703459&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall'),
+    'https://www.cardmarket.com/it/Magic/Products?idProduct=703459');
+  assert.equal(cardmarketLink('https://www.cardmarket.com/en/Magic/Products/Search?searchString=Sol'), 'https://www.cardmarket.com/en/Magic/Products/Search?searchString=Sol');
+  assert.equal(cardmarketLink('https://example.com/?idProduct=1'), 'https://example.com/?idProduct=1');
+  assert.equal(cardmarketLink(null), null);
 });

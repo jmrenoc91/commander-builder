@@ -7,7 +7,7 @@ import {
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
   filterPrints, artGroups, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
   tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo,
-  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport, BASIC_OF,
+  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport, BASIC_OF, cardmarketLink,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front, speedCmp } from './bracket.js';
@@ -3218,7 +3218,7 @@ function openCard(card, ctx = {}) {
       <div class="sc-tags">${legalTag}${RARITY[sh.rarity] ? `<span class="sc-tag">${RARITY[sh.rarity]}</span>` : ''}${gameChanger(sh) ? `<span class="sc-tag gc">${CK.star}Game Changer · ${GC_CATS[gameChanger(sh)]}</span>` : ''}</div>
       <div class="sc-box sc-prices">
         ${ptile(0, 'Normale', sh.eur)}${ptile(1, 'Foil', sh.eur_foil)}
-        ${sh.cardmarket ? `<a class="sc-cm" href="${esc(sh.cardmarket)}" target="_blank" rel="noopener">${ICON.ext}<span>Cardmarket</span></a>` : ''}
+        ${sh.cardmarket ? `<a class="sc-cm" href="${esc(cardmarketLink(sh.cardmarket))}" target="_blank" rel="noopener">${ICON.ext}<span>Cardmarket</span></a>` : ''}
       </div>
       ${entry ? '<p class="sc-hint">Tocca Normale o Foil per scegliere quale hai</p>' : ''}
       ${text ? `<div class="sc-box sc-text">${textHtml(text).replace(/\(([^()]*)\)/g, '<i>($1)</i>')}${textNote}</div>` : ''}
