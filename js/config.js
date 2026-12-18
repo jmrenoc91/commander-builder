@@ -24,6 +24,8 @@ export const CONFIG = {
   // Dopo uno swipe la carta nuova aspetta al massimo questo tempo che la sua immagine sia pronta,
   // così non compare il riquadro vuoto (con la rete lenta si cambia carta comunque)
   CARD_IMG_WAIT_MS: 250,
+  // Swipe tra le carte: durata in ms dell'uscita della carta vecchia e dell'entrata della nuova
+  CARD_SLIDE_MS: [140, 220],
   // Durata dei messaggi a comparsa (toast)
   TOAST_MS: 2200,
 

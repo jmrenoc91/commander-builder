@@ -101,6 +101,31 @@ window.addEventListener('popstate', () => {
   hideSheet();
 });
 
+// Parte della scheda che scorre con lo swipe (v67): solo il contenuto in mezzo (.sc-slide), le barre in alto
+// e in basso restano ferme. Senza .sc-slide scorre tutta la scheda.
+const slideEl = () => $('.sheet-body .sc-slide', sheetEl) || $('.sheet-body', sheetEl);
+// Uscita della carta vecchia: continua verso il lato del dito (dir +1 = carta dopo, esce a sinistra) e sfuma.
+function slideOut(dir) {
+  const el = slideEl();
+  const ms = CONFIG.CARD_SLIDE_MS[0];
+  el.style.transition = `transform ${ms}ms ease-in, opacity ${ms}ms ease-in`;
+  el.style.transform = `translateX(${-dir * 45}%)`;
+  el.style.opacity = '0';
+  return new Promise((r) => setTimeout(r, ms));
+}
+// Entrata della carta nuova dal lato opposto.
+function slideIn(dir) {
+  const el = slideEl();
+  const ms = CONFIG.CARD_SLIDE_MS[1];
+  el.style.transition = 'none';
+  el.style.transform = `translateX(${dir * 30}%)`;
+  el.style.opacity = '0';
+  el.offsetWidth; // forza il ricalcolo prima dell'animazione
+  el.style.transition = `transform ${ms}ms cubic-bezier(.2,.7,.3,1), opacity ${ms}ms ease-out`;
+  el.style.transform = '';
+  el.style.opacity = '';
+}
+
 // Swipe orizzontale nella scheda: sheetSwipe(+1) carta dopo, sheetSwipe(-1) carta prima.
 // Lo scorrimento verticale resta al browser; il contenuto segue il dito finché il gesto è orizzontale.
 let sheetSwipe = null;
@@ -108,7 +133,7 @@ let sheetSwipe = null;
   const body = $('.sheet-body', sheetEl);
   let t0 = null;
   let horiz = null;
-  const reset = () => { body.style.transition = 'transform .15s ease-out'; body.style.transform = ''; };
+  const reset = () => { const el = slideEl(); el.style.transition = 'transform .15s ease-out'; el.style.transform = ''; };
   body.addEventListener('touchstart', (e) => {
     t0 = sheetSwipe && e.touches.length === 1 && !e.target.closest('input, textarea, select')
       ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
@@ -122,15 +147,17 @@ let sheetSwipe = null;
     if (!horiz) return;
     // Ai bordi della lista il contenuto si sposta poco, per far capire che non c'è altro.
     const free = sheetSwipe.can(dx < 0 ? 1 : -1);
-    body.style.transition = 'none';
-    body.style.transform = `translateX(${dx * (free ? 0.6 : 0.15)}px)`;
+    const el = slideEl();
+    el.style.transition = 'none';
+    el.style.transform = `translateX(${dx * (free ? 0.6 : 0.15)}px)`;
   }, { passive: true });
   const end = (e) => {
     if (!t0) return;
     const dx = (e.changedTouches[0]?.clientX ?? t0.x) - t0.x;
     const go = horiz && e.type === 'touchend' && Math.abs(dx) >= CONFIG.SWIPE_MIN_PX && sheetSwipe?.can(dx < 0 ? 1 : -1);
     t0 = null;
-    if (go) sheetSwipe.go(dx < 0 ? 1 : -1);
+    // La carta vecchia continua a uscire dal lato verso cui la si portava, poi entra la nuova.
+    if (go) sheetSwipe.go(dx < 0 ? 1 : -1, slideOut(dx < 0 ? 1 : -1));
     else if (horiz) reset();
   };
   body.addEventListener('touchend', end);
@@ -2477,6 +2504,7 @@ function openToken(deck, items, i, slide = 0) {
         </div>` : ''}
         <button class="icon-btn sc-x" data-close aria-label="Chiudi">${ICON.close}</button>
       </div>
+      <div class="sc-slide">
       <div class="sc-stage">
         ${t.art ? `<div class="sc-glow" style="background-image:url('${esc(t.art)}')"></div>` : ''}
         <div class="card3d sc-card"><img src="${esc(img)}" alt="${esc(tokenName(t))}"><span class="c-foil"></span><span class="glare"></span></div>
@@ -2491,17 +2519,13 @@ function openToken(deck, items, i, slide = 0) {
         <div class="tkby">${g.by.map((c) => `<button class="tkbyrow" data-by="${esc(c.name)}">
           ${c.art ? `<img src="${esc(c.art)}" alt="">` : '<i></i>'}<span>${esc(frontFace(c.name))}</span><span class="mc">${manaHtml(frontFace(c.mana_cost))}</span>
         </button>`).join('')}</div>
+      </div>
       </div>`, keep);
     sheetEl.classList.add('cardmode');
-    setSheetTint(deck, t);
-    sheetSwipe = { can: (d) => i + d >= 0 && i + d < items.length, go: (d) => openToken(deck, items, i + d, d) };
-    if (!keep && slide) {
-      body.style.transition = 'none';
-      body.style.transform = `translateX(${slide * 40}%)`;
-      body.offsetWidth; // forza il ricalcolo prima dell'animazione
-      body.style.transition = 'transform .18s ease-out';
-      body.style.transform = '';
-    }
+    setSheetTint(deck, t, !keep && !!slide);
+    const go = (d, out = slideOut(d)) => out.then(() => { if (sheetOpen) openToken(deck, items, i + d, d); });
+    sheetSwipe = { can: (d) => i + d >= 0 && i + d < items.length, go };
+    if (!keep && slide) slideIn(slide);
     body.onchange = null;
     body.oninput = null;
     body.onclick = (e) => {
@@ -2527,8 +2551,8 @@ function openToken(deck, items, i, slide = 0) {
       }
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'flip') { s.face = s.face ? 0 : 1; render(true); }
-      else if (a === 'prev' && i > 0) openToken(deck, items, i - 1, -1);
-      else if (a === 'next' && i < items.length - 1) openToken(deck, items, i + 1, 1);
+      else if (a === 'prev' && i > 0) go(-1);
+      else if (a === 'next' && i < items.length - 1) go(1);
     };
   };
   render(false);
@@ -3120,7 +3144,8 @@ function openCard(card, ctx = {}) {
   };
   const canGo = (dir) => target(dir) >= 0 || (dir > 0 && !!nav?.more?.can());
   let moving = false;
-  const goTo = async (dir) => {
+  // out: animazione di uscita già partita (swipe); con le frecce parte qui.
+  const goTo = async (dir, out) => {
     if (moving) return;
     let j = target(dir);
     if (j < 0 && dir > 0 && nav?.more?.can()) {
@@ -3134,10 +3159,12 @@ function openCard(card, ctx = {}) {
       j = target(dir);
     }
     if (j < 0) { render(); return; }
-    // Si aspetta (poco) che l'immagine della carta nuova sia pronta: di solito lo è già, caricata in anticipo.
+    // Mentre la carta vecchia esce si aspetta (poco) che l'immagine della nuova sia pronta:
+    // di solito lo è già, caricata in anticipo.
     const next = nav.get(nav.items[j]);
     moving = true;
-    await Promise.race([preloadImg(sheetImgOf(next)), new Promise((r) => setTimeout(r, CONFIG.CARD_IMG_WAIT_MS))]);
+    await Promise.all([out || slideOut(dir),
+      Promise.race([preloadImg(sheetImgOf(next)), new Promise((r) => setTimeout(r, CONFIG.CARD_IMG_WAIT_MS))])]);
     moving = false;
     if (seq !== cardSeq || !sheetOpen) return;
     openCard(next, { ...ctx, nav: { ...nav, i: j }, slide: dir });
@@ -3148,7 +3175,7 @@ function openCard(card, ctx = {}) {
     for (const d of [1, -1]) {
       const j = target(d);
       const c = j >= 0 && nav.get(nav.items[j]);
-      if (c) { preloadImg(sheetImgOf(c)); preloadImg(c.art); }
+      if (c) { preloadImg(sheetImgOf(c)); preloadImg(c.art); if (c.set) setIcon(c.set); }
     }
   };
   // Dopo aver tolto la carta: se è sparita dalla lista (mazzo, tagli) si passa alla successiva,
@@ -3243,6 +3270,7 @@ function openCard(card, ctx = {}) {
         </div>` : ''}
         <button class="icon-btn sc-x" data-close aria-label="Chiudi">${ICON.close}</button>
       </div>
+      <div class="sc-slide">
       <div class="sc-stage">
         ${sh.art ? `<div class="sc-glow" style="background-image:url('${esc(sh.art)}')"></div>` : ''}
         <div class="card3d sc-card ${entry?.foil ? 'is-foil' : ''}">
@@ -3271,9 +3299,10 @@ function openCard(card, ctx = {}) {
       ${text ? `<div class="sc-box sc-text">${textHtml(text).replace(/\(([^()]*)\)/g, '<i>($1)</i>')}${textNote}</div>` : ''}
       ${edhBox(deck, sh)}
       ${catsHtml()}
+      </div>
       ${bar ? `<div class="sc-bar">${bar}</div>` : ''}`, keep);
     sheetEl.classList.add('cardmode');
-    setSheetTint(deck, sh);
+    setSheetTint(deck, sh, !keep && !!ctx.slide);
     loadSetIcons(body);
 
     body.onclick = onAction;
@@ -3281,13 +3310,7 @@ function openCard(card, ctx = {}) {
     body.oninput = null;
     if (nav) sheetSwipe = { can: canGo, go: goTo };
     // Dopo uno swipe la carta nuova entra dal lato giusto.
-    if (!keep && ctx.slide) {
-      body.style.transition = 'none';
-      body.style.transform = `translateX(${ctx.slide * 40}%)`;
-      body.offsetWidth; // forza il ricalcolo prima dell'animazione
-      body.style.transition = 'transform .18s ease-out';
-      body.style.transform = '';
-    }
+    if (!keep && ctx.slide) slideIn(ctx.slide);
   };
 
   // Pagina delle stampe (da "Cambia stampa"): sostituisce la scheda finché non si sceglie o si torna indietro.
@@ -3737,33 +3760,66 @@ function edhBox(deck, card) {
 const RARITY = { common: 'Comune', uncommon: 'Non comune', rare: 'Rara', mythic: 'Mitica', special: 'Speciale', bonus: 'Bonus' };
 
 // Colori della scheda carta: quelli del mazzo, o quelli della carta se aperta fuori da un mazzo.
-function setSheetTint(deck, card) {
+// fade: dopo uno swipe l'arte sfocata nuova arriva in dissolvenza sopra la vecchia, che poi si toglie (v67).
+function setSheetTint(deck, card, fade = false) {
   const panel = $('.sheet-panel', sheetEl);
   const [c1, c2] = deckTint(deck ? deckIdentity(deck) : card.color_identity || []);
   panel.style.setProperty('--c1', c1);
   panel.style.setProperty('--c2', c2);
-  $('.sheet-amb', sheetEl).style.backgroundImage = card.art ? `url('${card.art}')` : '';
+  const ambs = [...sheetEl.querySelectorAll('.sheet-amb')];
+  const amb = ambs[ambs.length - 1];
+  const art = card.art || '';
+  if (amb.dataset.art === art) return;
+  const bg = art ? `url('${art}')` : '';
+  if (!fade) {
+    ambs.slice(0, -1).forEach((a) => a.remove());
+    amb.dataset.art = art;
+    amb.style.backgroundImage = bg;
+    return;
+  }
+  const ms = CONFIG.CARD_SLIDE_MS[1] + 100;
+  const n = amb.cloneNode();
+  n.dataset.art = art;
+  n.style.backgroundImage = bg;
+  n.style.opacity = '0';
+  amb.after(n);
+  n.offsetWidth;
+  n.style.transition = `opacity ${ms}ms ease-out`;
+  n.style.opacity = '';
+  setTimeout(() => { ambs.forEach((a) => a.remove()); }, ms + 20);
 }
 
 // Simbolo del set (Scryfall): molti set promo non hanno un file col loro codice, si prova senza la "p" iniziale;
 // se non c'è si nasconde. Il risultato resta in memoria.
-const setIconUrl = new Map();
+// setIcon si usa anche per caricarlo in anticipo per le carte vicine nella scheda (v67).
+const setIconUrl = new Map(); // codice → indirizzo trovato (null = nessuno)
+const setIconWait = new Map(); // codice → promessa ancora in corso
+function setIcon(code) {
+  code = code.toLowerCase();
+  if (setIconUrl.has(code)) return Promise.resolve(setIconUrl.get(code));
+  if (!setIconWait.has(code)) {
+    setIconWait.set(code, new Promise((resolve) => {
+      const tries = [code, ...(code.length > 3 && code[0] === 'p' ? [code.slice(1)] : [])].map((c) => `https://svgs.scryfall.io/sets/${c}.svg`);
+      const next = () => {
+        const url = tries.shift();
+        if (!url) { setIconUrl.set(code, null); resolve(null); return; }
+        const im = new Image();
+        im.onload = () => { setIconUrl.set(code, url); resolve(url); };
+        im.onerror = next;
+        im.src = url;
+      };
+      next();
+    }));
+  }
+  return setIconWait.get(code);
+}
 function loadSetIcons(root) {
   root.querySelectorAll('[data-set]').forEach((el) => {
     const code = el.dataset.set.toLowerCase();
     const apply = (url) => { if (url) el.style.setProperty('--m', `url('${url}')`); else el.remove(); };
     if (setIconUrl.has(code)) { apply(setIconUrl.get(code)); return; }
     el.style.visibility = 'hidden';
-    const tries = [code, ...(code.length > 3 && code[0] === 'p' ? [code.slice(1)] : [])].map((c) => `https://svgs.scryfall.io/sets/${c}.svg`);
-    const next = () => {
-      const url = tries.shift();
-      if (!url) { setIconUrl.set(code, null); apply(null); return; }
-      const im = new Image();
-      im.onload = () => { setIconUrl.set(code, url); el.style.visibility = ''; apply(url); };
-      im.onerror = next;
-      im.src = url;
-    };
-    next();
+    setIcon(code).then((url) => { el.style.visibility = ''; apply(url); });
   });
 }
 
