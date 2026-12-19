@@ -1,0 +1,26 @@
+/* Pannello "Aggiungi a un mazzo" (bozzetto) */
+.ad-head { display: flex; align-items: center; gap: 12px; padding: 6px 0 12px; }
+.ad-head img { width: 44px; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.ad-head .t { flex: 1; min-width: 0; }
+.ad-head .t small { display: block; font-size: 12.5px; color: #8f96a6; margin-bottom: 2px; }
+.ad-head .t b { font-family: Cinzel, Georgia, serif; font-size: 17px; letter-spacing: .3px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-list { display: grid; gap: 8px; }
+.ad-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 66px; padding: 8px 10px 8px 14px; border-radius: 14px; overflow: hidden;
+  background: rgba(28,31,40,.75); border: 1px solid rgba(255,255,255,.08); }
+.ad-row .art { position: absolute; right: 0; top: 0; bottom: 0; width: 62%; background-size: cover; background-position: center 30%; opacity: .5;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); }
+.ad-row .edge { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+.ad-row .in { position: relative; flex: 1; min-width: 0; }
+.ad-row .nm { font-size: 14.5px; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-row .ft { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: #aeb4c0; }
+.ad-row .ft .sym { width: 14px; height: 14px; }
+.ad-row .bt { position: relative; display: flex; gap: 6px; flex: none; }
+.ad-row .bt button { height: 34px; padding: 0 11px; border-radius: 17px; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+.ad-row .bt svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ad-row .bt .m { background: linear-gradient(135deg, #f3f5f9, #a3abb9); color: #15171d; }
+.ad-row .bt .f { background: rgba(20,22,28,.8); color: #dfe2e8; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.ad-row .done { position: relative; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: #cfd3db; padding: 0 6px; }
+.ad-row .done svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.ad-sub { font-size: 12.5px; color: #8f96a6; padding: 16px 4px 8px; }
+.ad-row.out { opacity: .5; }
+.ad-row.out .ft em { font-style: normal; color: #ffb4a8; }
