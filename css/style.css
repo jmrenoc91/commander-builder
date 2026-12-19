@@ -590,7 +590,7 @@ svg .f { fill: currentColor; stroke: none; }
 .sc-x { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--glass); border: 1px solid var(--gline); }
 .sheet-head .sc-x svg { width: 18px; height: 18px; }
 
-/* carta in 3D (si inclina con giroscopio e dito come quella della testata), riflesso arcobaleno se foil */
+/* carta in 3D (si inclina col dito come quella della testata), riflesso arcobaleno se foil */
 .sc-stage { position: relative; display: flex; justify-content: center; padding: 8px 0 4px; perspective: 900px; }
 .sc-glow { position: absolute; left: 50%; top: 36px; width: 240px; height: 320px; transform: translateX(-50%); background: center / cover;
   filter: blur(40px) saturate(1.8); opacity: .55; border-radius: 40px; pointer-events: none; }

@@ -586,7 +586,6 @@ function renderHome() {
       <div class="h-bar glass three"><button class="sec" id="new">${ICON.plus}Nuovo</button><button class="main silver" id="tailor">${ICON.wand}Guidato</button><button class="sec" id="import">${ICON.download}Importa</button></div>
     </div>`;
 
-  heroTilt.reset();
   if (intro) {
     const page = $('.home');
     page.getBoundingClientRect();
@@ -1963,7 +1962,6 @@ function renderDeck(deck, tab) {
   if (first) window.scrollTo(0, 0);
   else if (prevTab !== tab) window.scrollTo(0, Math.min(prevY, tabsStickY()));
   onDeckScroll();
-  heroTilt.reset();
 
   // Indicatore della scheda: parte dalla scheda di prima e scivola sulla nuova.
   if (pi !== ti) {
@@ -2110,10 +2108,9 @@ function onDeckScroll() {
 }
 window.addEventListener('scroll', onDeckScroll, { passive: true });
 
-// Carta del comandante inclinata: segue il giroscopio del telefono e il dito sopra la carta.
-// Senza giroscopio (o senza permesso) resta ferma.
-const heroTilt = (() => {
-  let base = null;
+// Carta del comandante inclinata: segue il dito sopra la carta. Dalla v75 niente giroscopio (scelta di Rabbit:
+// la carta che si muoveva muovendo il telefono era scomoda); senza dito resta ferma e dritta.
+(() => {
   let finger = false;
   const set = (rx, ry) => {
     const [mx, my] = CONFIG.TILT_MAX_DEG;
@@ -2127,15 +2124,6 @@ const heroTilt = (() => {
     });
   };
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.addEventListener('deviceorientation', (e) => {
-    // Con la scheda carta aperta si inclina la carta della scheda, anche se la pagina sotto è scorsa.
-    if (finger || e.beta == null || reduce() || !$('.card3d') || (!sheetOpen && window.scrollY > 500)) return;
-    // La prima lettura è la posizione "dritta": si inclina rispetto a come si tiene il telefono.
-    if (!base) base = { b: e.beta, g: e.gamma };
-    base.b += (e.beta - base.b) * 0.01; // la posizione di riposo segue piano la mano
-    base.g += (e.gamma - base.g) * 0.01;
-    set(-(e.beta - base.b) * 0.6, (e.gamma - base.g) * 0.8);
-  });
   const fromTouch = (e) => {
     const card = e.target.closest?.('.cardwrap, .sc-card');
     if (!card || reduce()) return;
@@ -2147,7 +2135,6 @@ const heroTilt = (() => {
   document.addEventListener('touchstart', fromTouch, { passive: true });
   document.addEventListener('touchmove', fromTouch, { passive: true });
   document.addEventListener('touchend', () => { if (finger) { finger = false; set(0, 0); } });
-  return { reset: () => { base = null; } };
 })();
 
 async function renameDeck(deck) {
