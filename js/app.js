@@ -83,6 +83,7 @@ function pushSheetStep(back) {
 
 function hideSheet() {
   sheetOpen = false;
+  delete $('.sheet-amb', sheetEl).dataset.lock; // la prossima scheda sceglie di nuovo lo sfondo (v73)
   sheetBacks = [];
   sheetEl.classList.remove('open');
   document.body.classList.remove('noscroll');
@@ -4209,16 +4210,19 @@ function edhBox(deck, card) {
 const RARITY = { common: 'Comune', uncommon: 'Non comune', rare: 'Rara', mythic: 'Mitica', special: 'Speciale', bonus: 'Bonus' };
 
 // Colori della scheda carta: quelli del mazzo, o quelli della carta se aperta fuori da un mazzo.
-// fade: dopo uno swipe l'arte sfocata nuova arriva in dissolvenza sopra la vecchia, che poi si toglie (v67).
-// Lo sfondo sfocato cambia subito, senza dissolvenza (v70): la dissolvenza tra due sfondi sfocati a tutto
-// schermo bloccava lo swipe sul telefono.
+// Sfondo sfocato fermo durante lo swipe (v73, scelta di Rabbit): nel mazzo l'arte del comandante,
+// come nella pagina del mazzo; senza comandante (ricerca globale) l'arte della prima carta aperta,
+// che resta finché la scheda non si chiude (hideSheet toglie il blocco).
 function setSheetTint(deck, card) {
   const panel = $('.sheet-panel', sheetEl);
   const [c1, c2] = deckTint(deck ? deckIdentity(deck) : card.color_identity || []);
   panel.style.setProperty('--c1', c1);
   panel.style.setProperty('--c2', c2);
   const amb = $('.sheet-amb', sheetEl);
-  const art = card.art || '';
+  const cmdArt = deck?.commanders?.find((c) => c.art)?.art;
+  if (!cmdArt && amb.dataset.lock) return;
+  const art = cmdArt || card.art || '';
+  amb.dataset.lock = '1';
   if (amb.dataset.art === art) return;
   amb.dataset.art = art;
   amb.style.backgroundImage = art ? `url('${art}')` : '';
