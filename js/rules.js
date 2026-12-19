@@ -746,6 +746,31 @@ export function pushRecent(list, q, max) {
   return [t, ...(list || []).filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, max);
 }
 
+// Ricerche recenti: toglie una ricerca (senza badare a maiuscole e spazi).
+export function dropRecent(list, q) {
+  const t = String(q || '').trim().toLowerCase();
+  return (list || []).filter((x) => x.toLowerCase() !== t);
+}
+
+// Pannello "Aggiungi a un mazzo": per ogni mazzo lo stato della carta ('cmd' comandante, 'has' nel mazzo,
+// 'more' nel mazzo ma se ne possono avere altre copie, 'maybe' in Forse, 'free') e se sta nei colori
+// del comandante (un mazzo senza comandante va sempre bene). Prima quelli nei colori, poi gli altri,
+// ognuno dal più recente.
+export function deckChoices(decks, card) {
+  const ci = card.color_identity || [];
+  const rows = decks.map((d) => {
+    const id = deckIdentity(d);
+    const fits = !d.commanders.length || ci.every((x) => id.includes(x));
+    const e = d.cards.find((c) => c.name === card.name);
+    const state = d.commanders.some((c) => c.name === card.name) ? 'cmd'
+      : e ? (e.qty < maxCopies(card) ? 'more' : 'has')
+        : d.maybe?.some((c) => c.name === card.name) ? 'maybe' : 'free';
+    return { deck: d, fits, state };
+  });
+  const recent = (a, b) => deckActivity(b.deck) - deckActivity(a.deck);
+  return [...rows.filter((r) => r.fits).sort(recent), ...rows.filter((r) => !r.fits).sort(recent)];
+}
+
 // Mazzi che contengono la carta (tra le carte o i comandanti; Forse no).
 export function decksWith(decks, name) {
   return decks.filter((d) => d.cards.some((c) => c.name === name) || d.commanders.some((c) => c.name === name));

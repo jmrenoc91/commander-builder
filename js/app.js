@@ -7,7 +7,7 @@ import {
   isBasic, cardPrice, TYPE_ORDER, TYPE_NAMES, COLORS, COLOR_NAMES, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf,
   filterPrints, artGroups, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions,
   tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo,
-  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, decksWith, checkReport, BASIC_OF, cardmarketLink,
+  SEARCH_TYPES, SEARCH_SORTS, searchQuery, pushRecent, dropRecent, deckChoices, decksWith, checkReport, BASIC_OF, cardmarketLink,
 } from './rules.js';
 import { parseList, exportList } from './deckio.js';
 import { BRACKETS, GC_CATS, gameChanger, bracketReport, deckCombos, comboText, comboResults, comboSize, isTwoCard, fromLibrary, ZONES, simulate, front, speedCmp } from './bracket.js';
@@ -2875,14 +2875,17 @@ function listGestures(el, deck, openFromList, peek = (item) => peekCard(deck, it
   el.addEventListener('touchstart', (e) => {
     g = null;
     if (e.touches.length > 1 || e.target.closest('.acts')) return;
+    // La riga aperta può non esserci più (ridisegnata dopo un'azione): allora non c'è niente da richiudere.
+    if (openWrap && !openWrap.isConnected) openWrap = null;
     // Con una riga aperta, il primo tocco altrove (o sulla riga stessa) la richiude e basta.
     if (openWrap && !openWrap.contains(e.target)) { closeOpen(); g = { swallow: true }; return; }
-    const item = e.target.closest('.crow, .gcard, .icard');
+    const item = e.target.closest('.crow, .gcard, .icard, .rrow');
     if (!item) return;
     const t = e.touches[0];
     const wrap = item.closest('.rwrap');
     g = { item, wrap, x0: t.clientX, y0: t.clientY, dx: 0, dir: null, base: wrap && wrap === openWrap ? -width(wrap) : 0 };
-    g.timer = setTimeout(() => {
+    // Le righe delle ricerche recenti (v71) hanno solo lo swipe.
+    if (!item.matches('.rrow')) g.timer = setTimeout(() => {
       if (!g || g.dir) return;
       g.long = true;
       navigator.vibrate?.(15);
@@ -2959,7 +2962,7 @@ function peekCard(deck, item, openFromList) {
 // Anteprima: sfondo sfocato, carta grande, riga sotto il nome (sub), pulsanti [azione, icona, testo].
 // Si chiude toccando fuori o col tasto indietro (ha un passo nella cronologia); onAct(azione) parte dopo la chiusura.
 function showPeek(card, sub, acts, onAct) {
-  const page = $('.deckpage');
+  const page = $('.deckpage, .gsearch');
   if (!page || $('.peek')) return;
   const pk = document.createElement('div');
   pk.className = 'peek';
@@ -2969,7 +2972,7 @@ function showPeek(card, sub, acts, onAct) {
       <div class="pk-n">${esc(frontFace(displayName(card)))}</div>
       <div class="pk-s">${esc(sub)}</div>
     </div>
-    <div class="pk-acts">${acts.map(([a, ic, label]) => `<button data-pk="${a}" class="${a === 'remove' || a === 'minus' ? 'd' : ''}">${ICON[ic]}${label}</button>`).join('')}</div>`;
+    <div class="pk-acts">${acts.map(([a, ic, label]) => `<button data-pk="${a}" class="${a === 'remove' || a === 'minus' ? 'd' : a === 'own' ? 'off' : label.length > 10 ? 'wide' : ''}">${ICON[ic]}${label}</button>`).join('')}</div>`;
   // Sul body (non dentro la pagina) perché lo sfondo sfocato veda la lista dietro; i colori del mazzo si copiano.
   pk.style.cssText = page.style.cssText;
   document.body.append(pk);
@@ -3091,7 +3094,10 @@ function renderSearch(el, deck) {
   const shownTotal = () => st.total - (st.cards.length - vis.length);
   const ctxHtml = () => {
     const parts = [];
-    if (st.ran && st.cards.length) parts.push(`<b>${fmtInt.format(Math.max(shownTotal(), vis.length))}</b> carte`);
+    if (st.ran && st.cards.length) {
+      const n = Math.max(shownTotal(), vis.length);
+      parts.push(`<b>${fmtInt.format(n)}</b> ${n === 1 ? 'carta' : 'carte'}`);
+    }
     if (deck && st.filters.identity && deck.commanders.length) parts.push(esc(`Colori di ${cmdShort()}`));
     if (deck && st.filters.cmdOnly) parts.push('Solo comandanti');
     if (st.filters.legal) parts.push('Legali');
@@ -3120,8 +3126,12 @@ function renderSearch(el, deck) {
   const recentHtml = () => {
     const list = store.getSetting('recentSearches') || [];
     if (deck || st.q.trim() || !list.length) return '';
-    return `<div class="s-head"><span class="st">Ricerche recenti</span></div>
-      <div class="recent">${list.map((x) => `<button class="glass" data-r="${esc(x)}">${ICON.clock}<span>${esc(x)}</span></button>`).join('')}</div>`;
+    // v71: righe con lo swipe a sinistra → Togli; la frase sotto sparisce dopo il primo swipe che toglie una ricerca.
+    return `<div class="s-head"><span class="st">Ricerche recenti</span><span class="grow"></span><button class="clr" data-a="clear-recent">Cancella tutte</button></div>
+      <div class="rlist">${list.map((x) => `<div class="rwrap">
+        <button class="rrow" data-r="${esc(x)}">${ICON.clock}<span>${esc(x)}</span>${ICON.fwd}</button>
+        <div class="acts"><button class="a-del" data-rdel="${esc(x)}">${ICON.trash}Togli</button></div></div>`).join('')}</div>
+      ${store.getSetting('recentSwiped') ? '' : '<p class="rhint">Swipe a sinistra su una ricerca per toglierla</p>'}`;
   };
   const draw = () => {
     vis = st.cards.filter(shown);
@@ -3146,6 +3156,8 @@ function renderSearch(el, deck) {
     // Con le tue nascoste possono restarne poche: si scarica subito la pagina successiva.
     if (vis.length < CONFIG.SEARCH_MIN_SHOWN && st.hasMore && !st.loading) { st.page += 1; run(true); }
   };
+
+  el._draw = draw; // il pannello "Aggiungi a un mazzo" ridisegna dopo la scelta
 
   let token = 0;
   const run = async (append = false) => {
@@ -3230,6 +3242,19 @@ function renderSearch(el, deck) {
       return;
     }
     if (e.target.closest('[data-a="panel"]')) { panel(); return; }
+    // Ricerche recenti: Togli (dallo swipe) e Cancella tutte, sempre con Annulla.
+    const rdel = e.target.closest('[data-rdel]')?.dataset.rdel;
+    if (rdel != null || e.target.closest('[data-a="clear-recent"]')) {
+      const old = store.getSetting('recentSearches') || [];
+      store.setSetting('recentSearches', rdel != null ? dropRecent(old, rdel) : []);
+      if (rdel != null) store.setSetting('recentSwiped', true);
+      draw();
+      toast(rdel != null ? 'Ricerca tolta' : 'Ricerche recenti cancellate', { label: 'Annulla', fn: () => {
+        store.setSetting('recentSearches', old);
+        draw();
+      } });
+      return;
+    }
     const t = e.target.closest('[data-t]');
     if (t) {
       if (st.type === t.dataset.t) return;
@@ -3270,6 +3295,11 @@ function renderSearch(el, deck) {
     }
     const i = e.target.closest('[data-i]')?.dataset.i;
     if (i == null) return;
+    openAt(+i);
+  };
+
+  // Apre la carta i della griglia (page: 'prints' = direttamente sulle stampe).
+  const openAt = (i, page) => {
     rememberSearch(st.q);
     // Swipe sulle carte visibili; in fondo a quelle caricate si scarica la pagina successiva di Scryfall.
     let items = vis.slice();
@@ -3284,8 +3314,50 @@ function renderSearch(el, deck) {
         return items;
       },
     };
-    openCard(vis[+i], { deck, fromSearch: true, nav: { items, i: +i, get: (c) => c, total: Math.max(shownTotal(), vis.length), more } });
+    openCard(vis[i], { deck, page, fromSearch: true, nav: { items, i, get: (c) => c, total: Math.max(shownTotal(), vis.length), more } });
   };
+
+  // v71 (bozzetto in bozzetti/cerca-peek/): pressione lunga su una carta → anteprima. Nel mazzo Scheda, Stampe,
+  // Forse e Aggiungi ("Nel mazzo" se non se ne possono aggiungere altre); nella ricerca globale Scheda, Stampe
+  // e Aggiungi a un mazzo. Lo swipe a sinistra vale sulle ricerche recenti.
+  el._peek = (item) => {
+    if (!item.matches('.icard')) return;
+    const i = +item.querySelector('[data-i]')?.dataset.i;
+    const card = vis[i];
+    if (!card) return;
+    const acts = [['card', 'card', 'Scheda'], ['prints', 'layers', 'Stampe']];
+    let sub = euro(card.eur);
+    if (deck) {
+      if (!owned(card) && !deck.maybe.some((x) => x.name === card.name)) acts.push(['maybe', 'bookmark', 'Forse']);
+      acts.push(canAdd(card) ? ['add', 'plus', 'Aggiungi'] : ['own', 'check', 'Nel mazzo']);
+    } else {
+      const ds = decksWith(store.getDecks(), card.name);
+      if (ds.length) sub += ` · ${ds.length > 1 ? `In ${ds.length} mazzi` : `In ${ds[0].name.split(',')[0]}`}`;
+      if (store.getDecks().length) acts.push(['pick', 'plus', 'Aggiungi a un mazzo']);
+    }
+    showPeek(card, `${card.set_name ? `${card.set_name} · ` : ''}${sub}`, acts, (a) => {
+      if (a === 'card' || a === 'prints') openAt(i, a === 'prints' ? 'prints' : undefined);
+      else if (a === 'add') $(`[data-add="${i}"]`, el)?.click();
+      else if (a === 'pick') { rememberSearch(st.q); pickDeck(card); }
+      else if (a === 'maybe') {
+        rememberSearch(st.q);
+        const snap = JSON.stringify({ cards: deck.cards, maybe: deck.maybe });
+        if (!addMaybe(deck, card)) return;
+        updateDeckHeader(deck);
+        draw();
+        toast(`In forse: ${frontFace(card.name)}`, { label: 'Annulla', fn: () => {
+          const old = JSON.parse(snap);
+          deck.cards = old.cards;
+          deck.maybe = old.maybe;
+          store.touch(deck);
+          updateDeckHeader(deck);
+          draw();
+        } });
+      }
+    });
+  };
+  // I gesti si attaccano una volta sola (vedi v44); a ogni disegno si aggiorna solo el._peek.
+  if (!el.dataset.sgest) { el.dataset.sgest = '1'; listGestures(el, deck, null, (item) => el._peek?.(item)); }
 
   const k = canRun(st, deck) ? `${searchQuery(st, deck)}|${searchSort()}` : null;
   if (k && (st.ran !== k || !st.cards.length)) run();
@@ -3833,7 +3905,11 @@ function openCard(card, ctx = {}) {
         refreshDeck(deck);
         break;
       case 'uncmd': removeCommander(deck, card.name); closeSheet(); refreshDeck(deck); break;
-      case 'pick': pickDeck(s.shown); break;
+      case 'pick':
+        // Un passo nella cronologia: indietro (o la scelta di un mazzo) torna alla carta.
+        pushSheetStep(() => openCard(card, { deck, nav, fromSearch: ctx.fromSearch }));
+        pickDeck(s.shown, () => history.back());
+        break;
       case 'cats-auto': delete (inDeck() || inMaybe()).catsManual; store.touch(deck); render(); afterChange(); break;
       case 'maybe': addMaybe(deck, inDeck() || s.shown); render(); afterChange(); break;
       case 'unmaybe': removeMaybe(deck, card.name); leave(); break;
@@ -3860,23 +3936,60 @@ function openCard(card, ctx = {}) {
   // In italiano con la traduzione già salvata si disegna una volta sola (prima della v66 sempre due).
   const itReady = lang() === 'it' && cachedItalian();
   render();
-  if (ctx.page === 'prints' && owned()) openPrints();
+  // Anche per le carte non tue (anteprima di Cerca, v71): si apre "Vedi stampe".
+  if (ctx.page === 'prints') openPrints();
   if (lang() === 'it' && !itReady) loadItalian().then(render);
   preloadNear();
 }
 
-function pickDeck(card) {
-  const decks = store.getDecks();
+// Pannello "Aggiungi a un mazzo" (v71, dal bozzetto in bozzetti/cerca-peek/): i tuoi mazzi come riquadri
+// con arte del comandante, pips e N/100, e due pulsanti Forse / Mazzo. Prima i mazzi nei colori della carta,
+// poi gli altri (più trasparenti, ma si possono scegliere). Dopo la scelta done() (chiude il pannello o,
+// dalla scheda carta, torna alla carta) e messaggio con Annulla.
+function pickDeck(card, done = closeSheet) {
+  const rows = deckChoices(store.getDecks(), card);
+  const STATE = { cmd: 'È il comandante', has: 'Già nel mazzo' };
+  const row = ({ deck: d, fits, state }) => {
+    const id = deckIdentity(d);
+    const art = d.commanders[0]?.art;
+    const btns = STATE[state] ? `<span class="done">${ICON.check}${STATE[state]}</span>`
+      : `<span class="bt">${state === 'free' ? `<button class="f" data-pd="maybe" data-d="${d.id}">${ICON.bookmark}Forse</button>` : ''}
+        <button class="m" data-pd="deck" data-d="${d.id}">${ICON.plus}Mazzo</button></span>`;
+    return `<div class="ad-row ${fits ? '' : 'out'}">
+      ${art ? `<span class="art" style="background-image:${cssUrl(art)}"></span>` : ''}
+      <i class="edge" style="background:${edgeColor({ color_identity: id })}"></i>
+      <span class="in"><span class="nm">${esc(d.name)}</span>
+        <span class="ft"><span class="pips">${identityHtml(id)}</span><span>${deckCount(d)}/${CONFIG.DECK_SIZE}</span>${
+  state === 'maybe' ? '<span>· in Forse</span>' : state === 'more' ? '<span>· già nel mazzo</span>' : ''}</span></span>
+      ${btns}</div>`;
+  };
+  const ok = rows.filter((r) => r.fits);
+  const out = rows.filter((r) => !r.fits);
   const body = openSheet(`
-    <div class="sheet-head"><strong>Aggiungi ${esc(card.name)} a…</strong><button class="icon-btn" data-close>✕</button></div>
-    <div class="menu">${decks.map((d) => `<button data-d="${d.id}">${esc(d.name)} <span class="muted">${deckCount(d)}/${CONFIG.DECK_SIZE}</span></button>`).join('')}</div>`);
+    <div class="ad-head"><img src="${esc(card.img_small || card.img)}" alt=""><span class="t"><small>Aggiungi a un mazzo</small>
+      <b>${esc(frontFace(displayName(card)))}</b></span><button class="icon-btn" data-close aria-label="Chiudi">${ICON.close}</button></div>
+    ${ok.length ? `<div class="ad-list">${ok.map(row).join('')}</div>` : ''}
+    ${out.length ? `<p class="ad-sub">Fuori dai colori del comandante</p><div class="ad-list">${out.map(row).join('')}</div>` : ''}`);
   body.onclick = (e) => {
-    const id = e.target.closest('[data-d]')?.dataset.d;
-    if (!id) return;
-    const d = store.getDeck(id);
-    const off = (card.color_identity || []).some((x) => d.commanders.length && !deckIdentity(d).includes(x));
-    if (addCard(d, card) && off) toast(`Aggiunta a ${d.name}, ma è fuori dai colori del comandante`);
-    closeSheet();
+    const b = e.target.closest('[data-pd]');
+    if (!b) return;
+    const d = store.getDeck(b.dataset.d);
+    if (!d) return;
+    const toMaybe = b.dataset.pd === 'maybe';
+    const snap = JSON.stringify({ cards: d.cards, maybe: d.maybe });
+    if (!(toMaybe ? addMaybe(d, card) : addCard(d, card))) return;
+    // La ricerca dietro (sotto le carte "In N mazzi") si aggiorna subito.
+    const redraw = () => $('#tab')?._draw?.();
+    done();
+    redraw();
+    const short = d.name.split(',')[0];
+    toast(toMaybe ? `In Forse in ${short}` : `Aggiunta a ${short}`, { label: 'Annulla', fn: () => {
+      const old = JSON.parse(snap);
+      d.cards = old.cards;
+      d.maybe = old.maybe;
+      store.touch(d);
+      redraw();
+    } });
   };
 }
 

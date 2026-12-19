@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, partnerKind, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, decksWith, checkReport, cardmarketLink } from '../js/rules.js';
+import { validate, stats, pairAllowed, partnerKind, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, dropRecent, deckChoices, decksWith, checkReport, cardmarketLink } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboSize, comboText, manaInfo, simulate, bracketReport, speedCmp, GAME_CHANGERS } from '../js/bracket.js';
 import { featureIt, comboResultsIt } from '../js/comboit.js';
@@ -1404,4 +1404,29 @@ test('link Cardmarket senza i parametri di Scryfall (v64)', () => {
   assert.equal(cardmarketLink('https://www.cardmarket.com/en/Magic/Products/Search?searchString=Sol'), 'https://www.cardmarket.com/en/Magic/Products/Search?searchString=Sol');
   assert.equal(cardmarketLink('https://example.com/?idProduct=1'), 'https://example.com/?idProduct=1');
   assert.equal(cardmarketLink(null), null);
+});
+
+test('ricerche recenti: togli una ricerca (v71)', () => {
+  assert.deepEqual(dropRecent(['Sol Ring', 'dragon', 'Fatal Push'], ' Dragon '), ['Sol Ring', 'Fatal Push']);
+  assert.deepEqual(dropRecent(['a'], 'b'), ['a']);
+  assert.deepEqual(dropRecent(undefined, 'a'), []);
+});
+
+test('pannello Aggiungi a un mazzo: stato e ordine dei mazzi (v71)', () => {
+  const red = { name: 'Goldspan Dragon', color_identity: ['R'], type_line: 'Creature — Dragon' };
+  const mk = (id, ci, t, extra = {}) => ({ id, commanders: ci ? [{ name: `C${id}`, color_identity: ci }] : [], cards: [], maybe: [], updatedAt: t, ...extra });
+  const decks = [
+    mk('vec', ['R'], 1),
+    mk('new', ['R', 'G'], 5, { maybe: [{ name: 'Goldspan Dragon' }] }),
+    mk('uw', ['W', 'U'], 9),
+    mk('has', ['B', 'R'], 3, { cards: [{ name: 'Goldspan Dragon', qty: 1 }] }),
+    mk('vuoto', null, 2),
+  ];
+  const r = deckChoices(decks, red);
+  assert.deepEqual(r.map((x) => x.deck.id), ['new', 'has', 'vuoto', 'vec', 'uw']);
+  assert.deepEqual(r.map((x) => x.state), ['maybe', 'has', 'free', 'free', 'free']);
+  assert.deepEqual(r.map((x) => x.fits), [true, true, true, true, false]);
+  const bas = { name: 'Mountain', color_identity: ['R'], type_line: 'Basic Land — Mountain' };
+  assert.equal(deckChoices([mk('m', ['R'], 1, { cards: [{ name: 'Mountain', qty: 8 }] })], bas)[0].state, 'more');
+  assert.equal(deckChoices([mk('c', ['R'], 1)], { name: 'Cc', color_identity: ['R'] })[0].state, 'cmd');
 });
