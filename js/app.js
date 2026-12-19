@@ -465,6 +465,10 @@ function route() {
   renderHome();
 }
 window.addEventListener('hashchange', route);
+// Niente menu del browser tenendo premuto (Copia, Apri link in Chrome, Salva immagine), tranne nelle caselle di testo (v72).
+document.addEventListener('contextmenu', (e) => {
+  if (!e.target.closest('input, textarea, [contenteditable]')) e.preventDefault();
+});
 
 // ---------- home ----------
 // v30: copertina con il mazzo usato per ultimo (arte, carta 3D, Stato del mazzo), poi gli altri mazzi.
