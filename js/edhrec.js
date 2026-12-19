@@ -1,7 +1,7 @@
 // Logica pura sui dati EDHREC: lettura delle pagine, temi, consigli sul mazzo.
 // Niente rete qui dentro (la fa api.js), così si prova con Node.
 import { CONFIG } from './config.js';
-import { deckCount, functionCounts, isBasic, mainType, maxCopies } from './rules.js';
+import { deckCount, deckIdentity, entersTapped, functionCounts, isBasic, mainType, maxCopies, sourceColors } from './rules.js';
 
 // Indirizzo EDHREC: "Atraxa, Praetors' Voice" -> "atraxa-praetors-voice". Due comandanti: in ordine alfabetico.
 export function edhrecSlug(names) {
@@ -206,7 +206,7 @@ export function mergeTargets(avgT, est) {
 //  avg: mazzo medio [{ name, qty }], serve per le terre base e le loro quantità, per le terre non base da mettere per prime
 //       e per le copie delle carte che ne ammettono più di una (v63)
 //  makeRoom: toglie prima le carte meno giocate delle voci sopra l'obiettivo
-// Ordine: (esuberi) -> terre (base del mazzo medio, non base del mazzo medio, sinergiche, più giocate) -> funzioni sotto l'obiettivo (le più giocate) ->
+// Ordine: (esuberi) -> terre (base del mazzo medio, non base del mazzo medio, poi percentuale + sinergia) -> funzioni sotto l'obiettivo (le più giocate) ->
 // posti liberi (prima le sinergiche, poi le più giocate, saltando le voci già all'obiettivo).
 // Restituisce { before, after, add: [{ card, qty, why }], remove: [{ card, qty, keys }], swaps, left }.
 export function planFill({
@@ -265,7 +265,7 @@ export function planFill({
   const free = (c) => !used.has(c.name);
 
   // 2. terre: mazzo senza terre -> prima le base del mazzo medio con le loro quantità;
-  //    poi le non base, sinergiche e poi più giocate; se mancano ancora, altre base a giro.
+  //    poi le non base (vedi sotto); se mancano ancora, altre base a giro.
   //    fresh = mazzo nuovo del su misura: le base del mazzo medio anche se ci sono già terre bloccate dall'utente.
   const basics = avg.map((a) => ({ card: byName.get(a.name), qty: a.qty })).filter((b) => b.card && isBasic(b.card));
   if (before.land === 0 || fresh) {
@@ -281,8 +281,20 @@ export function planFill({
     .filter((c) => c && candSet.has(c) && isLand(c) && inc(c) >= CONFIG.FILL_LAND_AVG_MIN).sort(byPop).forEach((c) => {
     if (now.land < lim('land') && room > 0 && free(c)) addCard(c, 'land');
   });
-  cands.filter(isLand).sort(bySyn).forEach((c) => {
-    if (now.land < lim('land') && room > 0 && free(c)) addCard(c, 'land');
+  // v74: poi le altre terre non base in ordine di percentuale + sinergia EDHREC; quelle che entrano sempre tappate
+  // perdono FILL_TAPPED_PENALTY punti. Al massimo FILL_COLORLESS_LANDS terre che non danno i colori del mazzo.
+  // Prima (fino alla v73) solo per sinergia: nei bracket bassi passavano davanti le terre dei mazzi precostruiti
+  // (molti mazzi EDHREC partono da lì) e restavano fuori fetch e battle land; la sola percentuale invece nei
+  // bracket alti preferiva le terre economiche alle dual e a Mana Confluence.
+  const ids = deckIdentity(deck);
+  const colorless = (c) => Array.isArray(c.produced_mana) && !sourceColors(c, ids).colors.length;
+  let clLeft = CONFIG.FILL_COLORLESS_LANDS - deck.cards.filter((c) => isLand(c) && !isBasic(c) && colorless(c)).length
+    - add.filter((a) => isLand(a.card) && colorless(a.card)).length;
+  const landScore = (c) => inc(c) + (meta(c).synergy ?? 0) - (entersTapped(c) ? CONFIG.FILL_TAPPED_PENALTY : 0);
+  cands.filter(isLand).sort((a, b) => landScore(b) - landScore(a)).forEach((c) => {
+    if (now.land >= lim('land') || room <= 0 || !free(c)) return;
+    if (colorless(c)) { if (clLeft <= 0) return; clLeft--; }
+    addCard(c, 'land');
   });
   const basicPool = basics.length ? basics.map((b) => b.card) : deck.cards.filter(isBasic);
   for (let i = 0; basicPool.length && now.land < lim('land') && room > 0; i++) addCard(basicPool[i % basicPool.length], 'basic');

@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '73',
+  APP_VERSION: '74',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -79,6 +79,10 @@ export const CONFIG = {
   FILL_SYNERGY_MIN: 10,
   // Nuovo mazzo su misura: le terre non base del mazzo medio giocate almeno da questa percentuale di mazzi entrano per prime
   FILL_LAND_AVG_MIN: 60,
+  // v74: terre non base in ordine di percentuale + sinergia EDHREC; quelle che entrano sempre tappate perdono
+  // FILL_TAPPED_PENALTY punti; al massimo FILL_COLORLESS_LANDS terre che non danno i colori del mazzo.
+  FILL_TAPPED_PENALTY: 15,
+  FILL_COLORLESS_LANDS: 3,
   FILL_SWAP_GAP: 20,
   // Nuovo mazzo su misura (v47): quanti comandanti mostrare nella classifica EDHREC del bracket (EDHREC ne dà 100);
   // sotto quanti mazzi del bracket per uno stile si usano tutti i mazzi di quello stile (togliendo le carte che il

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { slim, edhrecSlug, collection, search, pickItalian } from '../js/api.js';
 import { CONFIG } from '../js/config.js';
 import * as store from '../js/store.js';
-import { validate, stats, pairAllowed, partnerKind, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, dropRecent, deckChoices, decksWith, checkReport, cardmarketLink } from '../js/rules.js';
+import { validate, stats, pairAllowed, partnerKind, maxCopies, canBeCommander, pips, mainType, deckIdentity, manaBase, buildLibrary, mulliganBottom, functionCounts, functionsOf, filterPrints, artGroups, colorCurve, typeCurve, deckTint, matchWords, frontFace, subtypeOf, sectionSummary, rowActions, tokenGroups, tokenName, tokenImg, tokenSub, deckActivity, sortDecks, deckState, timeAgo, searchQuery, pushRecent, dropRecent, deckChoices, decksWith, checkReport, cardmarketLink, entersTapped } from '../js/rules.js';
 import { parseList, exportList } from '../js/deckio.js';
 import { gameChanger, isMassLandDenial, givesExtraTurn, parseCombos, parseSpellbook, parseSpellbookAlmost, deckCombos, comboSize, comboText, manaInfo, simulate, bracketReport, speedCmp, GAME_CHANGERS } from '../js/bracket.js';
 import { featureIt, comboResultsIt } from '../js/comboit.js';
@@ -459,10 +459,10 @@ test('Completa su misura: mazzo senza terre, base dal mazzo medio e poi le altre
   const targets = { land: 7, rocks: 1, ramp: 0, draw: 1, removal: 1, wipe: 0, tutor: 0, counter: 0 };
   const plan = planFill({ deck, targets, pool, idx, avg, catsOf: functionsOf, size: 13 });
   const got = plan.add.map((a) => `${a.why}:${a.card.name}${a.qty > 1 ? `x${a.qty}` : ''}`);
-  // base con le quantità medie, poi terre sinergiche prima delle popolari, la bandita mai;
+  // base con le quantità medie, poi le terre per percentuale + sinergia (v74), la bandita mai;
   // funzioni per popolarità (Sol Ring prima di Mind Stone), il draw c'è già;
   // posti liberi: la sinergica prima della popolare.
-  assert.deepEqual(got, ['basic:Forestx3', 'basic:Islandx2', 'land:Utility', 'land:Shock', 'rocks:Sol Ring', 'removal:Murder', 'syn:Sinergico', 'pop:Popolare']);
+  assert.deepEqual(got, ['basic:Forestx3', 'basic:Islandx2', 'land:Shock', 'land:Utility', 'rocks:Sol Ring', 'removal:Murder', 'syn:Sinergico', 'pop:Popolare']);
   assert.equal(plan.after.land, 7);
   assert.equal(plan.after.rocks, 1);
   assert.equal(plan.left, 0);
@@ -473,10 +473,36 @@ test('Su misura: le terre non base molto giocate del mazzo medio entrano prima d
   const deck = { commanders: [card({ name: 'Boss', type_line: 'Legendary Creature' })], cards: [], maybe: [] };
   const pool = [F.basic('Forest'), F.land('Command Tower'), F.land('Media'), F.land('Sin A'), F.land('Sin B'), F.land('Sin C')];
   const idx = meta([['Command Tower', 97, 5], ['Media', 40, 2], ['Sin A', 30, 40], ['Sin B', 25, 30], ['Sin C', 20, 20]]);
-  // Media è nel mazzo medio ma sotto FILL_LAND_AVG_MIN: resta in coda come prima
+  // Media è nel mazzo medio ma sotto FILL_LAND_AVG_MIN: resta in coda (40 + 2 contro 30 + 40 e 25 + 30, v74)
   const avg = [{ name: 'Forest', qty: 1 }, { name: 'Command Tower', qty: 1 }, { name: 'Media', qty: 1 }];
   const plan = planFill({ deck, targets: { land: 4 }, pool, idx, avg, catsOf: functionsOf, size: 5, fresh: true });
   assert.deepEqual(plan.add.map((a) => a.card.name), ['Forest', 'Command Tower', 'Sin A', 'Sin B']);
+});
+
+test('Su misura: terre per percentuale + sinergia, tappate indietro, al massimo 3 incolori (v74)', () => {
+  const boss = card({ name: 'Boss', type_line: 'Legendary Creature', color_identity: ['U', 'B'] });
+  const deck = { commanders: [boss], cards: [], maybe: [] };
+  const ub = { produced_mana: ['U', 'B'] };
+  const pool = [
+    F.land('Precon', { ...ub, oracle_text: 'This land enters tapped.' }),
+    F.land('Fetch', { oracle_text: '{T}, Pay 1 life, Sacrifice this land: Search your library for an Island or Swamp card, put it onto the battlefield, then shuffle.' }),
+    F.land('Check', { ...ub, oracle_text: 'This land enters tapped unless you control an Island or a Swamp.' }),
+    F.land('Wilds', { oracle_text: '{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }),
+    F.land('Incolore A', { produced_mana: ['C'] }), F.land('Incolore B', { produced_mana: ['C'] }),
+    F.land('Incolore C', { produced_mana: ['C'] }), F.land('Incolore D', { produced_mana: ['C'] }),
+  ];
+  // punteggi: Precon 60+30−15 = 75, Fetch 45+5 = 50, Check 50+20 = 70, Wilds 40−15 = 25, incolori 80, 72, 60, 55
+  const idx = meta([['Precon', 60, 30], ['Fetch', 45, 5], ['Check', 50, 20], ['Wilds', 40, 0],
+    ['Incolore A', 40, 40], ['Incolore B', 40, 32], ['Incolore C', 30, 30], ['Incolore D', 30, 25]]);
+  const plan = planFill({ deck, targets: { land: 7 }, pool, idx, catsOf: functionsOf, size: 8 });
+  // Incolore D resta fuori: già 3 terre che non danno i colori del mazzo
+  assert.deepEqual(plan.add.map((a) => a.card.name), ['Incolore A', 'Precon', 'Incolore B', 'Check', 'Incolore C', 'Fetch', 'Wilds']);
+  assert.equal(entersTapped(pool[0]), true);
+  assert.equal(entersTapped(pool[1]), false);
+  assert.equal(entersTapped(pool[2]), false);
+  assert.equal(entersTapped(pool[3]), true);
+  assert.equal(entersTapped(F.land('Shock', { oracle_text: 'As this land enters, you may pay 2 life. If you don\'t, it enters tapped.' })), false);
+  assert.equal(entersTapped(F.land('Fabled', { oracle_text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle. Then if you control four or more lands, untap that land.' })), false);
 });
 
 test('Su misura: le carte con più copie entrano con le copie del mazzo medio (v63)', () => {

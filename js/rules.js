@@ -289,6 +289,16 @@ export function stats(deck) {
 // Terre base di ogni colore.
 export const BASIC_OF = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
 
+// Terra che entra sempre tappata (v74): "enters tapped" senza condizioni ("unless…", "if you control…",
+// "you may pay N life", "you may reveal") e le ricerche che mettono la terra tappata (Evolving Wilds).
+// Le terre a due facce guardano la faccia davanti.
+export function entersTapped(card) {
+  const o = (card.oracle_text || '').split('\n—\n')[0];
+  if (/onto the battlefield tapped/i.test(o) && /search your library/i.test(o) && !/\buntap/i.test(o)) return true;
+  if (!/enters( the battlefield)? tapped/i.test(o)) return false;
+  return !/unless|you may (pay \d+ life|reveal)|if you (don't|do not|control)/i.test(o);
+}
+
 // Colori che una terra cerca nel grimorio (fetch land, v56): Polluted Delta → U, B; Evolving Wilds, Fabled Passage
 // ("basic land card") → tutti i colori dell'identità. Non conta come ramp: serve solo per le fonti di colore.
 export function fetchColors(card, ids) {

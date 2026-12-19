@@ -1340,7 +1340,7 @@ function twWhy(c) {
     const k = M?.ids.find((x) => BASIC_OF[x] === c.name);
     return k ? `Terra base · ${COLOR_NAMES[k].toLowerCase()} ${Math.round(M.share[k] * 100)}% dei costi` : 'Terra base · come il mazzo medio';
   }
-  if (a.why === 'land') return `Terra${syn ? ` · ${syn}` : inAvg ? ' · nel mazzo medio' : ''}`;
+  if (a.why === 'land') return `Terra${m.inclusion != null ? ` · nel ${m.inclusion}% dei mazzi${syn ? `, ${syn}` : ''}` : inAvg ? ' · nel mazzo medio' : ''}`;
   if (a.why === 'syn') return `Alta ${syn}`;
   if (a.why === 'pop') return inAvg ? 'Nel mazzo medio' : 'Tra le più giocate';
   if (FILL_LABEL[a.why]) return `${FILL_LABEL[a.why]}${syn ? ` · ${syn}` : ''}`;
