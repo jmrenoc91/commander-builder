@@ -1,7 +1,7 @@
 // Parametri regolabili: tutti i tempi sono in millisecondi o ore.
 export const CONFIG = {
   // Numero di versione mostrato nel menu ⋯ della home: serve a capire se il telefono ha l'ultima.
-  APP_VERSION: '75',
+  APP_VERSION: '76',
 
   API_BASE: 'https://api.scryfall.com',
   SYMBOL_BASE: 'https://svgs.scryfall.io/card-symbols/',
@@ -133,6 +133,7 @@ export const CONFIG = {
   LONG_PRESS_MS: 450,
   // Durata del messaggio con "Annulla" dopo aver tolto o spostato una carta
   UNDO_MS: 5000,
+  STORAGE_WARN_MS: 12000, // avviso "Memoria piena" quando i mazzi non si possono salvare (v76)
   // Durata dell'entrata animata all'apertura del mazzo: (conteggio dei numeri, cascata di barre e anelli)
   INTRO_MS: [900, 1100],
 };

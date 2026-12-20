@@ -1456,3 +1456,39 @@ test('pannello Aggiungi a un mazzo: stato e ordine dei mazzi (v71)', () => {
   assert.equal(deckChoices([mk('m', ['R'], 1, { cards: [{ name: 'Mountain', qty: 8 }] })], bas)[0].state, 'more');
   assert.equal(deckChoices([mk('c', ['R'], 1)], { name: 'Cc', color_identity: ['R'] })[0].state, 'cmd');
 });
+
+test('memoria piena: svuota le cache e salva i mazzi, altrimenti avvisa (v76)', () => {
+  const prev = globalThis.localStorage;
+  const data = new Map();
+  let quota = 6000;
+  const used = () => [...data].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  globalThis.localStorage = {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => {
+      const old = data.get(k);
+      data.set(k, String(v));
+      if (used() > quota) { if (old === undefined) data.delete(k); else data.set(k, old); throw new Error('QuotaExceededError'); }
+    },
+    removeItem: (k) => data.delete(k),
+  };
+  try {
+    let warned = 0;
+    store.setSaveFail(() => { warned += 1; });
+    store.setEdhrec('pagina-grande', 'x'.repeat(4000));
+    assert.ok(store.getEdhrec('pagina-grande'));
+    const d = store.createDeck('Memoria');
+    d.cards = [{ name: 'Sol Ring', note: 'y'.repeat(2500) }];
+    assert.equal(store.touch(d), true);
+    assert.equal(store.getEdhrec('pagina-grande'), null);
+    assert.equal(JSON.parse(data.get('cb.decks')).find((x) => x.id === d.id).cards.length, 1);
+    assert.equal(warned, 0);
+    quota = 3000;
+    d.cards.push({ name: 'Arcane Signet', note: 'z'.repeat(2500) });
+    assert.equal(store.touch(d), false);
+    assert.equal(warned, 1);
+    store.deleteDeck(d.id);
+  } finally {
+    store.setSaveFail(() => {});
+    globalThis.localStorage = prev;
+  }
+});

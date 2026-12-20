@@ -35,7 +35,7 @@ const identityHtml = (ids) => (ids.length ? ids : ['C']).map((c) => sym(`{${c}}`
 
 let toastTimer;
 // action = { label, fn }: pulsante nel messaggio (es. Annulla), che resta più a lungo.
-function toast(msg, action = null) {
+function toast(msg, action = null, ms = 0) {
   const el = $('#toast');
   el.textContent = msg;
   el.classList.toggle('act', !!action);
@@ -47,8 +47,12 @@ function toast(msg, action = null) {
   }
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), action ? CONFIG.UNDO_MS : CONFIG.TOAST_MS);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms || (action ? CONFIG.UNDO_MS : CONFIG.TOAST_MS));
 }
+
+// Memoria piena anche dopo aver svuotato le cache (v76): le modifiche restano solo finché l'app è aperta.
+store.setSaveFail(() => toast('Memoria piena: le ultime modifiche non sono salvate. Fai un backup dal menu ⋯ della home.',
+  { label: 'Backup', fn: () => homeMenu() }, CONFIG.STORAGE_WARN_MS));
 
 // ---------- bottom sheet (si chiude anche col tasto indietro del telefono) ----------
 const sheetEl = $('#sheet');

@@ -34,8 +34,24 @@ let sb = load(KEYS.sb, {});
 export const getDecks = () => decks;
 export const getDeck = (id) => decks.find((d) => d.id === id) || null;
 
+// Memoria piena (v76): localStorage ha circa 5 milioni di caratteri per tutta l'app. Se i mazzi non ci stanno
+// più, si svuotano le memorie che si possono riscaricare (EDHREC, traduzioni, pedine, combo) e si riprova.
+// Se non basta ancora, onSaveFail avvisa (l'interfaccia mostra il messaggio): prima il salvataggio
+// falliva in silenzio e le modifiche si perdevano chiudendo l'app.
+let onSaveFail = () => {};
+export function setSaveFail(fn) { onSaveFail = fn; }
+export function dropCaches() {
+  itCache = {}; itNames = {}; edh = {}; toks = {}; sb = {};
+  for (const k of [KEYS.it, KEYS.itn, KEYS.edh, KEYS.tok, KEYS.sb]) {
+    try { localStorage.removeItem(k); } catch { /* niente */ }
+  }
+}
 export function saveDecks() {
-  return save(KEYS.decks, decks);
+  if (save(KEYS.decks, decks)) return true;
+  dropCaches();
+  if (save(KEYS.decks, decks)) return true;
+  onSaveFail();
+  return false;
 }
 
 export function createDeck(name) {
