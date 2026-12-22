@@ -1,12 +1,16 @@
 // Ampolla foil rifinita: più grande (sempre nella zona sicura maskable), vetro vero, foil più acceso, fondo più chiaro in alto.
 const BODY = 'M220 112 V206 L120 352 Q92 398 148 400 H364 Q420 398 392 352 L292 206 V112';
 const star = [['#ffe9a8', 0], ['#59b4ff', 1], ['#9b7bff', 2], ['#ff7f9f', 3], ['#5fdca4', 4]];
-export function flask2({ bands = false, mono = false } = {}) {
+// Sfumature del liquido: foil di partenza e colori di Magic (bianco, blu, nero, rosso, verde), col nero viola o scuro.
+export const FOIL = [['#4fb0ff', 0], ['#9a7bff', .27], ['#ff86bd', .52], ['#ffcb66', .76], ['#62e0ab', 1]];
+export const WUBRG_VIOLA = [['#fff3c4', .22], ['#3f9dff', .4], ['#7a4fc4', .55], ['#ff5a4a', .7], ['#35c978', .84]];
+export const WUBRG_NERO = [['#fff3c4', .22], ['#3f9dff', .38], ['#2a2038', .52], ['#2a2038', .57], ['#ff5a4a', .7], ['#35c978', .84]];
+export function flask2({ bands = false, mono = false, foil = FOIL } = {}) {
   const defs = `<defs>
   <linearGradient id="ag" gradientUnits="userSpaceOnUse" x1="150" y1="90" x2="380" y2="420"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#e6eaf1"/><stop offset=".7" stop-color="#a4adbd"/><stop offset="1" stop-color="#dfe4ec"/></linearGradient>
   <linearGradient id="bg" x1=".2" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#465066"/><stop offset=".5" stop-color="#222835"/><stop offset="1" stop-color="#0e1016"/></linearGradient>
   <radialGradient id="gl" cx=".5" cy=".68" r=".45"><stop offset="0" stop-color="#a98bff" stop-opacity=".5"/><stop offset=".55" stop-color="#5f8cff" stop-opacity=".14"/><stop offset="1" stop-color="#5f8cff" stop-opacity="0"/></radialGradient>
-  <linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="110" y1="300" x2="400" y2="400"><stop offset="0" stop-color="#4fb0ff"/><stop offset=".27" stop-color="#9a7bff"/><stop offset=".52" stop-color="#ff86bd"/><stop offset=".76" stop-color="#ffcb66"/><stop offset="1" stop-color="#62e0ab"/></linearGradient>
+  <linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="110" y1="300" x2="400" y2="400">${foil.map(([c, o]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>
   <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#10122a" stop-opacity=".42"/></linearGradient>
   <linearGradient id="gs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".14"/></linearGradient>
   <clipPath id="liq"><path d="M80 286 C150 268 200 268 256 286 S370 304 440 286 V430 H80Z"/></clipPath>
