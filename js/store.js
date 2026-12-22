@@ -115,6 +115,22 @@ export function backupJson() {
   return JSON.stringify({ app: 'commander-builder', version: 1, exportedAt: new Date().toISOString(), decks }, null, 1);
 }
 
+// Contenuto del mazzo in un numero: cambia con carte, quantità, stampe, foil e nome, non con i prezzi aggiornati da soli.
+export function deckSig(d) {
+  const line = (c) => [c.id, c.qty || 1, c.foil ? 1 : 0, (c.catsManual || ['-']).join('+')].join(':');
+  const txt = [d.name, ...[d.commanders, d.cards, d.maybe || []].map((l) => l.map(line).sort().join('|'))].join('\n');
+  let h = 0;
+  for (let i = 0; i < txt.length; i++) h = (Math.imul(h, 31) + txt.charCodeAt(i)) | 0;
+  return h;
+}
+
+// Ultimo backup salvato da questo telefono (v78): data e contenuto dei mazzi in quel momento.
+export const markBackup = () => setSetting('backup', { t: Date.now(), sigs: Object.fromEntries(decks.map((d) => [d.id, deckSig(d)])) });
+export function backupState() {
+  const b = getSetting('backup');
+  return b ? { t: b.t, changed: decks.filter((d) => b.sigs[d.id] !== deckSig(d)).length } : null;
+}
+
 // Unisce un backup: mazzi nuovi aggiunti, mazzi già presenti sostituiti solo se il backup è più recente.
 export function restoreBackup(text) {
   const data = JSON.parse(text);

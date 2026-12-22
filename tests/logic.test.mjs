@@ -219,6 +219,25 @@ test('lista forse in import/export', () => {
   assert.equal(parseList(txt).maybe[0].name, 'Mana Vault');
 });
 
+test('ultimo backup: conta solo i mazzi nuovi o cambiati, non i prezzi', () => {
+  store.setSetting('backup', undefined);
+  assert.equal(store.backupState(), null);
+  const d = store.createDeck('Firma');
+  d.cards.push({ ...card({ name: 'Sol Ring' }), id: 'x1', qty: 1, eur: 1 });
+  store.markBackup();
+  assert.equal(store.backupState().changed, 0);
+  d.cards[0].eur = 9;
+  store.touch(d);
+  assert.equal(store.backupState().changed, 0);
+  d.cards[0].foil = true;
+  assert.equal(store.backupState().changed, 1);
+  const n = store.createDeck('Nuovo');
+  assert.equal(store.backupState().changed, 2);
+  store.deleteDeck(d.id);
+  store.deleteDeck(n.id);
+  assert.equal(store.backupState().changed, 0);
+});
+
 test('backup e ripristino', () => {
   const d = store.createDeck('Prova');
   d.cards.push(card({ name: 'Sol Ring' }));

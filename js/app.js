@@ -62,7 +62,7 @@ let sheetOpen = false;
 function openSheet(html, keepScroll = false) {
   const body = $('.sheet-body', sheetEl);
   sheetSwipe = null; // chi vuole lo swipe (la scheda carta) lo reimposta dopo
-  sheetEl.classList.remove('cardmode', 'sc-solid'); // la scheda carta rimette il suo aspetto dopo
+  sheetEl.classList.remove('cardmode', 'sc-solid', 'menumode'); // la scheda carta rimette il suo aspetto dopo
   body.style.transform = '';
   const y = body.scrollTop;
   body.innerHTML = html;
@@ -181,36 +181,6 @@ function swipeEase(dist, v0) {
   return { ms, ease: `cubic-bezier(.3,${y1.toFixed(3)},.35,1)` };
 }
 
-// Misuratore della fluidità (v68, menu ⋯ della home): conta i fotogrammi di ogni swipe e quelli persi.
-const meter = { on: !!store.getSetting('swipeMeter'), run: false, f: [], total: { n: 0, lost: 0, swipes: 0 }, el: null, stopT: 0 };
-function meterStart() {
-  if (!meter.on) return;
-  clearTimeout(meter.stopT);
-  if (meter.run) return;
-  meter.run = true;
-  meter.f = [];
-  const loop = (t) => { if (!meter.run) return; meter.f.push(t); requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
-}
-function meterStop(after = 0) {
-  if (!meter.run) return;
-  clearTimeout(meter.stopT);
-  meter.stopT = setTimeout(() => {
-    meter.run = false;
-    const d = meter.f.slice(1).map((t, i) => t - meter.f[i]);
-    if (d.length < 3) return;
-    const ref = [...d].sort((x, y) => x - y)[Math.floor(d.length * 0.3)]; // durata normale di un fotogramma
-    const lost = d.reduce((n, x) => n + Math.max(0, Math.round(x / ref) - 1), 0);
-    const worst = Math.max(...d);
-    const tt = meter.total;
-    tt.n += d.length + lost; tt.lost += lost; tt.swipes++;
-    if (!meter.el) { meter.el = document.createElement('div'); meter.el.className = 'fps-meter'; document.body.append(meter.el); }
-    meter.el.innerHTML = `<b>Ultimo swipe</b> ${d.length + lost} fotogrammi · <b>${lost} persi</b> · peggiore ${Math.round(worst)} ms · ${Math.round(1000 / ref)} Hz<br>
-      <span>Dall'apertura: ${tt.swipes} swipe · ${tt.lost} persi su ${tt.n} (${((100 * tt.lost) / tt.n).toFixed(1)}%)</span>`;
-    meter.el.classList.add('show');
-  }, after);
-}
-
 {
   const body = $('.sheet-body', sheetEl);
   let t0 = null;
@@ -278,7 +248,7 @@ function meterStop(after = 0) {
     const dy = e.touches[0].clientY - t0.y;
     if (horiz === null && Math.hypot(dx, dy) > 10) {
       horiz = Math.abs(dx) > Math.abs(dy) * CONFIG.SWIPE_RATIO;
-      if (horiz) { meterStart(); swMoving(); }
+      if (horiz) swMoving();
     }
     if (!horiz) return;
     track.push({ x: e.touches[0].clientX, t: e.timeStamp });
@@ -320,7 +290,6 @@ function meterStop(after = 0) {
       side(-dir)?.remove(); // la carta dall'altro lato non serve più: dopo lo swipe ne serve una nuova
       sw.go(dir, null, null, { cur: sd, old: el });
       swStill(60);
-      meterStop(150);
     };
     timer = setTimeout(finish, ms + 20);
     anim = { finish };
@@ -329,7 +298,6 @@ function meterStop(after = 0) {
   carouselGo = (dir) => {
     if (anim) anim.finish();
     if (!sheetSwipe?.can(dir) || !side(dir)) return false;
-    meterStart();
     swMoving();
     slide(dir, 0, CONFIG.ARROW_SPEED);
     return true;
@@ -385,14 +353,12 @@ function meterStop(after = 0) {
           applyPose(n, 0, ms, ease);
           setTimeout(() => { if (n.isConnected) { n.style.transition = ''; n.style.transform = ''; n.style.opacity = ''; } }, ms + 30);
           swStill(ms + 60);
-          meterStop(ms + 150);
         },
       };
       sheetSwipe.go(dir, null, hand);
     } else if (go) {
       sheetSwipe.go(dir, slideOut(dir));
       swStill(CONFIG.CARD_SLIDE_MS[0] + CONFIG.CARD_SLIDE_MS[1] + 60);
-      meterStop(CONFIG.CARD_SLIDE_MS[0] + CONFIG.CARD_SLIDE_MS[1] + 150);
     } else {
       // Non basta: tutto torna al suo posto, con la stessa curva morbida.
       const { ms, ease } = swipeEase(Math.abs(dx), Math.max(0, Math.sign(dx) * -v));
@@ -401,7 +367,6 @@ function meterStop(after = 0) {
       if (ghost) { const g = ghost; applyPose(g, gDir * full, ms, ease); setTimeout(() => g.remove(), ms + 20); ghost = null; gDir = 0; }
       setTimeout(() => { if (el.isConnected && !t0) { el.style.transition = ''; el.style.transform = ''; el.style.opacity = ''; } }, ms + 30);
       swStill(ms + 60);
-      meterStop(ms + 100);
     }
   }
 }
@@ -651,17 +616,28 @@ function homeSortMenu(btn) {
   setTimeout(() => document.addEventListener('click', close, true));
 }
 
-// ---------- backup ----------
+// ---------- menu ⋯ della home (v78): backup dei mazzi ----------
+// Riga con l'ultimo backup salvato da qui e quanti mazzi sono nuovi o cambiati da allora.
+function backupLine() {
+  const b = store.backupState();
+  const n = store.getDecks().length;
+  const mazzi = n === 1 ? '1 mazzo' : `${n} mazzi`;
+  if (!b) return `<b>Nessun backup ancora</b><small>${mazzi} su questo telefono</small>`;
+  const ago = timeAgo(b.t);
+  const ch = b.changed === 0 ? 'nessuna modifica da allora' : b.changed === 1 ? '1 nuovo o modificato da allora' : `${b.changed} nuovi o modificati da allora`;
+  return `<b>${ago === 'adesso' ? 'Backup appena salvato' : `Ultimo backup ${ago}`}</b><small>${mazzi}, ${ch}</small>`;
+}
+
 function homeMenu() {
-  const body = openSheet(`
-    <div class="sheet-head"><strong>Backup</strong><span class="muted small">versione ${CONFIG.APP_VERSION}</span><button class="icon-btn" data-close>✕</button></div>
-    <p class="muted small">I mazzi sono salvati solo su questo dispositivo. Salva un backup per non perderli se cambi telefono o cancelli i dati del browser.</p>
-    <div class="menu">
-      <button data-a="save">Salva backup (file .json)</button>
-      <button data-a="restore">Ripristina da backup</button>
-      <button data-a="meter">Misura la fluidità dello swipe: ${meter.on ? 'accesa' : 'spenta'}</button>
-    </div>
-    <input type="file" id="restore-file" accept=".json,application/json" hidden>`);
+  const body = openSheet(`<div class="mn">
+    <div class="mn-head"><img src="icons/edh-lab-192.png" alt=""><span class="t"><b>EDH <em>Lab</em></b><small>Versione ${CONFIG.APP_VERSION}</small></span>
+      <button class="mn-x" data-close aria-label="Chiudi">${ICON.close}</button></div>
+    <div class="mn-box mn-bk"><h3>Backup dei mazzi</h3>
+      <div class="mn-last"><span class="o">${ICON.clock}</span><span id="bk-line">${backupLine()}</span></div>
+      <p>I mazzi sono solo su questo telefono. Il backup li salva in un file, da tenere al sicuro o portare su un altro telefono.</p>
+      <div class="mn-2"><button class="p" data-a="save">${ICON.download}Salva</button><button data-a="restore">${ICON.undo}Ripristina</button></div></div>
+    <input type="file" id="restore-file" accept=".json,application/json" hidden></div>`);
+  sheetEl.classList.add('menumode');
   const file = $('#restore-file', body);
   body.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
@@ -674,18 +650,12 @@ function homeMenu() {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-      toast(`Backup di ${store.getDecks().length} mazzi salvato`);
+      store.markBackup();
+      $('#bk-line', body).innerHTML = backupLine();
+      const n = store.getDecks().length;
+      toast(`Backup di ${n === 1 ? '1 mazzo' : `${n} mazzi`} salvato`);
     }
     if (a === 'restore') file.click();
-    if (a === 'meter') {
-      // Misuratore (v68): dopo ogni swipe nella scheda carta, in alto, fotogrammi e fotogrammi persi.
-      meter.on = !meter.on;
-      store.setSetting('swipeMeter', meter.on);
-      meter.total = { n: 0, lost: 0, swipes: 0 };
-      meter.el?.classList.remove('show');
-      e.target.closest('[data-a]').textContent = `Misura la fluidità dello swipe: ${meter.on ? 'accesa' : 'spenta'}`;
-      toast(meter.on ? 'Apri una carta e fai qualche swipe: i numeri compaiono in alto' : 'Misuratore spento');
-    }
   };
   file.onchange = async () => {
     const f = file.files[0];
@@ -1898,6 +1868,8 @@ const ICON = {
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
   unlock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.6-1.7"/></svg>',
   ban: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg>',
+  upload: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/></svg>',
   undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
   flip: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/></svg>',
 };
@@ -2149,17 +2121,19 @@ async function renameDeck(deck) {
   refreshDeck(deck);
 }
 
+// Menu ⋯ del mazzo (v78): arte del comandante che sfuma, azioni più usate a pulsanti, Elimina da solo in fondo.
 function deckMenu(deck) {
-  const body = openSheet(`
-    <div class="sheet-head"><strong>${esc(deck.name)}</strong><button class="icon-btn" data-close>✕</button></div>
-    <div class="menu">
-      <button data-a="test">Mano di prova</button>
-      <button data-a="rename">Rinomina</button>
-      <button data-a="share">Condividi lista</button>
-      <button data-a="export">Esporta lista</button>
-      <button data-a="prices">Aggiorna prezzi</button>
-      <button data-a="delete" class="danger-text">Elimina mazzo</button>
-    </div>`);
+  const art = deck.commanders[0]?.art;
+  const row = (a, icon, label, sub = '', cls = '') => `<button class="mn-r ${cls}" data-a="${a}">${icon}<span class="l">${label}${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+  const body = openSheet(`<div class="mn">
+    ${art ? `<div class="mn-art" style="background-image:${cssUrl(art)}"></div>` : ''}
+    <div class="mn-head"><span class="t"><b>${esc(deck.name)}</b>
+      <small>${deck.commanders.length ? identityHtml(deckIdentity(deck)) : ''}<span>${deckCount(deck)}/${CONFIG.DECK_SIZE} · ${euro(stats(deck).value)}</span></small></span>
+      <button class="mn-x" data-close aria-label="Chiudi">${ICON.close}</button></div>
+    <div class="mn-3"><button data-a="test">${ICON.hand}Mano di prova</button><button data-a="share">${ICON.share}Condividi</button><button data-a="export">${ICON.upload}Esporta</button></div>
+    <div class="mn-box">${row('rename', ICON.edit, 'Rinomina')}${row('prices', ICON.flip, 'Aggiorna prezzi', deck.pricesAt ? `Aggiornati ${timeAgo(deck.pricesAt)}` : '')}</div>
+    <div class="mn-box">${row('delete', ICON.trash, 'Elimina mazzo', '', 'del')}</div></div>`);
+  sheetEl.classList.add('menumode');
   body.onclick = async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (!a) return;

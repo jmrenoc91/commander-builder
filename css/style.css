@@ -53,7 +53,6 @@ h1, h2, h3 { margin: 0; }
 .small { font-size: 13px; }
 .center { text-align: center; }
 .ok-text { color: var(--ok); }
-.danger-text { color: var(--danger) !important; }
 .empty { color: var(--muted); text-align: center; padding: 24px 8px; }
 .note { background: var(--surface-2); border-left: 3px solid var(--warn); padding: 8px 10px; border-radius: 8px; font-size: 13px; }
 
@@ -304,8 +303,6 @@ body:has(.home) { padding-bottom: 0; }
 .check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
 
-.menu { display: flex; flex-direction: column; }
-.menu button { text-align: left; padding: 14px 4px; border-bottom: 1px solid var(--line); font-size: 16px; display: flex; justify-content: space-between; }
 
 /* controlli */
 
@@ -610,12 +607,6 @@ svg .f { fill: currentColor; stroke: none; }
 /* carosello (v68): carta prima e dopo già pronte ai lati, l'altezza la decide quella al centro */
 .sc-track { position: relative; overflow-y: clip; }
 .sc-side { position: absolute; top: 0; left: 0; right: 0; pointer-events: none; }
-/* misuratore della fluidità (v68, menu ⋯ della home) */
-.fps-meter { position: fixed; z-index: 9999; left: 50%; top: calc(6px + var(--safe-top)); transform: translateX(-50%); width: max-content; max-width: 94vw;
-  padding: 6px 12px; border-radius: 12px; background: rgba(10,12,16,.88); border: 1px solid rgba(255,255,255,.15); color: #e8ebf0;
-  font: 500 11.5px/1.45 Inter, system-ui, sans-serif; text-align: center; pointer-events: none; display: none; }
-.fps-meter.show { display: block; }
-.fps-meter span { color: #9aa3b2; }
 .sc-ghost { position: absolute; left: 16px; z-index: 0; pointer-events: none; transform-origin: 50% 30%; }
 .sc-ghost > :not(.sc-stage):not(.sc-title) { visibility: hidden; }
 .sc-leave { position: absolute; z-index: 1; pointer-events: none; transform-origin: 50% 30%; }
@@ -1523,3 +1514,38 @@ input:focus, textarea:focus { outline-color: rgba(223,227,234,.6); }
 /* v61: "Per scendere al bracket N" in Controlli (bozzetto in bozzetti/via-completa/) */
 .kdown { padding: 10px 0 4px; border-bottom: 1px solid rgba(255,255,255,.06); }
 .kdnote { margin: -2px 0 6px 38px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+/* ---------- menu ⋯ della home e del mazzo (v78, classe menumode sulla .sheet) ---------- */
+.menumode .sheet-panel { background: #1a1d25; border-top: 1px solid rgba(255,255,255,.08); overflow: hidden; }
+.menumode .sheet-grip { position: relative; z-index: 2; background: rgba(255,255,255,.25); width: 40px; height: 4px; }
+.menumode .sheet-body { position: static; } /* l'arte parte dal bordo del pannello, dietro la maniglia */
+.mn-art { position: absolute; inset: 0 0 auto 0; height: 175px; background: center 25% / cover; opacity: .55; -webkit-mask: linear-gradient(#000 10%, transparent); mask: linear-gradient(#000 10%, transparent); }
+.mn-head { position: relative; display: flex; align-items: center; gap: 13px; padding: 14px 0 18px; }
+.mn-head > img { width: 50px; height: 50px; border-radius: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.mn-head .t { flex: 1; min-width: 0; }
+.mn-head .t b { display: block; font: 700 21px/1.15 Cinzel, Georgia, serif; letter-spacing: .3px; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+.mn-head .t b em { font-style: normal; font-size: .78em; letter-spacing: 2.5px; color: #d3d8e1; }
+.mn-head .t small { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 13px; color: #c3c8d3; text-shadow: 0 1px 6px rgba(0,0,0,.9); }
+.mn-head .t small .sym, .mn-head .t small img { width: 16px; height: 16px; display: block; }
+.mn-x { flex: none; align-self: flex-start; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(20,22,28,.6); border: 1px solid rgba(255,255,255,.09); }
+.mn svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mn-box { position: relative; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; background: rgba(255,255,255,.035); overflow: hidden; margin-bottom: 12px; }
+.mn-bk { padding: 16px; }
+.mn-bk h3 { margin: 0 0 12px; font: 700 16px Cinzel, Georgia, serif; letter-spacing: .3px; }
+.mn-last { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.mn-last .o { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #dfe3ea; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
+.mn-last b { display: block; font-size: 15px; font-weight: 600; } .mn-last small { color: var(--muted); font-size: 13px; }
+.mn-bk p { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.mn-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mn-2 button { height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: var(--text); }
+.mn-2 .p { background: linear-gradient(135deg, #f3f5f9, #a3abb9); color: #14161b; border: 0; }
+.mn-r { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 8px 16px; text-align: left; font-size: 15.5px; color: var(--text); border-bottom: 1px solid rgba(255,255,255,.07); }
+.mn-r:last-child { border-bottom: 0; }
+.mn-r > svg:first-child { color: #c9cfda; }
+.mn-r .l { flex: 1; } .mn-r small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.mn-r.del, .mn-r.del > svg:first-child { color: #ff8a80; }
+.mn-3 { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+.mn-3 button { height: 82px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; font-size: 13.5px; font-weight: 500; color: var(--text); background: rgba(40,44,55,.75); border: 1px solid rgba(255,255,255,.09); }
+.mn-3 svg { width: 25px; height: 25px; color: #e3e7ee; }
+.mn button:active { filter: brightness(1.25); }
+.mn-2 .p:active { filter: brightness(.9); }
