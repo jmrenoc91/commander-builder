@@ -568,7 +568,7 @@ function renderHome() {
   const total = decks.reduce((a, d) => a + stats(d).value, 0);
   const top = `
     <header class="h-top">
-      <h1>Commander Builder<small>${decks.length ? `${decks.length === 1 ? '1 mazzo' : `${decks.length} mazzi`}${total ? ` · ${euro(total)}` : ''}` : 'Nessun mazzo'}</small></h1>
+      <h1>EDH <em>Lab</em><small>${decks.length ? `${decks.length === 1 ? '1 mazzo' : `${decks.length} mazzi`}${total ? ` · ${euro(total)}` : ''}` : 'Nessun mazzo'}</small></h1>
       <button class="rbtn glass" id="home-menu" aria-label="Menu">${ICON.more}</button>
     </header>`;
   const intro = !homeIntroDone && !matchMedia('(prefers-reduced-motion: reduce)').matches;

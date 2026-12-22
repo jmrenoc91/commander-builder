@@ -1,4 +1,6 @@
-# Commander Builder: note per Claude
+# EDH Lab: note per Claude
+
+(Fino alla v76 si chiamava Commander Builder; repo, indirizzo e chiave `app` dei backup restano `commander-builder`.)
 
 Deck builder per Magic Commander (EDH) in stile ManaBox, fatto per Rabbit. È una PWA in JavaScript vanilla, senza build, pubblicata con GitHub Pages da `main` (cartella root):
 https://jmrenoc91.github.io/commander-builder/ — Rabbit la usa installata sul telefono Android.
@@ -319,6 +321,8 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v76:** mazzi persi con la memoria piena (segnalazione di un tester con 36 mazzi: importato Jace, chiusa e riaperta l'app, il mazzo era "0/100 carte" senza comandante). localStorage ha circa 5,2 milioni di caratteri per tutta l'app (misurato con Playwright); un mazzo da 100 carte ne occupa circa 110–120 mila, e nella stessa memoria stanno le cache EDHREC (fino a 25 pagine), traduzioni, pedine e combo. Quando non c'era più posto `saveDecks` falliva in silenzio: il mazzo vuoto era stato salvato quando c'era posto, carte e comandante no, e qualsiasi modifica a qualsiasi mazzo si perdeva chiudendo l'app. Riprodotto: 35 mazzi + 1,5 milioni di caratteri EDHREC → Jace salvato con 0 carte. Proposta A scelta da Rabbit: se il salvataggio dei mazzi fallisce si svuotano le cache riscaricabili e si riprova (ora Jace si salva con le sue carte); se i mazzi da soli non ci stanno (circa 49 mazzi) messaggio "Memoria piena: le ultime modifiche non sono salvate…" con il pulsante **Backup** che apre il menu ⋯ della home, per `STORAGE_WARN_MS`. `toast` accetta una durata. Test nuovo. Da fare come lavoro separato (proposta C): mazzi in IndexedDB, molto più spazio; scartata per ora B (mazzi più leggeri, sposta solo il limite).
 
+- **v77:** nome **EDH Lab** e icona nuova, dal bozzetto approvato in `bozzetti/icona/` (`icons2.mjs` = disegno SVG, `genera.mjs` → PNG in `icons/`, foto `v4-colori-magic.png` variante A). Scelte di Rabbit: EDH Lab (scartati Grimorio e Commander Lab, che sotto l'icona viene tagliato), ampolla di vetro argento con il liquido sfumato nei cinque colori di Magic e il nero reso in viola (scartati monogramma, ampolla con carta, foil arcobaleno, colori a strati, nero scuro), nella home solo il titolo "EDH LAB" senza icona accanto. Icone con nomi di file nuovi (`edh-lab-*.png`) perché Chrome si accorga del cambio; aggiunta quella monocromatica per le icone a tema di Android. `start_url`, `scope` e chiave `app` dei backup invariati: mazzi e vecchi backup restano validi.
+
 - **v25:** testo delle carte senza traduzione su Scryfall:
   - verificato su tutte le stampe IT dal 2024: solo Edge of Eternities (EOE, 300 su 316) e EOE Commander (EOC, 162 su 167) hanno su Scryfall il testo italiano in inglese, e spesso niente tipo italiano. Per le ristampe basta il ripiego della v13; le carte nuove di quei set non hanno nessun testo italiano. Gatherer e MTGJSON non sono usabili dall'app; scartata la traduzione automatica;
   - `pickItalian` mette `printed_text: null` e `textEn: true` quando nessuna stampa ha il testo italiano: la scheda mostra l'oracle inglese (aggiornato, con il trattino giusto) e la nota "Testo in inglese: Scryfall non ha ancora la traduzione…" in fondo al riquadro del testo (`.sc-tnote`, bozzetto approvato);
@@ -422,4 +426,5 @@ Bozzetto approvato da Rabbit in `bozzetti/su-misura/` (`dati.mjs` = dati veri ED
 - Se EDHREC non ha il mazzo medio (comandanti nuovissimi): costruirne uno dalle carte più giocate rispettando i conteggi medi per tipo.
 - Nel Nuovo mazzo su misura la riga dei fatti nell'anteprima inizia con la minuscola ("nessun Game Changer…"), da correggere se Rabbit vuole.
 - Mazzi in IndexedDB (proposta C della v76): con circa 49 mazzi localStorage è pieno. Da fare con calma, con il passaggio dei mazzi esistenti.
+- Rabbit vuole finire l'aspetto grafico: dopo nome e icona (v77) restano le finestre minori.
 - Prossimi lavori concordati: promemoria del backup; finestre minori nel nuovo stile (Cerca con pressione lunga e ricerche recenti fatta nella v71).

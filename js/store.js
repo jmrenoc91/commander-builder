@@ -118,7 +118,7 @@ export function backupJson() {
 // Unisce un backup: mazzi nuovi aggiunti, mazzi già presenti sostituiti solo se il backup è più recente.
 export function restoreBackup(text) {
   const data = JSON.parse(text);
-  if (data?.app !== 'commander-builder' || !Array.isArray(data.decks)) throw new Error('Non è un backup di Commander Builder');
+  if (data?.app !== 'commander-builder' || !Array.isArray(data.decks)) throw new Error('Non è un backup di EDH Lab');
   let added = 0;
   let updated = 0;
   data.decks.forEach((raw) => {

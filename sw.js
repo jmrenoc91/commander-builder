@@ -1,6 +1,6 @@
 // Service worker: l'app si apre anche offline; le immagini delle carte restano in cache.
 // Cambiare VERSION a ogni rilascio per far scaricare i file nuovi.
-const VERSION = 'v76';
+const VERSION = 'v77';
 const SHELL = `cb-shell-${VERSION}`;
 const IMAGES = 'cb-images';
 const IMAGE_MAX = 400;
@@ -8,7 +8,7 @@ const IMAGE_MAX = 400;
 const FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/app.js', 'js/api.js', 'js/config.js', 'js/rules.js', 'js/store.js', 'js/deckio.js', 'js/edhrec.js', 'js/bracket.js', 'js/comboit.js', 'js/sumisura.js',
-  'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/edh-lab-192.png', 'icons/edh-lab-512.png',
   'fonts/inter-latin.woff2', 'fonts/cinzel-latin.woff2',
 ];
 

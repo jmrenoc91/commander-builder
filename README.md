@@ -1,4 +1,4 @@
-# commander-builder
+# EDH Lab
 
 Web app (PWA) per costruire mazzi **Commander** di Magic, in stile ManaBox. I dati delle carte, gli artwork e i prezzi Cardmarket arrivano da [Scryfall](https://scryfall.com/docs/api).
 
