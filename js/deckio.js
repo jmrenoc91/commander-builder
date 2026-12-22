@@ -10,7 +10,7 @@ const BRACKET_HEADER = /^\[([^\]]+)\]\s*(?:\(\d+\))?$/;
 const LINE = /^(\d+)\s*x?\s+(.+)$/i;
 const SET_CN = /\s+\(([A-Za-z0-9]{2,6})\)(?:\s+([A-Za-z0-9★†\-]+))?\s*$/;
 
-// Restituisce { commanders, cards, maybe, skipped } con righe { qty, name, set?, cn? }.
+// Restituisce { commanders, cards, maybe, skipped } con righe { qty, name, set?, cn?, foil? }.
 export function parseList(text) {
   const commanders = [];
   const cards = [];
@@ -38,6 +38,7 @@ export function parseList(text) {
 
     let isCmd = section === 'cmd';
     if (/\*CMDR\*/i.test(line) || /\[[^\]]*commander[^\]]*\]/i.test(line)) isCmd = true;
+    const foil = /\*[FE]\*/i.test(line); // *F* foil, *E* etched (v79)
     // Toglie i marcatori: *F*, *E*, *CMDR*, [Commander{top}], ^tag^
     line = line.replace(/\*[A-Z]+\*/gi, '').replace(/\[[^\]]*\]/g, '').replace(/\^[^^]*\^/g, '').trim();
 
@@ -46,7 +47,7 @@ export function parseList(text) {
     if (m) { qty = parseInt(m[1], 10); line = m[2].trim(); }
 
     if (!line) return; // riga rimasta vuota dopo aver tolto i marcatori
-    const entry = { qty, name: line };
+    const entry = { qty, name: line, ...(foil ? { foil: true } : {}) };
     const sc = line.match(SET_CN);
     if (sc) {
       entry.name = line.slice(0, sc.index).trim();
@@ -64,7 +65,7 @@ export function parseList(text) {
 const lineFor = (c, qty, withSet) =>
   `${qty} ${c.name}${withSet && c.set ? ` (${c.set.toUpperCase()}) ${c.cn}` : ''}${c.foil ? ' *F*' : ''}`;
 
-export function exportList(deck, { withSet = true } = {}) {
+export function exportList(deck, { withSet = true, withMaybe = true } = {}) {
   const out = [];
   if (deck.commanders.length) {
     out.push('Commander');
@@ -77,7 +78,7 @@ export function exportList(deck, { withSet = true } = {}) {
   const sorted = [...deck.cards].sort((a, b) =>
     order.indexOf(mainType(a)) - order.indexOf(mainType(b)) || a.name.localeCompare(b.name));
   sorted.forEach((c) => out.push(lineFor(c, c.qty, withSet)));
-  if (deck.maybe?.length) {
+  if (withMaybe && deck.maybe?.length) {
     out.push('', 'Maybeboard');
     deck.maybe.forEach((c) => out.push(lineFor(c, c.qty || 1, withSet)));
   }

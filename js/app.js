@@ -379,14 +379,15 @@ $('.sheet-body', sheetEl).addEventListener('scroll', (e) => {
 // ---------- finestre di dialogo ----------
 const dlg = $('#dialog');
 
-function dialog({ title, body = '', input = null, textarea = null, ok = 'OK', cancel = 'Annulla', danger = false }) {
+// Finestrella di conferma o di testo (stile nuovo dalla v79). list = righe da elencare sotto il testo.
+function dialog({ title, body = '', input = null, list = null, ok = 'OK', cancel = 'Annulla', danger = false }) {
   return new Promise((resolve) => {
     dlg.innerHTML = `
       <form method="dialog">
         <h3>${esc(title)}</h3>
         ${body ? `<p>${body}</p>` : ''}
+        ${list ? `<div class="dl-list">${list.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : ''}
         ${input !== null ? `<input name="v" value="${esc(input)}" autocomplete="off">` : ''}
-        ${textarea !== null ? `<textarea name="v" rows="10" placeholder="${esc(textarea)}"></textarea>` : ''}
         <div class="row end">
           ${cancel ? `<button type="button" data-cancel class="btn ghost">${esc(cancel)}</button>` : ''}
           <button value="ok" class="btn ${danger ? 'danger' : 'primary'}">${esc(ok)}</button>
@@ -628,6 +629,17 @@ function backupLine() {
   return `<b>${ago === 'adesso' ? 'Backup appena salvato' : `Ultimo backup ${ago}`}</b><small>${mazzi}, ${ch}</small>`;
 }
 
+// Salva un testo in un file nei Download.
+function saveFile(name, text, type) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+
 function homeMenu() {
   const body = openSheet(`<div class="mn">
     <div class="mn-head"><img src="icons/edh-lab-192.png" alt=""><span class="t"><b>EDH <em>Lab</em></b><small>Versione ${CONFIG.APP_VERSION}</small></span>
@@ -642,14 +654,7 @@ function homeMenu() {
   body.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'save') {
-      const blob = new Blob([store.backupJson()], { type: 'application/json' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `commander-builder-backup-${new Date().toLocaleDateString('sv-SE')}.json`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+      saveFile(`commander-builder-backup-${new Date().toLocaleDateString('sv-SE')}.json`, store.backupJson(), 'application/json');
       store.markBackup();
       $('#bk-line', body).innerHTML = backupLine();
       const n = store.getDecks().length;
@@ -1790,43 +1795,103 @@ async function resolveEntries(entries) {
   return { ok, missing };
 }
 
-async function importFlow() {
-  const text = await dialog({
-    title: 'Importa lista',
-    body: 'Incolla la lista (es. "1 Sol Ring"). Il comandante va sotto una riga "Commander" o segnato con *CMDR*.',
-    textarea: 'Commander\n1 Atraxa, Praetors\' Voice\n\nDeck\n1 Sol Ring\n...',
-    ok: 'Importa',
-  });
-  if (!text || !text.trim()) return;
-  const parsed = parseList(text);
-  if (!parsed.cards.length && !parsed.commanders.length) { toast('Nessuna carta riconosciuta'); return; }
-  const name = await dialog({ title: 'Nome del mazzo', input: parsed.commanders[0]?.name || 'Mazzo importato', ok: 'Avanti' });
-  if (name === null) return;
+// Importa (v79): pannello dal basso; mentre si scrive o si incolla mostra che cosa ha riconosciuto.
+// La lista resta nel pannello finché l'importazione non è riuscita; chiudendolo prima, si annulla.
+function importFlow() {
+  const body = openSheet(`<div class="mn">
+    <div class="mn-head"><span class="t"><b>Importa un mazzo</b><small>Da Moxfield, Archidekt, ManaBox, MTGO</small></span>
+      <button class="mn-x" data-close aria-label="Chiudi">${ICON.close}</button></div>
+    <div class="fx-b s"><button data-a="paste">${ICON.paste}Incolla</button><button data-a="file">${ICON.file}Apri file</button></div>
+    <textarea class="fx-t" id="imp-t" spellcheck="false" autocomplete="off" aria-label="Lista delle carte" placeholder="Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n1 Sol Ring\n1 Arcane Signet\n…"></textarea>
+    <p class="fx-n" id="imp-help">Una carta per riga. Il comandante va sotto una riga “Commander” o segnato con *CMDR*.</p>
+    <div class="mn-box fx-ok" id="imp-ok" hidden><div class="c"><span class="o" id="imp-ic"></span><span id="imp-who"></span></div>
+      <label for="imp-name">Nome del mazzo</label><input id="imp-name" autocomplete="off"></div>
+    <div class="fx-b"><button class="p" data-a="go" id="imp-go" disabled>Importa</button></div>
+    <input type="file" id="imp-file" accept=".txt,text/plain" hidden></div>`);
+  sheetEl.classList.add('menumode');
+  const ta = $('#imp-t', body);
+  const nameEl = $('#imp-name', body);
+  const go = $('#imp-go', body);
+  const file = $('#imp-file', body);
+  let parsed = null;
+  let named = false; // nome scritto a mano: non si cambia più da solo
+  let busy = false;
+  const defName = () => (parsed?.commanders.length ? parsed.commanders.slice(0, 2).map((c) => frontFace(c.name)).join(' + ') : 'Mazzo importato');
+  const update = () => {
+    parsed = parseList(ta.value);
+    const main = parsed.cards.reduce((a, c) => a + c.qty, 0);
+    const cmds = parsed.commanders.slice(0, 2);
+    const some = main + cmds.length > 0;
+    const maybe = parsed.maybe.length ? ` · ${parsed.maybe.length} in Forse` : '';
+    const carte = (n) => (n === 1 ? '1 carta' : `${n} carte`);
+    $('#imp-help', body).hidden = some;
+    $('#imp-ok', body).hidden = !some;
+    ta.classList.toggle('low', some);
+    $('#imp-ic', body).innerHTML = cmds.length ? ICON.check : ICON.crown;
+    $('#imp-who', body).innerHTML = cmds.length
+      ? `<b>${esc(cmds.map((c) => frontFace(c.name)).join(' + '))}</b><small>${cmds.length > 1 ? 'Comandanti' : 'Comandante'} · ${carte(main)} nel mazzo${maybe}</small>`
+      : `<b>Nessun comandante nella lista</b><small>${carte(main)} nel mazzo${maybe} · puoi sceglierlo dopo</small>`;
+    if (!named) nameEl.value = defName();
+    go.disabled = !some;
+    go.textContent = some ? `Importa ${carte(main + cmds.length)}` : 'Importa';
+  };
+  const setText = (t) => { ta.value = t; ta.scrollTop = 0; update(); };
+  ta.oninput = update;
+  nameEl.oninput = () => { named = nameEl.value.trim() !== ''; };
+  file.onchange = async () => { const f = file.files[0]; file.value = ''; if (f) setText(await f.text()); };
+  body.onclick = async (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (!a || busy) return;
+    if (a === 'file') file.click();
+    if (a === 'paste') {
+      try {
+        const t = await navigator.clipboard.readText();
+        if (t.trim()) setText(t); else toast('Gli appunti sono vuoti');
+      } catch { ta.focus(); toast('Tieni premuto nella casella e scegli Incolla'); }
+    }
+    if (a !== 'go') return;
+    busy = true;
+    ta.readOnly = true;
+    go.disabled = true;
+    go.textContent = 'Cerco le carte…';
+    const alive = () => sheetOpen && ta.isConnected;
+    try {
+      await importDeck(parsed, nameEl.value.trim() || defName(), alive);
+    } catch (err) {
+      if (alive()) dialog({ title: 'Importazione non riuscita', body: `${esc(err.message)}<br><br>Versione ${CONFIG.APP_VERSION}`, cancel: null });
+    }
+    busy = false;
+    ta.readOnly = false;
+    if (alive()) update();
+  };
+}
 
-  toast('Importazione in corso…');
-  try {
-    const cmd = await resolveEntries(parsed.commanders);
-    const main = await resolveEntries(parsed.cards);
-    const maybe = await resolveEntries(parsed.maybe);
-    const deck = store.createDeck(name.trim());
-    deck.commanders = cmd.ok.map((r) => r.card).slice(0, 2);
-    main.ok.forEach(({ entry, card }) => {
-      const ex = deck.cards.find((c) => c.name === card.name);
-      if (ex) ex.qty += entry.qty;
-      else deck.cards.push({ ...card, qty: entry.qty, foil: false });
-    });
-    deck.maybe = maybe.ok.filter(({ card }) => !deck.cards.some((c) => c.name === card.name))
-      .map(({ card }) => ({ ...card, qty: 1, foil: false }));
-    deck.pricesAt = Date.now();
-    store.touch(deck);
-    const missing = [...cmd.missing, ...main.missing, ...maybe.missing];
-    location.hash = `#/deck/${deck.id}/list`;
-    if (missing.length) {
-      dialog({ title: `${missing.length} carte non trovate`, body: esc(missing.join(', ')), cancel: null });
-    } else toast(`Importate ${deckCount(deck)} carte`);
-  } catch (e) {
-    dialog({ title: 'Import non riuscito', body: `${esc(e.message)}<br><br>Versione app: ${CONFIG.APP_VERSION}`, cancel: null });
-  }
+async function importDeck(parsed, name, alive) {
+  const cmd = await resolveEntries(parsed.commanders);
+  const main = await resolveEntries(parsed.cards);
+  const maybe = await resolveEntries(parsed.maybe);
+  if (!alive()) return; // pannello chiuso intanto: importazione annullata
+  if (!cmd.ok.length && !main.ok.length) throw new Error('Nessuna carta trovata su Scryfall. Controlla la lista e la connessione.');
+  const deck = store.createDeck(name);
+  deck.commanders = cmd.ok.map(({ entry, card }) => (entry.foil ? { ...card, foil: true } : card)).slice(0, 2);
+  main.ok.forEach(({ entry, card }) => {
+    const ex = deck.cards.find((c) => c.name === card.name);
+    if (ex) ex.qty += entry.qty;
+    else deck.cards.push({ ...card, qty: entry.qty, foil: !!entry.foil });
+  });
+  deck.maybe = maybe.ok.filter(({ card }) => !deck.cards.some((c) => c.name === card.name))
+    .map(({ entry, card }) => ({ ...card, qty: 1, foil: !!entry.foil }));
+  deck.pricesAt = Date.now();
+  store.touch(deck);
+  // La chiusura del pannello torna indietro di un passo: il mazzo si apre solo quando è finita.
+  await new Promise((done) => { window.addEventListener('popstate', done, { once: true }); setTimeout(done, 500); closeSheet(); });
+  location.hash = `#/deck/${deck.id}/list`;
+  const missing = [...cmd.missing, ...main.missing, ...maybe.missing];
+  const n = deckCount(deck);
+  if (missing.length) {
+    dialog({ title: missing.length === 1 ? '1 carta non trovata' : `${missing.length} carte non trovate`, list: missing, ok: 'Ho capito', cancel: null,
+      body: `Il resto del mazzo è stato importato: <b>${n === 1 ? '1 carta' : `${n} carte`}</b>. Controlla come ${missing.length === 1 ? 'è scritto questo nome' : 'sono scritti questi nomi'}.` });
+  } else toast(n === 1 ? 'Importata 1 carta' : `Importate ${n} carte`);
 }
 
 // ---------- mazzo ----------
@@ -1868,6 +1933,9 @@ const ICON = {
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
   unlock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.6-1.7"/></svg>',
   ban: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M5 16V6a2 2 0 012-2h9"/></svg>',
+  paste: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M9 11h6M9 15h4"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M13 3H7a1 1 0 00-1 1v16a1 1 0 001 1h10a1 1 0 001-1V8z"/><path d="M13 3v5h5"/></svg>',
   upload: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3"/></svg>',
   share: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/></svg>',
   undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>',
@@ -2144,34 +2212,52 @@ function deckMenu(deck) {
     if (a === 'prices') { closeSheet(); refreshPrices(deck, true); }
     if (a === 'delete') {
       closeSheet();
-      const ok = await dialog({ title: 'Eliminare il mazzo?', body: esc(deck.name), ok: 'Elimina', danger: true });
+      const ok = await dialog({ title: 'Eliminare il mazzo?', body: `<b>${esc(deck.name)}</b>${deckCount(deck) ? ` e le sue carte (${deckCount(deck)}) verranno tolti` : ' verrà tolto'} da questo telefono.`, ok: 'Elimina', danger: true });
       if (ok) { store.deleteDeck(deck.id); location.hash = '#/'; }
     }
   };
 }
 
 // Condivisione col menu del telefono (WhatsApp, Telegram...), altrimenti copia negli appunti.
-async function shareDeck(deck) {
-  const text = exportList(deck, { withSet: false });
+async function shareText(title, text) {
   if (navigator.share) {
-    try { await navigator.share({ title: deck.name, text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ title, text }); return true; } catch (e) { if (e.name === 'AbortError') return true; }
   }
-  try { await navigator.clipboard.writeText(text); toast('Lista copiata negli appunti'); } catch { exportSheet(deck); }
+  try { await navigator.clipboard.writeText(text); toast('Lista copiata negli appunti'); return true; } catch { return false; }
+}
+async function shareDeck(deck) {
+  if (!await shareText(deck.name, exportList(deck, { withSet: false }))) exportSheet(deck);
 }
 
+// Esporta (v79): interruttori Stampa esatta e Includi Forse, poi Copia, Condividi o File .txt.
 function exportSheet(deck) {
-  const body = openSheet(`
-    <div class="sheet-head"><strong>Esporta lista</strong><button class="icon-btn" data-close>✕</button></div>
-    <label class="check"><input type="checkbox" id="withset" checked> Includi set e numero (stampa esatta)</label>
-    <textarea id="exp" rows="14" readonly></textarea>
-    <button class="btn primary full" id="copy">Copia</button>`);
-  const fill = () => { $('#exp', body).value = exportList(deck, { withSet: $('#withset', body).checked }); };
+  const art = deck.commanders[0]?.art;
+  const opt = { withSet: true, withMaybe: true };
+  const sw = (k, label, sub = '') => `<button class="mn-r" data-sw="${k}" role="switch" aria-checked="true"><span class="l">${label}${sub ? `<small>${sub}</small>` : ''}</span><i class="fx-sw on"></i></button>`;
+  const body = openSheet(`<div class="mn">
+    ${art ? `<div class="mn-art" style="background-image:${cssUrl(art)}"></div>` : ''}
+    <div class="mn-head"><span class="t"><b>Esporta</b><small>${esc(deck.name)}</small></span><button class="mn-x" data-close aria-label="Chiudi">${ICON.close}</button></div>
+    <div class="mn-box">${sw('withSet', 'Stampa esatta', 'Set e numero di ogni carta')}${deck.maybe?.length ? sw('withMaybe', 'Includi Forse') : ''}</div>
+    <textarea class="fx-t" id="exp" readonly aria-label="Lista esportata"></textarea>
+    <div class="fx-b"><button class="p" data-a="copy">${ICON.copy}Copia</button><button data-a="share">${ICON.share}Condividi</button><button data-a="file">${ICON.file}File</button></div></div>`);
+  sheetEl.classList.add('menumode');
+  const out = $('#exp', body);
+  const fill = () => { out.value = exportList(deck, opt); };
   fill();
-  $('#withset', body).onchange = fill;
-  $('#copy', body).onclick = async () => {
-    try { await navigator.clipboard.writeText($('#exp', body).value); toast('Lista copiata'); } catch {
-      $('#exp', body).select(); toast('Seleziona e copia a mano');
+  body.onclick = async (e) => {
+    const s = e.target.closest('[data-sw]');
+    if (s) {
+      const on = opt[s.dataset.sw] = !opt[s.dataset.sw];
+      s.setAttribute('aria-checked', on);
+      $('.fx-sw', s).classList.toggle('on', on);
+      fill();
+      return;
     }
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    const byHand = () => { out.select(); toast('Seleziona e copia a mano'); };
+    if (a === 'copy') try { await navigator.clipboard.writeText(out.value); toast('Lista copiata'); } catch { byHand(); }
+    if (a === 'share' && !await shareText(deck.name, out.value)) byHand();
+    if (a === 'file') { saveFile(`${deck.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'mazzo'}.txt`, out.value, 'text/plain'); toast('Lista salvata'); }
   };
 }
 

@@ -136,8 +136,8 @@ Sideboard
   assert.deepEqual(p.commanders, [{ qty: 1, name: "Atraxa, Praetors' Voice" }]);
   assert.deepEqual(p.cards[0], { qty: 1, name: 'Sol Ring', set: 'c21', cn: '263' });
   assert.deepEqual(p.cards[1], { qty: 1, name: 'Arcane Signet' });
-  assert.deepEqual(p.cards[2], { qty: 2, name: 'Plains' });
-  assert.deepEqual(p.cards[3], { qty: 1, name: 'Brainstorm', set: 'sta', cn: '13' });
+  assert.deepEqual(p.cards[2], { qty: 2, name: 'Plains', foil: true });
+  assert.deepEqual(p.cards[3], { qty: 1, name: 'Brainstorm', foil: true, set: 'sta', cn: '13' });
   assert.deepEqual(p.cards[4], { qty: 1, name: 'Fire // Ice' });
   assert.equal(p.cards.length, 5);
   assert.equal(p.skipped.length, 1);
@@ -1510,4 +1510,18 @@ test('memoria piena: svuota le cache e salva i mazzi, altrimenti avvisa (v76)', 
     store.setSaveFail(() => {});
     globalThis.localStorage = prev;
   }
+});
+
+test('import ed export delle foil e di Forse (v79)', () => {
+  const p = parseList('Commander\n1 Etali, Primal Conqueror (MOM) 137 *F*\n\nDeck\n1 Sol Ring (C21) 263 *F*\n1 Arcane Signet\n1x Brainstorm (sta) 13 *E* [Draw]\n\nMaybeboard\n1 Opt *F*');
+  assert.equal(p.commanders[0].foil, true);
+  assert.deepEqual(p.cards[0], { qty: 1, name: 'Sol Ring', foil: true, set: 'c21', cn: '263' });
+  assert.equal(p.cards[1].foil, undefined);
+  assert.equal(p.cards[2].foil, true);
+  assert.equal(p.cards[2].name, 'Brainstorm');
+  assert.equal(p.maybe[0].foil, true);
+  const deck = { commanders: [], cards: [{ ...card({ name: 'Sol Ring' }), qty: 1, foil: true }], maybe: [{ ...card({ name: 'Opt' }), qty: 1 }] };
+  assert.equal(parseList(exportList(deck)).cards[0].foil, true);
+  assert.equal(parseList(exportList(deck)).maybe.length, 1);
+  assert.equal(parseList(exportList(deck, { withMaybe: false })).maybe.length, 0);
 });

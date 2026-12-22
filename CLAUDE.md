@@ -128,6 +128,9 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
   - toccando una pedina: scheda solo da guardare (`openToken`), con "Gira" per quelle a due facce, swipe tra le pedine e riquadro "Creato da" (toccando una carta si apre la sua scheda, con swipe tra le carte che la creano; col tasto indietro si torna alla pedina, v24);
   - dati: `ensureTokens` scarica in sottofondo (corsia bassa) `tok` per le carte salvate prima della v23 e le pedine che mancano in `cb.tok`, poi ridisegna solo `#tok-sec`; Aggiorna prezzi aggiorna anche `tok`; Cambia stampa tiene le pedine di prima se la nuova stampa non le ha (alcune promo/Secret Lair).
 - **Menu del mazzo** (v78, `deckMenu`): arte del comandante che sfuma, nome, colori, carte e valore; pulsanti Mano di prova, Condividi (`navigator.share`), Esporta; righe Rinomina e Aggiorna prezzi (con quando); Elimina da solo in fondo. Stili `.mn-*`, classe `menumode` sulla `.sheet` (tolta da `openSheet`).
+- **Importa** (v79, `importFlow` + `importDeck`): pannello dal basso con Incolla (appunti) e Apri file (.txt), casella della lista, riquadro che si aggiorna mentre si scrive (comandante riconosciuto o "Nessun comandante nella lista", carte nel mazzo, in Forse), nome del mazzo nella stessa pagina, "Importa N carte". La lista resta nel pannello finché l'importazione non riesce; chiudendolo prima si annulla. Le foil (`*F*`, `*E*`) restano foil.
+- **Esporta** (v79, `exportSheet`): interruttori Stampa esatta e Includi Forse (solo se c'è qualcosa in Forse), tutti e due accesi all'inizio; Copia, Condividi, File (.txt, `saveFile`).
+- **Finestrelle** (v79, `dialog`): titolo in Cinzel, pulsanti larghi argento, Elimina rosso tenue; `list` = righe da elencare (carte non trovate).
 
 ## Storico
 
@@ -325,6 +328,8 @@ La carta è l'oggetto prodotto da `slim()`. `catsManual`, se presente, sostituis
 
 - **v78:** menu ⋯ della home e del mazzo nel nuovo stile (vedi "Funzioni presenti"), dal bozzetto approvato in `bozzetti/menu/` (`mock.mjs` + `menu.css`). Scelte di Rabbit: data dell'ultimo backup sì, misura della fluidità tolta (codice nella v77, se tornano gli scatti). Impostazione `backup` = `{ t, sigs: { id: numero } }` (`markBackup`, `backupState`, `deckSig` in `store.js`): il confronto è sul contenuto del mazzo e non su `updatedAt`, che cambia anche con l'aggiornamento automatico dei prezzi. L'app sa solo che si è premuto Salva. Provato nell'app vera: salva, ripristina, mano di prova, esporta, rinomina, elimina, swipe tra le carte. Test nuovo.
 
+- **v79:** finestrelle, Importa ed Esporta nel nuovo stile (vedi "Funzioni presenti"), dal bozzetto approvato in `bozzetti/finestre/` (`mock.mjs` + `finestre.css`). Scelta di Rabbit: correggere anche le foil, che Importa buttava via (`parseList` ora dà `foil: true`). Includi Forse acceso all'inizio, come prima. Provato nell'app vera: incolla, file, carta non trovata, annullamento, copia, file .txt, tasto indietro. Test nuovo; aggiornato quello dei formati, che si aspettava le foil perse.
+
 - **v25:** testo delle carte senza traduzione su Scryfall:
   - verificato su tutte le stampe IT dal 2024: solo Edge of Eternities (EOE, 300 su 316) e EOE Commander (EOC, 162 su 167) hanno su Scryfall il testo italiano in inglese, e spesso niente tipo italiano. Per le ristampe basta il ripiego della v13; le carte nuove di quei set non hanno nessun testo italiano. Gatherer e MTGJSON non sono usabili dall'app; scartata la traduzione automatica;
   - `pickItalian` mette `printed_text: null` e `textEn: true` quando nessuna stampa ha il testo italiano: la scheda mostra l'oracle inglese (aggiornato, con il trattino giusto) e la nota "Testo in inglese: Scryfall non ha ancora la traduzione…" in fondo al riquadro del testo (`.sc-tnote`, bozzetto approvato);
@@ -414,7 +419,7 @@ Bozzetto approvato da Rabbit in `bozzetti/su-misura/` (`dati.mjs` = dati veri ED
 - Spellbook (v37 fatto A+D, v40 fatto B nella sezione Combo del Mazzo); C bracket stimato da Spellbook (`/estimate-bracket`) come riga piccola, scartato per ora; mana per far partire la combo (`mana`, già salvato) non mostrato.
 
 - Bracket, rimandati: E pillola "B3" in home/testata; F carta "concordata al tavolo" che non conta; Idee con le carte del bracket scelto (pagine EDHREC per bracket).
-- Rifacimenti grafici nello stile nuovo: finestre minori (mano di prova, import, esporta, finestrelle `dialog`).
+- Rifacimenti grafici nello stile nuovo: mano di prova.
 - Home: pressione lunga su un mazzo con Rinomina/Duplica/Elimina (proposta, non scelta per ora).
 
 - Vista "Pile" della lista (carte impilate per tipo, 2 colonne): rimandata da Rabbit, prima serve un bozzetto.
@@ -422,11 +427,11 @@ Bozzetto approvato da Rabbit in `bozzetti/su-misura/` (`dati.mjs` = dati veri ED
 - Token: testo della sola faccia mostrata per le pedine a due facce (oggi tutte e due, es. Undercity + Iniziativa).
 - Rendere toccabili (con scheda carta e swipe) le carte della mano di prova.
 - Stampa diversa per ogni copia (es. terre base con art diverse): richiede di cambiare il modello dati.
-- "Applica le mie stampe da una lista" (export ManaBox del mazzo vero → solo stampe e foil delle carte già nel mazzo); l'import oggi toglie `*F*` e non tiene il foil.
+- "Applica le mie stampe da una lista" (export ManaBox del mazzo vero → solo stampe e foil delle carte già nel mazzo).
 - Collezione/binder: carte possedute e mancanti per ogni mazzo.
 - Mazzo medio raggruppato per tipo, con "ne hai X su Y" per tipo.
 - Se EDHREC non ha il mazzo medio (comandanti nuovissimi): costruirne uno dalle carte più giocate rispettando i conteggi medi per tipo.
 - Nel Nuovo mazzo su misura la riga dei fatti nell'anteprima inizia con la minuscola ("nessun Game Changer…"), da correggere se Rabbit vuole.
 - Mazzi in IndexedDB (proposta C della v76): con circa 49 mazzi localStorage è pieno. Da fare con calma, con il passaggio dei mazzi esistenti.
-- Rabbit vuole finire l'aspetto grafico: dopo nome e icona (v77) e menu ⋯ (v78) restano mano di prova, importa, esporta e le finestrelle di conferma/testo (`dialog`: Rinomina ha ancora il pulsante arancione).
+- Rabbit vuole finire l'aspetto grafico: dopo nome e icona (v77), menu ⋯ (v78), finestrelle, Importa ed Esporta (v79) resta la mano di prova, con bozzetto; poi i vecchi `.btn` rimasti (Riprova, pulsanti delle stampe).
 - Prossimi lavori concordati: promemoria del backup; finestre minori nel nuovo stile (Cerca con pressione lunga e ricerche recenti fatta nella v71).
